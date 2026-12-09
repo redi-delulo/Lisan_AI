@@ -1,0 +1,71 @@
+"""FastAPI application entry point.
+
+Run locally:  uvicorn app.main:app --reload   (from the backend/ folder)
+"""
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api import admin, ai, auth, users
+from app.core.config import get_settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("lisan")
+
+settings = get_settings()
+settings.validate_for_production()
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.2.0",
+    # Interactive API docs are useful locally but not exposed in production.
+    docs_url=None if settings.environment == "production" else "/api/docs",
+    openapi_url=None if settings.environment == "production" else "/api/openapi.json",
+    redoc_url=None,
+)
+
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
+    )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Simple messages; never echo submitted values (they may contain passwords).
+    fields = sorted({".".join(str(p) for p in err["loc"][1:]) for err in exc.errors()})
+    return JSONResponse(status_code=422, content={"detail": "Please check these fields: " + ", ".join(fields), "fields": fields})
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(_request: Request, exc: Exception) -> JSONResponse:
+    log.exception("Unhandled error: %s", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong. Please try again."})
+
+
+@app.get("/api/v1/health", tags=["health"])
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+for router in (auth.router, users.router, admin.router, ai.router):
+    app.include_router(router, prefix="/api/v1")

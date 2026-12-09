@@ -1,0 +1,97 @@
+"""Application settings.
+
+All configuration comes from environment variables (or a local `.env` file
+in development). Secrets are never hard-coded and never sent to clients.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # --- General -----------------------------------------------------------
+    environment: Literal["development", "test", "production"] = "development"
+    app_name: str = "Lisan AI Tutor API"
+    # Public URL of the web app, used to build links in emails.
+    web_base_url: str = "http://localhost:3000"
+
+    # --- Database ----------------------------------------------------------
+    # SQLite for local development; PostgreSQL in production (Railway sets DATABASE_URL).
+    database_url: str = "sqlite:///./lisan_dev.db"
+
+    # --- Sessions / cookies ------------------------------------------------
+    session_cookie_name: str = "lisan_session"
+    csrf_cookie_name: str = "lisan_csrf"
+    session_ttl_hours: int = 24 * 7
+    # Cookies are always Secure outside development.
+    cookie_secure: bool | None = None
+
+    # --- Rate limits -------------------------------------------------------
+    login_attempts_per_15min: int = 10
+    signup_per_hour_per_ip: int = 20
+    ai_messages_per_minute: int = 10
+    ai_messages_per_day: int = 200
+    ai_max_input_chars: int = 2000
+
+    # --- AI providers (server-side only) -----------------------------------
+    # Comma-separated fallback order. Providers without a key are skipped.
+    ai_provider_order: str = "gemini,groq,openrouter,openai"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_model: str | None = None
+    openai_api_key: SecretStr | None = None
+    openai_model: str | None = None
+    ai_timeout_seconds: float = 30.0
+
+    # --- Email -------------------------------------------------------------
+    # "console" prints emails to the log and is refused in production.
+    email_backend: Literal["console", "resend"] = "console"
+    resend_api_key: SecretStr | None = None
+    email_from: str = "Lisan AI Tutor <no-reply@example.com>"
+
+    # --- CORS (only needed if the web app calls the API cross-origin) -------
+    cors_origins: list[str] = Field(default_factory=list)
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_postgres_url(cls, value: str) -> str:
+        # Railway/Heroku style URLs use the legacy "postgres://" scheme.
+        if value.startswith("postgres://"):
+            value = "postgresql://" + value[len("postgres://"):]
+        if value.startswith("postgresql://"):
+            value = "postgresql+psycopg://" + value[len("postgresql://"):]
+        return value
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.environment == "production"
+
+    def validate_for_production(self) -> None:
+        """Fail fast on unsafe production configuration."""
+        if self.environment != "production":
+            return
+        problems: list[str] = []
+        if self.database_url.startswith("sqlite"):
+            problems.append("DATABASE_URL must point to PostgreSQL in production")
+        if self.email_backend == "console":
+            problems.append("EMAIL_BACKEND=console is not allowed in production")
+        if self.email_backend == "resend" and not self.resend_api_key:
+            problems.append("RESEND_API_KEY is required when EMAIL_BACKEND=resend")
+        if problems:
+            raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

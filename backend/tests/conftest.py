@@ -1,0 +1,83 @@
+"""Test setup: a fresh SQLite database built by the real Alembic migrations."""
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+_DB_DIR = tempfile.mkdtemp(prefix="lisan-test-")
+# Set TEST_DATABASE_URL to run the suite against PostgreSQL (CI does).
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_DB_DIR}/test.db"
+os.environ["ENVIRONMENT"] = "test"
+os.environ["EMAIL_BACKEND"] = "console"
+for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"):
+    os.environ.pop(key, None)
+
+import pytest  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import delete  # noqa: E402
+
+from app.core.db import SessionLocal  # noqa: E402
+from app.core.rate_limit import limiter  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Base  # noqa: E402
+from app.models.rbac import Permission, Role, RolePermission  # noqa: E402
+from app.services.mailer import OUTBOX  # noqa: E402
+
+BACKEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _migrate():
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND / "alembic"))
+    command.upgrade(cfg, "head")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _clean_db():
+    """Empty every table except the RBAC catalogue between tests."""
+    yield
+    keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__}
+    with SessionLocal() as db:
+        for table in reversed(Base.metadata.sorted_tables):
+            if table.name not in keep:
+                db.execute(delete(table))
+        db.commit()
+    limiter.reset()
+    OUTBOX.clear()
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(app)
+
+
+def make_client() -> TestClient:
+    return TestClient(app)
+
+
+PASSWORD = "learn-arabic-2026"
+
+
+def signup(client: TestClient, email: str = "selam@example.com", role: str = "student", name: str = "Selam Ahmed") -> dict:
+    r = client.post("/api/v1/auth/signup", json={"full_name": name, "email": email, "password": PASSWORD, "role": role})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def csrf(client: TestClient) -> dict[str, str]:
+    return {"X-CSRF-Token": client.cookies.get("lisan_csrf")}
+
+
+def last_email_token() -> str:
+    text = OUTBOX[-1]["text"]
+    return text.split("token=")[1].split()[0]
+
+
+def verify(client: TestClient) -> None:
+    r = client.post("/api/v1/auth/verify-email", json={"token": last_email_token()})
+    assert r.status_code == 204, r.text
