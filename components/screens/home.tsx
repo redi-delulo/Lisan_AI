@@ -132,6 +132,15 @@ export function HomeScreen() {
           </Card>
         </section>
 
+        <Link href="/help" className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-green-200 bg-[var(--success-bg)] p-4">
+          <ShieldCheck className="h-8 w-8 shrink-0 text-[var(--green-dark)]" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-black text-[var(--navy)]">New here? Read the Student Help Center</span>
+            <span className="block text-sm font-semibold text-[var(--text-secondary)]">How to use the AI tutor, learn well and stay safe online.</span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0 text-[var(--green-dark)]" />
+        </Link>
+
         {/* Feature strip */}
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." soon />

@@ -4,9 +4,10 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
-import { Loader2, Mic, Plus, Send, Sparkles } from "lucide-react"
+import { Loader2, Mic, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { CHAT_TIPS } from "@/components/screens/help"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
 import { api, ApiError, ChatMessage, Conversation, LanguageCode, Level } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -35,6 +36,11 @@ export function ChatScreen() {
   const [input, setInput] = useState("")
   const [showNew, setShowNew] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
+  const [aiAvailable, setAiAvailable] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    api.aiStatus().then((s) => setAiAvailable(s.available)).catch(() => setAiAvailable(null))
+  }, [])
 
   const loadConversations = useCallback(async () => {
     setLoadError(null)
@@ -125,6 +131,10 @@ export function ChatScreen() {
           <button type="button" onClick={() => setShowNew(true)} className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] lg:hidden" aria-label="New conversation"><Plus className="h-5 w-5" /></button>
         </Card>
 
+        <ChatTips />
+        {aiAvailable === false && (
+          <div className="mb-4"><ErrorState message="The AI tutor is not set up yet. Please try again later." /></div>
+        )}
         {loadError && <ErrorState message={loadError} onRetry={() => void loadConversations()} />}
 
         {showNew || !active ? (
@@ -259,6 +269,35 @@ function AiBubble({ msg, rtl }: { msg: ChatMessage; rtl: boolean }) {
         {fb?.follow_up_question && <p className="mt-3 text-sm font-bold text-[var(--navy)]" dir={textDir(fb.follow_up_question)}>👉 {fb.follow_up_question}</p>}
         <span className="mt-1 block text-right text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
       </div>
+    </div>
+  )
+}
+
+const TIPS_KEY = "lisan-chat-tips-dismissed"
+
+/** "Before you start" safety and study tips. Remembered per browser; storage may be unavailable. */
+function ChatTips() {
+  const [hidden, setHidden] = useState(true)
+  useEffect(() => {
+    try {
+      setHidden(window.localStorage.getItem(TIPS_KEY) === "1")
+    } catch {
+      setHidden(false)
+    }
+  }, [])
+  if (hidden) return null
+  function close() {
+    setHidden(true)
+    try { window.localStorage.setItem(TIPS_KEY, "1") } catch { /* ignore */ }
+  }
+  return (
+    <div className="relative mb-4 rounded-[var(--radius-lg)] border border-green-200 bg-[var(--success-bg)] p-4 pr-12">
+      <button type="button" onClick={close} aria-label="Close tips" className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-[var(--green-dark)] hover:bg-white/60"><X className="h-5 w-5" /></button>
+      <p className="flex items-center gap-2 font-black text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Before you start</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-semibold text-[var(--navy)]">
+        {CHAT_TIPS.map((t) => <li key={t}>{t}</li>)}
+      </ul>
+      <Link href="/help" className="mt-2 inline-block text-sm font-black text-[var(--orange-dark)] underline">Read the full Student Help Center</Link>
     </div>
   )
 }

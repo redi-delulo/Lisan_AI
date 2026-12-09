@@ -35,6 +35,7 @@ All routes need `ai:chat` and a verified email (for creating and sending).
 
 | Method | Path | Notes |
 | --- | --- | --- |
+| GET | `/ai/status` | `{"available": bool}`: whether any AI provider is configured. Reveals no names or keys. |
 | POST | `/ai/conversations` | `learning_language, explanation_language (en\|ar\|am), level`. `sil` returns 409 until reviewed Siltigna content exists. |
 | GET | `/ai/conversations` | Your conversations, newest first |
 | GET | `/ai/conversations/{id}/messages` | Your conversation only, otherwise 404 |

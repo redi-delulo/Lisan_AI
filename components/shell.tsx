@@ -7,7 +7,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ReactNode } from "react"
-import { AlertCircle, ArrowLeft, BookOpen, Bot, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
+import { AlertCircle, ArrowLeft, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { cn } from "@/lib/utils"
@@ -39,7 +39,7 @@ export const assets = {
   badgePremium: "/icons/badge-premium.png",
 }
 
-export type NavKey = "home" | "learn" | "ai-tutor" | "school" | "tutors" | "pricing" | "about" | "profile" | "none"
+export type NavKey = "home" | "learn" | "ai-tutor" | "school" | "tutors" | "pricing" | "about" | "profile" | "help" | "none"
 
 const desktopNav: Array<{ key: NavKey; href: string; label: string }> = [
   { key: "home", href: "/home", label: "Home" },
@@ -117,6 +117,9 @@ function DesktopNavbar({ active }: { active: NavKey }) {
           ))}
         </div>
         <div className="flex min-w-[150px] items-center justify-end gap-3">
+          <Link href="/help" aria-label="Student Help Center" title="Help" className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", active === "help" && "bg-white/15")}>
+            <CircleHelp className="h-6 w-6" />
+          </Link>
           {loading ? (
             <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label="Loading" />
           ) : user ? (
@@ -172,11 +175,14 @@ function MobileTopBar() {
   return (
     <header className="mb-4 flex items-center justify-between gap-3 lg:hidden">
       <AppLogo compact />
-      {user ? (
-        <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} /></Link>
-      ) : (
-        <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">Login</Link>
-      )}
+      <div className="flex items-center gap-2">
+        <Link href="/help" aria-label="Student Help Center" className="grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]"><CircleHelp className="h-6 w-6" /></Link>
+        {user ? (
+          <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} /></Link>
+        ) : (
+          <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">Login</Link>
+        )}
+      </div>
     </header>
   )
 }

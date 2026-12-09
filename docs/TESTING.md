@@ -10,7 +10,7 @@ The tests build a fresh SQLite database with the real Alembic migrations. AI pro
 | `tests/test_rbac.py` | Deny-by-default matrix, all roles present, reviewer/finance separation, student blocked from admin, platform admin vs admin-role limits, no self-escalation, deactivation revokes sessions, no passwords in the audit log |
 | `tests/test_ai.py` | Unverified users blocked, structured feedback saved, history sent, provider fallback with usage records, honest 503 when every provider fails or none is configured, cross-user conversation isolation (404), Siltigna blocked, per-minute rate limit, oversized input |
 
-Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result at release: 30/30 passed on both.
+Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 31/31 passed.
 
 ## Web — `npm run typecheck && npm run build`
 

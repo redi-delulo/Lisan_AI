@@ -153,6 +153,7 @@ export const api = {
     request<Me>("PATCH", "/me/profile", body),
 
   // AI tutor
+  aiStatus: () => request<{ available: boolean }>("GET", "/ai/status"),
   conversations: () => request<Conversation[]>("GET", "/ai/conversations"),
   createConversation: (body: { learning_language: LanguageCode; explanation_language: LanguageCode; level: Level }) =>
     request<Conversation>("POST", "/ai/conversations", body),

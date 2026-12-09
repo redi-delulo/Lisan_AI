@@ -135,3 +135,10 @@ def test_oversized_message_rejected(client, providers):
     conv = ready_student(client)
     r = client.post(f"/api/v1/ai/conversations/{conv}/messages", json={"content": "x" * 2500}, headers=csrf(client))
     assert r.status_code == 422
+
+
+def test_status_reports_availability_without_details(client, providers):
+    providers["list"] = []
+    assert client.get("/api/v1/ai/status").json() == {"available": False}
+    providers["list"] = [FakeProvider("gemini", [])]
+    assert client.get("/api/v1/ai/status").json() == {"available": True}

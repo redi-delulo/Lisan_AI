@@ -49,6 +49,12 @@ def _msg_out(m: AIMessage) -> MessageOut:
     return MessageOut(id=m.id, role=m.role, content=m.content, feedback=m.feedback, created_at=m.created_at)
 
 
+@router.get("/status")
+def ai_status(providers: list[Provider] = Depends(get_providers)) -> dict[str, bool]:
+    """Whether any AI provider is configured. Reveals no provider names or keys."""
+    return {"available": bool(providers)}
+
+
 @router.post("/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
 def create_conversation(body: ConversationCreateIn, ctx: AuthContext = Depends(_verified_chat_user), db: Session = Depends(get_db)) -> ConversationOut:
     for lang in (body.learning_language, body.explanation_language):

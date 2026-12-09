@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — Student Help Center (2026-12-09)
+
+### Added
+- **Student Help Center** (`/help`), in simple English, with 9 topics: getting started, using the AI tutor (with example messages), learning well, AI mistakes, staying safe and private, honest use of AI, account safety, what is ready or coming, and FAQ. Content lives in `lib/help-content.ts` so it can be translated later.
+- **"Before you start" card** in the AI chat with four safety and study rules; it stays closed once dismissed.
+- Help links: an icon in the desktop navbar and the mobile top bar, a card on Home, a button on Profile, and a link on Welcome.
+- `GET /api/v1/ai/status`. The chat now says "not set up yet" before the student types, if no AI provider is configured.
+- Documentation for using free AI tiers (Gemini, Groq, OpenRouter `:free`), including the Gemini under-18 restriction.
+
 ## 0.2.0 — Phase 1: Foundation (2026-12-09)
 
 ### Added

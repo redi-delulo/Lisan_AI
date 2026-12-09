@@ -14,6 +14,7 @@ import {
   ChangePasswordScreen, ForgotPasswordScreen, ResetPasswordScreen, SignInScreen, SignUpScreen, VerifyEmailScreen,
 } from "@/components/screens/auth"
 import { ChatScreen } from "@/components/screens/chat"
+import { HelpScreen } from "@/components/screens/help"
 import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, SchoolScreen, TutorsScreen } from "@/components/screens/home"
 import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
 
@@ -31,6 +32,7 @@ const SCREENS: Record<string, ScreenDef> = {
   pricing: { nav: "pricing", render: () => <PricingScreen /> },
   about: { nav: "about", render: () => <AboutScreen /> },
   profile: { nav: "profile", auth: true, render: () => <ProfileScreen /> },
+  help: { nav: "help", render: () => <HelpScreen /> },
   admin: { nav: "none", auth: true, render: () => <AdminScreen /> },
   signin: { nav: "none", bare: true, render: () => <SignInScreen /> },
   signup: { nav: "none", bare: true, render: () => <SignUpScreen /> },
@@ -78,7 +80,7 @@ function WelcomeScreen() {
           </>
         )}
       </div>
-      <p className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> Your data stays private. No ads.</p>
+      <p className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> No ads. <Link href="/help" className="text-[var(--orange-dark)] underline">Read the Student Help Center</Link></p>
     </section>
   )
 }

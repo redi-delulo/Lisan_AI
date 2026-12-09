@@ -1,0 +1,200 @@
+/**
+ * Student Help Center content, written in simple English for learners whose
+ * first language is not English (master prompt rule 17).
+ *
+ * Kept as data so it can be translated into Amharic and Arabic later. Every
+ * translation must be checked by a qualified reviewer before it is published.
+ */
+
+export type HelpBlock =
+  | { type: "p"; text: string }
+  | { type: "list"; items: string[] }
+  | { type: "steps"; items: string[] }
+  | { type: "example"; label: string; text: string; dir?: "rtl" | "ltr" }
+  | { type: "note"; tone: "info" | "warning" | "safety"; text: string }
+  | { type: "qa"; items: Array<{ q: string; a: string }> }
+
+export interface HelpSection {
+  id: string
+  title: string
+  summary: string
+  blocks: HelpBlock[]
+}
+
+export const HELP_SECTIONS: HelpSection[] = [
+  {
+    id: "start",
+    title: "Getting started",
+    summary: "Create your account and start practising in 3 minutes.",
+    blocks: [
+      {
+        type: "steps",
+        items: [
+          "Tap Get Started and create your account. Use an email address you can open.",
+          "Open the email from Lisan AI Tutor and tap the link to verify your account.",
+          "Go to Chat (or AI Tutor on a computer).",
+          "Choose the language you want to practise, the language for explanations, and your level.",
+          "Write your first sentence and tap Send.",
+        ],
+      },
+      { type: "note", tone: "info", text: "Under 18? Please ask your parent or guardian to help you set up your account." },
+    ],
+  },
+  {
+    id: "ai-tutor",
+    title: "How to use the AI tutor",
+    summary: "Write, read the feedback, try again.",
+    blocks: [
+      { type: "p", text: "The AI tutor is like a practice partner. You write a message. The tutor answers, corrects your mistakes and asks you a new question." },
+      { type: "p", text: "When you make a mistake, you will see a feedback box:" },
+      {
+        type: "list",
+        items: [
+          "Correction — the right way to write your sentence.",
+          "Explanation — why it was wrong, in simple words.",
+          "Tip 💡 — one idea to help you remember.",
+          "👉 Question — the tutor's next question for you. Answer it to keep practising.",
+        ],
+      },
+      { type: "p", text: "Good things to write:" },
+      { type: "example", label: "Practise a sentence", text: "I go to school every days." },
+      { type: "example", label: "Ask about grammar", text: "When do I use \"a\" and when do I use \"an\"?" },
+      { type: "example", label: "Learn new words", text: "Teach me 5 words about the market." },
+      { type: "example", label: "Role-play", text: "Let's pretend I am buying a ticket at the bus station." },
+      { type: "example", label: "Arabic practice", text: "كيف أقول \"Good morning\" بالعربية؟", dir: "rtl" },
+      { type: "note", tone: "info", text: "Tip: choose \"Explain to me in Amharic\" when you start a new conversation if explanations in English are hard to follow." },
+    ],
+  },
+  {
+    id: "learn-well",
+    title: "How to learn well",
+    summary: "Small practice every day works best.",
+    blocks: [
+      {
+        type: "list",
+        items: [
+          "Practise a little every day. 15 minutes every day is better than 2 hours once a week.",
+          "Write full sentences, not single words.",
+          "After a correction, write the sentence again yourself, without copying.",
+          "Read the corrected sentence out loud.",
+          "Ask \"why?\" when you do not understand.",
+          "Keep a notebook of new words and your common mistakes.",
+          "Take breaks. Rest your eyes and move your body.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "ai-mistakes",
+    title: "The AI can make mistakes",
+    summary: "Always think, and check important things.",
+    blocks: [
+      { type: "p", text: "The AI tutor is a computer program. It is helpful, but it is not always right." },
+      {
+        type: "list",
+        items: [
+          "If an answer looks wrong, ask the tutor again or check with your teacher.",
+          "For school exams, always follow your teacher and your textbook.",
+          "The tutor is told to say \"I am not sure\" when it does not know. It must not make up translations or sources.",
+          "Siltigna is not in the AI tutor yet. We will add it only after native speakers check every word.",
+        ],
+      },
+      { type: "note", tone: "warning", text: "The AI tutor is for learning languages and school subjects. It cannot give medical, legal or money advice." },
+    ],
+  },
+  {
+    id: "safety",
+    title: "Stay safe and private",
+    summary: "Never share personal information in the chat.",
+    blocks: [
+      { type: "note", tone: "safety", text: "Do not write private information in the chat. Your messages are sent to an AI company's computers to create the answers, and they may be checked by people to keep the service safe." },
+      { type: "p", text: "Never write:" },
+      {
+        type: "list",
+        items: [
+          "Your home address or your phone number",
+          "Your password or any secret code",
+          "Your full name together with your school name",
+          "Photos or information about your family or friends",
+          "Bank, mobile money or payment details",
+        ],
+      },
+      { type: "p", text: "If something in the app makes you feel upset, scared or uncomfortable, stop and tell a parent, guardian or teacher you trust." },
+      { type: "p", text: "Lisan AI Tutor staff will never ask for your password." },
+    ],
+  },
+  {
+    id: "honesty",
+    title: "Use AI honestly",
+    summary: "Use the tutor to learn, not to cheat.",
+    blocks: [
+      {
+        type: "list",
+        items: [
+          "Do your homework yourself. Use the tutor to understand, not to copy answers.",
+          "Never use the AI during a test or exam unless your teacher allows it.",
+          "If you use ideas from the AI in schoolwork, tell your teacher.",
+        ],
+      },
+      { type: "p", text: "There is a limit on how many messages you can send each minute and each day. This keeps the service fair and free for everyone. If you reach the limit, wait a little or come back tomorrow." },
+    ],
+  },
+  {
+    id: "account",
+    title: "Your account",
+    summary: "Keep your password safe.",
+    blocks: [
+      {
+        type: "list",
+        items: [
+          "Use a password with at least 10 letters and numbers. Do not use the same password as other apps.",
+          "Do not share your password, even with friends.",
+          "On a shared phone or computer, tap Sign out when you finish (Profile → Sign out).",
+          "Forgot your password? On the Sign In page, tap Forgot password? and we will email you a link.",
+          "You can change your name, languages and level on your Profile page.",
+          "Your AI tutor conversations are saved so you can continue later. Only you can see them.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "coming",
+    title: "What is ready and what is coming",
+    summary: "Some parts of the app are still being built.",
+    blocks: [
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice, with explanations in English, Amharic or Arabic." },
+      { type: "p", text: "Coming soon:" },
+      {
+        type: "list",
+        items: [
+          "Ethiopian school lessons, Grades 1–12, from checked and licensed textbooks",
+          "Practice questions and exam preparation",
+          "Vocabulary, speaking and listening practice",
+          "Siltigna words and proverbs",
+          "Live lessons with verified human tutors",
+          "Progress reports, streaks and badges",
+          "Parent accounts and parental controls",
+        ],
+      },
+      { type: "p", text: "Buttons for these parts say \"Coming soon\" until they are ready." },
+    ],
+  },
+  {
+    id: "faq",
+    title: "Questions and answers",
+    summary: "Quick answers to common questions.",
+    blocks: [
+      {
+        type: "qa",
+        items: [
+          { q: "Is Lisan AI Tutor free?", a: "Yes, you can practise with the AI tutor for free, with a daily limit. Paid plans will come later." },
+          { q: "I did not get the verification email.", a: "Check your spam or junk folder. On the Verify email page, tap Send a new link." },
+          { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
+          { q: "Can the tutor speak or listen?", a: "Not yet. Voice practice is coming soon. For now, write your messages." },
+          { q: "Can I write in Amharic or Arabic?", a: "Yes. You can write in English, Arabic or Amharic." },
+          { q: "Who can see my conversations?", a: "Only you can see them in the app. To create answers, your messages are sent to the AI service we use. Never write private information." },
+        ],
+      },
+    ],
+  },
+]
