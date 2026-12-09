@@ -45,7 +45,7 @@ def _clean_db():
     """Empty every table except seeded catalogues (RBAC, AI providers, curriculum shell) between tests."""
     yield
     keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__, AIProviderConfig.__tablename__,
-            Curriculum.__tablename__, Grade.__tablename__, Subject.__tablename__}
+            Curriculum.__tablename__, Grade.__tablename__, Subject.__tablename__, "plans"}
     with SessionLocal() as db:
         for table in reversed(Base.metadata.sorted_tables):
             if table.name not in keep:

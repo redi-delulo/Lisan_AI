@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.base import utcnow
+from app.membership.service import activate
 from app.models.marketplace import Booking
+from app.models.membership import Subscription
 from app.models.payments import Payment, Payout
 from app.payments.providers import PaymentProvider, Verification
 
@@ -31,7 +33,16 @@ def apply_verification(db: Session, p: Payment, v: Verification) -> bool:
         if v.amount_cents != p.amount_cents or (v.currency or "").upper() != p.currency:
             p.status, p.failure_reason = "failed", f"Amount or currency did not match (got {v.amount_cents} {v.currency})."
             return False
-        b = db.get(Booking, p.booking_id)
+        if p.purpose == "membership":
+            sub = db.get(Subscription, p.subscription_id) if p.subscription_id else None
+            p.paid_at, p.provider_reference = utcnow(), v.reference
+            if sub is None or sub.status != "pending":
+                p.status, p.refund_reason = "refund_pending", "Duplicate or unknown membership payment."
+                return False
+            p.status = "paid"
+            activate(db, sub)
+            return True
+        b = db.get(Booking, p.booking_id) if p.booking_id else None
         if b is not None and paid_payment(db, b.id) is not None:
             # Paid twice for one lesson: keep this one as a refund for finance to return.
             p.status, p.paid_at, p.provider_reference = "refund_pending", utcnow(), v.reference

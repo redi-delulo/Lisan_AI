@@ -54,6 +54,7 @@ PERMISSIONS: dict[str, str] = {
     # Finance (Phase 8)
     "finance:read": "View financial records",
     "finance:manage": "Process refunds and payouts",
+    "plans:manage": "Change membership plan prices, limits and descriptions",
     # Support
     "support:read_accounts": "View limited account details for support",
 }
@@ -96,7 +97,7 @@ ROLES: dict[str, RoleDef] = {
         _BASE_ACCOUNT | {
             "users:read", "users:update", "roles:assign", "audit:read",
             "ai_providers:read", "ai_providers:manage",
-            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify",
+            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage",
         },
         True,
     ),
@@ -109,7 +110,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 # Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
     "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
-    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify",
+    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage",
     "finance:read", "finance:manage", "support:read_accounts",
 })
 

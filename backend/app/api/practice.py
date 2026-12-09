@@ -6,7 +6,6 @@ student cannot see the answer before answering.
 """
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -25,7 +24,7 @@ from app.core.rate_limit import limiter
 from app.models.ai import AIPracticeItem
 from app.models.base import utcnow
 from app.rbac.deps import AuthContext
-from app.services.ai_quota import ai_uses_since
+from app.membership.service import enforce_plan_quota
 from app.services.family import enforce_child_ai_access, is_minor
 
 router = APIRouter(prefix="/ai/practice", tags=["ai-practice"])
@@ -134,9 +133,7 @@ def _guard(db: Session, ctx: AuthContext, body: PracticeRequest, selector: Provi
     enforce_child_ai_access(db, ctx.user, sending=True)
     if not limiter.hit(f"ai:min:{ctx.user.id}", settings.ai_messages_per_minute, 60):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You are going very fast. Please wait a moment.")
-    day_start = datetime.combine(utcnow().date(), time.min, tzinfo=timezone.utc)
-    if ai_uses_since(db, ctx.user.id, day_start) >= settings.ai_messages_per_day:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have reached today's AI practice limit. Please come back tomorrow.")
+    enforce_plan_quota(db, ctx.user.id)
     minor = is_minor(db, ctx.user.id)
     providers = selector.select(db, minor=minor, workload="practice")
     if not providers:

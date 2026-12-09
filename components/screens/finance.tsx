@@ -7,7 +7,7 @@ import { Eye } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { birr } from "@/components/screens/earnings"
-import { api, ApiError, FinancePayment, FinanceSummary, Payout } from "@/lib/api"
+import { api, ApiError, FinancePayment, FinanceSummary, Payout, Plan } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 function errorText(e: unknown) {
@@ -17,13 +17,14 @@ function errorText(e: unknown) {
 
 export function FinanceScreen() {
   const { can } = useAuth()
-  const [tab, setTab] = useState<"refunds" | "payouts" | "payments">("payouts")
+  const [tab, setTab] = useState<"refunds" | "payouts" | "payments" | "plans">(can("finance:read") ? "payouts" : "plans")
   const [summary, setSummary] = useState<FinanceSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
-  useEffect(() => { api.financeSummary().then(setSummary).catch((e) => setError(errorText(e))) }, [tick])
-  if (!can("finance:read")) return <EmptyState title="Not available" text="This page is for the finance team." />
+  const finance = can("finance:read")
+  useEffect(() => { if (finance) api.financeSummary().then(setSummary).catch((e) => setError(errorText(e))) }, [tick, finance])
+  if (!can("finance:read") && !can("plans:manage")) return <EmptyState title="Not available" text="This page is for the finance team." />
 
   async function act(fn: () => Promise<unknown>, done: string) {
     setError(null)
@@ -33,25 +34,26 @@ export function FinanceScreen() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-3xl font-black text-[var(--navy)]">Finance</h1>
+      <h1 className="text-3xl font-black text-[var(--navy)]">{finance ? "Finance" : "Plans"}</h1>
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
-      {!summary ? <LoadingState /> : (
+      {!finance ? null : !summary ? <LoadingState /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[["Received", summary.gross_received_cents], ["Lisan fees (kept)", summary.platform_fees_cents], ["Tutors' share", summary.tutor_share_cents], ["Paid to tutors", summary.payouts_paid_cents],
+          {[["Received", summary.gross_received_cents], ["Memberships", summary.membership_revenue_cents], ["Lisan fees (kept)", summary.platform_fees_cents], ["Tutors' share", summary.tutor_share_cents], ["Paid to tutors", summary.payouts_paid_cents],
             ["Payouts to send", summary.payouts_requested_cents], ["Refunds to send", summary.refunds_pending_cents], ["Refunded", summary.refunded_cents]].map(([l, v]) => (
             <Card key={String(l)} className="p-4"><p className="text-xl font-black text-[var(--navy)]">{birr(Number(v))}</p><p className="text-xs font-bold text-[var(--text-secondary)]">{l}</p></Card>
           ))}
         </div>
       )}
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([["payouts", `Payouts to send (${summary?.payouts_waiting ?? 0})`], ["refunds", `Refunds to send (${summary?.refunds_waiting ?? 0})`], ["payments", "All payments"]] as const).map(([k, l]) => (
+        {([...(finance ? [["payouts", `Payouts to send (${summary?.payouts_waiting ?? 0})`], ["refunds", `Refunds to send (${summary?.refunds_waiting ?? 0})`], ["payments", "All payments"]] as const : []), ...(can("plans:manage") ? [["plans", "Plans"] as const] : [])] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
         ))}
       </div>
       {tab === "payouts" && <Payouts key={tick} act={act} manage={can("finance:manage")} />}
       {tab === "refunds" && <Payments key={`r${tick}`} status="refund_pending" act={act} manage={can("finance:manage")} />}
       {tab === "payments" && <Payments key={`p${tick}`} act={act} manage={false} />}
+      {tab === "plans" && <Plans act={act} />}
     </div>
   )
 }
@@ -106,6 +108,39 @@ function Payments({ status, act, manage }: { status?: string; act: Act; manage: 
           {p.refund_reason && <p className="font-semibold text-[var(--orange-dark)]">Refund: {p.refund_reason}{p.refund_reference && ` · ref ${p.refund_reference}`}</p>}
           {p.failure_reason && <p className="font-semibold text-[var(--error)]">{p.failure_reason}</p>}
           {manage && p.status === "refund_pending" && <button type="button" onClick={() => { const r = window.prompt("Refund reference from Chapa"); if (r && r.trim().length >= 3) void act(() => api.markRefunded(p.id, r.trim()), "Refund recorded. The payer was emailed.") }} className="btn-primary mt-1 min-h-0 px-3 py-1.5 text-sm">Record refund</button>}
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function Plans({ act }: { act: Act }) {
+  const [list, setList] = useState<Plan[] | null>(null)
+  const load = useCallback(() => { api.adminPlans().then(setList).catch(() => setList([])) }, [])
+  useEffect(load, [load])
+  if (!list) return <LoadingState />
+  return (
+    <div className="space-y-3">
+      <Card className="text-sm font-semibold text-[var(--text-secondary)]">Changes apply to new purchases only. People who already paid keep the limit they bought until their 30 days end. Every change is audit-logged.</Card>
+      {list.map((p) => (
+        <Card key={p.key} className="p-4">
+          <form onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            void act(() => api.editPlan(p.key, { name: String(f.get("name")), price_birr: Number(f.get("price")), period_days: Number(f.get("days")), ai_uses_per_day: Number(f.get("ai")),
+              description: String(f.get("description") || ""), features: String(f.get("features") || "").split("\n").map((x) => x.trim()).filter(Boolean), active: f.get("active") === "on" }).then(load), `${String(f.get("name"))} saved.`)
+          }} className="grid gap-2 sm:grid-cols-4">
+            <label className="text-xs font-bold text-[var(--navy)]">Name<input name="name" defaultValue={p.name} required className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">Price (Birr)<input name="price" type="number" min={0} defaultValue={p.price_birr} disabled={p.key === "free"} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">Days<input name="days" type="number" min={1} max={366} defaultValue={p.period_days} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">AI uses per day<input name="ai" type="number" min={0} defaultValue={p.ai_uses_per_day} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)] sm:col-span-4">Short description<input name="description" defaultValue={p.description} maxLength={500} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)] sm:col-span-4">What's included (one per line)<textarea name="features" defaultValue={p.features.join("\n")} rows={3} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
+            {p.key === "free" && <input type="hidden" name="price" value={0} />}
+            <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]"><input type="checkbox" name="active" defaultChecked={p.active} disabled={p.key === "free"} className="h-4 w-4" /> Offered</label>
+            {p.key === "free" && <input type="hidden" name="active" value="on" />}
+            <div className="sm:col-span-3 sm:text-right"><button type="submit" className="btn-primary min-h-0 px-4 py-1.5 text-sm">Save {p.name}</button></div>
+          </form>
         </Card>
       ))}
     </div>

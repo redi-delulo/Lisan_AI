@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — Membership plans (2026-12-09)
+
+- Free (0), Standard (100), Premium (200), Platinum (3,000 Birr) for 30 days, paid with Chapa; renewals extend; parents buy for children.
+- Daily AI limit per plan (20 / 100 / 300 / 1,000) for tutor chat, practice and textbook questions; clear limit message pointing to Plans.
+- Pricing page with current plan, today's usage and buy/renew; plan editor for administrators (prices, limits, texts), audit-logged.
+- Payments generalised (`purpose` lesson | membership). Migration 0010. Tests: 134 passed, 4 skipped. E2E: 9/9.
+
 ## 0.9.0 — Phase 8: Payments (2026-12-09)
 
 - Chapa checkout for accepted lessons; payment confirmed only by Chapa's verify API with exact amount and currency; signed webhooks; idempotent.

@@ -60,7 +60,8 @@ class Settings(BaseSettings):
     login_attempts_per_15min: int = 10
     signup_per_hour_per_ip: int = 20
     ai_messages_per_minute: int = 10
-    ai_messages_per_day: int = 200
+    # Platform-wide safety ceiling; each membership plan sets its own (lower or equal) daily limit.
+    ai_messages_per_day: int = 1000
     ai_max_input_chars: int = 2000
 
     # --- AI providers (server-side only) -----------------------------------

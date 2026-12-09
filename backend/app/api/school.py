@@ -2,7 +2,6 @@
 lessons, and ask the AI about a chapter with answers grounded in the textbook."""
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
@@ -22,9 +21,9 @@ from app.models.base import utcnow
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook
 from app.models.siltigna import ContentSource
 from app.rbac.deps import AuthContext, current_auth
+from app.membership.service import enforce_plan_quota
 from app.school.service import label_for, page_label, published_chapter, published_version, retrieve_passages
 from app.services import audit
-from app.services.ai_quota import ai_uses_since
 from app.services.family import enforce_child_ai_access, is_minor
 from app.services.storage import get_storage
 
@@ -244,9 +243,7 @@ def ask(chapter_id: str, body: AskIn, ctx: AuthContext = Depends(_verified_chat_
     enforce_child_ai_access(db, ctx.user, sending=True)
     if not limiter.hit(f"ai:min:{ctx.user.id}", settings.ai_messages_per_minute, 60):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You are asking very fast. Please wait a moment.")
-    day_start = datetime.combine(utcnow().date(), time.min, tzinfo=timezone.utc)
-    if ai_uses_since(db, ctx.user.id, day_start) >= settings.ai_messages_per_day:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have reached today's AI limit. Please come back tomorrow.")
+    enforce_plan_quota(db, ctx.user.id)
     minor = is_minor(db, ctx.user.id)
     providers = selector.select(db, minor=minor, workload="tutor_chat")
     if not providers:

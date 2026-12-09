@@ -262,11 +262,16 @@ export type AdminTutor = MyTutor & { user_id: string; name: string; email: strin
 
 // --- Payments (Phase 8) ---
 export type PaymentsConfig = { enabled: boolean; provider: string | null; platform_fee_percent: number; full_refund_hours: number; min_payout_birr: number }
-export type PaymentInfo = { id: string; booking_id: string; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
+export type PaymentInfo = { id: string; purpose: "lesson" | "membership"; booking_id: string | null; subscription_id: string | null; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
 export type Payout = { id: string; amount_cents: number; currency: string; status: "requested" | "paid" | "rejected"; method: string; bank_name: string; account_name: string; account_last4: string; reference: string | null; note: string; created_at: string; processed_at: string | null; tutor_name: string | null }
 export type Earnings = { currency: string; platform_fee_percent: number; pending_cents: number; available_cents: number; requested_cents: number; paid_out_cents: number; min_payout_cents: number; account: { method: string; bank_name: string; account_name: string; account_last4: string } | null; lines: Array<{ booking_id: string; subject: string; start_at: string; booking_status: string; amount_cents: number; platform_fee_cents: number; tutor_amount_cents: number }>; payouts: Payout[] }
 export type FinancePayment = PaymentInfo & { payer_name: string; tutor_name: string; subject: string; lesson_at: string; platform_fee_cents: number; tutor_amount_cents: number; provider_reference: string | null; refund_reason: string; refund_reference: string | null; paid_at: string | null }
-export type FinanceSummary = { currency: string; gross_received_cents: number; platform_fees_cents: number; tutor_share_cents: number; refunds_pending_cents: number; refunded_cents: number; payouts_requested_cents: number; payouts_paid_cents: number; refunds_waiting: number; payouts_waiting: number }
+export type FinanceSummary = { currency: string; gross_received_cents: number; platform_fees_cents: number; tutor_share_cents: number; refunds_pending_cents: number; refunded_cents: number; payouts_requested_cents: number; payouts_paid_cents: number; membership_revenue_cents: number; refunds_waiting: number; payouts_waiting: number }
+
+// --- Membership (Phase 8b) ---
+export type Plan = { key: string; name: string; price_birr: number; period_days: number; ai_uses_per_day: number; description: string; features: string[]; active: boolean }
+export type MemberStatus = { user_id: string; name: string; plan_key: string; plan_name: string; ends_at: string | null; ai_limit_today: number; ai_used_today: number }
+export type MyMembership = { me: MemberStatus; children: MemberStatus[]; can_buy_for_self: boolean; history: Array<{ plan_name: string; for: string; starts_at: string | null; ends_at: string | null }> }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
@@ -483,6 +488,13 @@ export const api = {
   markPayoutPaid: (id: string, reference: string) => request<Payout>("POST", `/finance/payouts/${encodeURIComponent(id)}/paid`, { reference }),
   rejectPayout: (id: string, note: string) => request<Payout>("POST", `/finance/payouts/${encodeURIComponent(id)}/reject`, { note }),
   markRefunded: (id: string, reference: string) => request<FinancePayment>("POST", `/finance/payments/${encodeURIComponent(id)}/refunded`, { reference }),
+
+  // Membership
+  plans: () => request<Plan[]>("GET", "/membership/plans"),
+  myMembership: () => request<MyMembership>("GET", "/membership/me"),
+  buyPlan: (plan_key: string, for_user_id?: string) => request<PaymentInfo>("POST", "/membership/checkout", { plan_key, for_user_id: for_user_id ?? null }),
+  adminPlans: () => request<Plan[]>("GET", "/admin/membership/plans"),
+  editPlan: (key: string, body: Omit<Plan, "key">) => request<Plan>("PUT", `/admin/membership/plans/${encodeURIComponent(key)}`, body),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

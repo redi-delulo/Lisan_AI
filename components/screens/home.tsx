@@ -263,35 +263,6 @@ export function LearnScreen() {
   )
 }
 
-export function PricingScreen() {
-  const plans = [
-    { name: "Free", text: "AI tutor practice with a daily limit.", cta: { href: "/signup", label: "Start Free" } },
-    { name: "Individual Premium", text: "Higher AI limits, advanced practice and detailed reports." },
-    { name: "Family", text: "Several children, parent controls and spending limits." },
-    { name: "School / Organization", text: "Classes, teachers and school reports." },
-  ]
-  return (
-    <div>
-      <h1 className="text-3xl font-black text-[var(--navy)]">Pricing</h1>
-      <p className="mt-1 font-semibold text-[var(--text-secondary)]">Paid plans and prices will be announced soon.</p>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {plans.map((plan, i) => (
-          <Card key={plan.name} className={cn("flex flex-col", i === 1 && "ring-2 ring-[var(--orange)]")}>
-            <Sparkles className="h-7 w-7 text-[var(--orange)]" />
-            <h2 className="mt-3 text-xl font-black text-[var(--navy)]">{plan.name}</h2>
-            <p className="mt-2 flex-1 text-sm font-semibold text-[var(--text-secondary)]">{plan.text}</p>
-            {plan.cta ? (
-              <Link href={plan.cta.href} className="btn-primary mt-5 flex items-center justify-center">{plan.cta.label}</Link>
-            ) : (
-              <button type="button" disabled className="btn-secondary mt-5">Coming soon</button>
-            )}
-          </Card>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 export function AboutScreen() {
   return (
     <Card className="mx-auto max-w-3xl">

@@ -96,7 +96,8 @@ export function ProfileScreen() {
         {user.permissions.includes("bookings:create") && <Link href="/bookings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My lessons with tutors</Link>}
         {(user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach")) && <Link href="/teach" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Teach on Lisan</Link>}
         {user.permissions.includes("tutor:teach") && <Link href="/earnings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Earnings and payouts</Link>}
-        {user.permissions.includes("finance:read") && <Link href="/finance" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Finance</Link>}
+        <Link href="/pricing" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My plan and AI limit</Link>
+        {(user.permissions.includes("finance:read") || user.permissions.includes("plans:manage")) && <Link href="/finance" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Finance</Link>}
         {user.permissions.includes("tutors:verify") && <Link href="/tutor-verification" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Tutor verification</Link>}
         {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Siltigna content review</Link>}
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>

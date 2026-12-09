@@ -1,7 +1,6 @@
 """AI tutor conversations. A user can only see and write to their own conversations."""
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
@@ -17,7 +16,7 @@ from app.core.rate_limit import limiter
 from app.models.ai import AIConversation, AIMessage
 from app.models.base import utcnow
 from app.rbac.deps import AuthContext, optional_auth, require_permission
-from app.services.ai_quota import ai_uses_since
+from app.membership.service import enforce_plan_quota
 from app.siltigna.service import mentions_siltigna, published_count, retrieve
 from app.services.family import enforce_child_ai_access, is_minor
 
@@ -127,10 +126,7 @@ def send_message(
 
     if not limiter.hit(f"ai:min:{ctx.user.id}", settings.ai_messages_per_minute, 60):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You are sending messages very fast. Please wait a moment.")
-    day_start = datetime.combine(utcnow().date(), time.min, tzinfo=timezone.utc)
-    sent_today = ai_uses_since(db, ctx.user.id, day_start)
-    if sent_today >= settings.ai_messages_per_day:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have reached today's AI practice limit. Please come back tomorrow.")
+    enforce_plan_quota(db, ctx.user.id)
 
     history = db.scalars(
         select(AIMessage).where(AIMessage.conversation_id == conv.id).order_by(AIMessage.created_at.desc(), AIMessage.id.desc()).limit(HISTORY_TURNS)

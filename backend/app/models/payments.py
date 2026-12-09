@@ -16,7 +16,9 @@ from app.models.base import Base, IdMixin, TimestampMixin
 class Payment(IdMixin, TimestampMixin, Base):
     __tablename__ = "payments"
 
-    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True, nullable=False)
+    purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership
+    booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True)
+    subscription_id: Mapped[str | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="RESTRICT"), index=True)
     payer_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     provider: Mapped[str] = mapped_column(String(16), nullable=False)  # chapa
     tx_ref: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)

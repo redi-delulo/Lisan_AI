@@ -57,3 +57,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 ## Migration 0009 — payments
 
 `payments` (tx_ref unique, amount/fee/tutor share in santim, status, provider reference, refund fields), `payout_accounts` (encrypted number, last 4), `payouts` (snapshot of account, reference, processed_by); `bookings.payment_status`.
+
+## Migration 0010 — membership
+
+`plans` (seeded Free/Standard/Premium/Platinum), `subscriptions` (beneficiary, payer, plan snapshot, start/end), `payments.purpose` and `payments.subscription_id` (`booking_id` now nullable). Adds permission `plans:manage`.

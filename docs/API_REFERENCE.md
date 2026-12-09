@@ -172,3 +172,9 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - Tutor: `GET /payments/earnings`, `PUT /payments/payout-account` (recent password), `POST /payments/payouts` `{amount_cents}`
 - Finance: `GET /finance/summary`, `GET /finance/payments?status`, `POST /finance/payments/{id}/refunded` `{reference}`, `GET /finance/payouts?status`, `GET /finance/payouts/{id}/account`, `POST /finance/payouts/{id}/paid` `{reference}`, `POST /finance/payouts/{id}/reject` `{note}`
 - Bookings now include `payment_status` and `can_pay`; `meeting_url` only after payment.
+
+## Membership
+
+- `GET /api/v1/membership/plans` (public) · `GET /api/v1/membership/me` (my plan, children's plans, today's usage)
+- `POST /api/v1/membership/checkout` `{plan_key, for_user_id?}` → `{id, checkout_url}`; status via `GET /payments/{id}/status`
+- Admin (`plans:manage`): `GET /api/v1/admin/membership/plans`, `PUT /admin/membership/plans/{key}`

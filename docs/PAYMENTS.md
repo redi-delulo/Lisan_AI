@@ -48,3 +48,20 @@ Without `CHAPA_SECRET_KEY`, payments are off: the app says "Online payment is no
 ## Not included yet
 
 Automatic refunds and payouts through Chapa's transfer API (done manually by finance for now), membership / subscription plans (prices not decided), invoices/receipts as PDF, VAT/withholding tax handling, Stripe for payers outside Ethiopia.
+
+## Membership plans
+
+| Plan | Price (Birr / 30 days) | AI tutor uses per day |
+|---|---|---|
+| Free | 0 | 20 |
+| Standard | 100 | 100 |
+| Premium | 200 | 300 |
+| Platinum | 3,000 | 1,000 (fair use) |
+
+Prices were set by the owner; the daily limits and plan texts are starting defaults. Administrators with `plans:manage` change them in **Finance → Plans** (audit-logged) — no code change. Changes apply to new purchases only: a subscription stores the limit and the payment stores the amount at purchase.
+
+- "AI uses" = AI tutor messages + practice sets + textbook chapter questions, reset at 00:00 UTC. `AI_MESSAGES_PER_DAY` (default 1000) is a platform-wide safety ceiling on top of every plan. Parents' child limits still apply.
+- Ethio School, exam practice, the Siltigna dictionary and the tutor marketplace are available on every plan.
+- One-time payment for 30 days via Chapa (no automatic monthly charge). Paying again for the same plan adds 30 days after the current end. Switching to another plan is possible after the current one ends (no pro-rating yet).
+- Adults buy for themselves; parents buy for linked children; children cannot pay.
+- Membership payments are 100 % platform revenue (no tutor share) and appear in Finance as "Memberships".
