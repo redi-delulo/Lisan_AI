@@ -307,6 +307,7 @@ def _approved(db: Session, tutor_id: str, ctx: AuthContext | None) -> TutorProfi
 
 
 class ReviewOut(BaseModel):
+    id: str
     rating: int
     comment: str
     student: str
@@ -323,7 +324,7 @@ def tutor_detail(tutor_id: str, ctx: AuthContext | None = Depends(optional_auth)
     reviews = []
     for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id, TutorReview.hidden.is_(False)).order_by(TutorReview.created_at.desc()).limit(10)):
         u = db.get(User, r.student_user_id)
-        reviews.append(ReviewOut(rating=r.rating, comment=r.comment, student=_first_name(u) if u else "Student", created_at=as_utc(r.created_at)))
+        reviews.append(ReviewOut(id=r.id, rating=r.rating, comment=r.comment, student=_first_name(u) if u else "Student", created_at=as_utc(r.created_at)))
     return TutorDetail(**_card(db, t).model_dump(), recent_reviews=reviews)
 
 

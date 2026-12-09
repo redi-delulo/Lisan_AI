@@ -61,3 +61,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 ## Migration 0010 — membership
 
 `plans` (seeded Free/Standard/Premium/Platinum), `subscriptions` (beneficiary, payer, plan snapshot, start/end), `payments.purpose` and `payments.subscription_id` (`booking_id` now nullable). Adds permission `plans:manage`.
+
+## Migration 0011 — moderation
+
+`reports` (reporter, target, reason, details, status, resolution). `profiles.weekly_report_email`. Permissions `reports:read`, `moderation:manage`.

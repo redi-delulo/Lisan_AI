@@ -10,6 +10,7 @@ from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAns
 from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, TutorProfile, TutorReview
 from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
+from app.models.moderation import Report
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
 __all__ = [
@@ -60,4 +61,5 @@ __all__ = [
     "Payout",
     "Plan",
     "Subscription",
+    "Report",
 ]

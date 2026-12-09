@@ -23,6 +23,7 @@ import { ContentScreen } from "@/components/screens/content"
 import { ExamsScreen } from "@/components/screens/exams"
 import { AboutScreen, HomeScreen, LearnScreen } from "@/components/screens/home"
 import { PricingScreen } from "@/components/screens/pricing"
+import { ProgressScreen } from "@/components/screens/progress"
 import { BookingsScreen } from "@/components/screens/bookings"
 import { EarningsScreen } from "@/components/screens/earnings"
 import { FinanceScreen } from "@/components/screens/finance"
@@ -45,6 +46,7 @@ const SCREENS: Record<string, ScreenDef> = {
   teach: { nav: "tutors", auth: true, render: () => <TeachScreen /> },
   "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, render: () => <EarningsScreen /> },
+  progress: { nav: "none", auth: true, render: () => <ProgressScreen /> },
   finance: { nav: "none", auth: true, render: () => <FinanceScreen /> },
   "ai-tutor": { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
   chat: { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },

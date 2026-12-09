@@ -79,6 +79,7 @@ def build_me(db: Session, user: User, roles: set[str] | None = None, *, mfa_pend
             ethiopic_font=p.ethiopic_font,
             arabic_font=p.arabic_font,
             text_size=p.text_size,
+            weekly_report_email=p.weekly_report_email,
         ),
     )
 

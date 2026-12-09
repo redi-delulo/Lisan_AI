@@ -247,6 +247,14 @@ def child_messages(child_id: str, conversation_id: str, request: Request, ctx: A
     return [_msg_out(m) for m in rows]
 
 
+@router.get("/children/{child_id}/report")
+def child_report(child_id: str, days: int = 7, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    from app.reports.learner import learner_report
+
+    family.active_link(db, ctx.user.id, child_id)
+    return learner_report(db, child_id, 30 if days == 30 else 7).model_dump(mode="json")
+
+
 @router.get("/children/{child_id}/bookings")
 def child_bookings(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list:
     from app.api.marketplace import guardian_bookings

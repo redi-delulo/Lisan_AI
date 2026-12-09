@@ -41,6 +41,8 @@ PERMISSIONS: dict[str, str] = {
     "roles:assign": "Grant or revoke non-administrative roles",
     "roles:assign_admin": "Grant or revoke administrative roles",
     "audit:read": "Read audit logs",
+    "reports:read": "See platform statistics (overview dashboard)",
+    "moderation:manage": "Review user reports and hide unsafe content",
     # AI administration
     "ai_providers:read": "View AI provider configuration and usage",
     "ai_providers:manage": "Change AI provider configuration",
@@ -85,7 +87,7 @@ ROLES: dict[str, RoleDef] = {
         _BASE_ACCOUNT | {"content:review", "content:suggest"},
     ),
     "support_agent": RoleDef(
-        "Support Agent", "Helps users with account problems", _BASE_ACCOUNT | {"support:read_accounts"}, True,
+        "Support Agent", "Helps users with account problems", _BASE_ACCOUNT | {"support:read_accounts", "moderation:manage"}, True,
     ),
     "finance_admin": RoleDef(
         "Finance Administrator", "Financial records only; no student conversations",
@@ -97,7 +99,7 @@ ROLES: dict[str, RoleDef] = {
         _BASE_ACCOUNT | {
             "users:read", "users:update", "roles:assign", "audit:read",
             "ai_providers:read", "ai_providers:manage",
-            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage",
+            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage",
         },
         True,
     ),
@@ -110,7 +112,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 # Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
     "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
-    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage",
+    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage",
     "finance:read", "finance:manage", "support:read_accounts",
 })
 

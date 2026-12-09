@@ -68,6 +68,7 @@ class ProfileOut(BaseModel):
     ethiopic_font: str = "sans"
     arabic_font: str = "sans"
     text_size: str = "normal"
+    weekly_report_email: bool = True
     preferred_language: str
     learning_language: str | None
     proficiency_level: str | None
@@ -107,6 +108,7 @@ class ProfileUpdateIn(StrictModel):
     ethiopic_font: EthiopicFont | None = None
     arabic_font: ArabicFont | None = None
     text_size: TextSize | None = None
+    weekly_report_email: bool | None = None
 
     @field_validator("country")
     @classmethod

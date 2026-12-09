@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -43,6 +43,7 @@ class Profile(IdMixin, TimestampMixin, Base):
     ethiopic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
     arabic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
     text_size: Mapped[str] = mapped_column(String(16), default="normal", server_default="normal", nullable=False)
+    weekly_report_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)  # parents: weekly child summary
 
     user: Mapped[User] = relationship(back_populates="profile")
 

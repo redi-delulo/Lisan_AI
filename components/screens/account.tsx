@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
 import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
+import { ModerationPanel, OverviewPanel } from "@/components/screens/admin-console"
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { AIProvidersPanel, AIUsagePanel } from "@/components/screens/admin-ai"
@@ -87,6 +88,7 @@ export function ProfileScreen() {
       </Card>
 
       <ReadingPrefsCard />
+      {user.permissions.includes("family:manage") && <WeeklyEmailCard />}
 
       <SecurityCard />
 
@@ -102,7 +104,8 @@ export function ProfileScreen() {
         {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Siltigna content review</Link>}
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>
         <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>
-        {user.permissions.includes("users:read") && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Admin portal</Link>}
+        <Link href="/progress" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My progress report</Link>
+        {["users:read", "moderation:manage", "reports:read"].some((p) => user.permissions.includes(p)) && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Admin portal</Link>}
         <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 text-[var(--error)]"><LogOut className="h-5 w-5" /> Sign out</button>
       </Card>
     </div>
@@ -113,19 +116,23 @@ const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "con
 
 export function AdminScreen() {
   const { can } = useAuth()
-  const [tab, setTab] = useState<"users" | "audit" | "ai" | "usage">(can("users:read") ? "users" : can("ai_providers:read") ? "ai" : "audit")
-  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read")) {
+  const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : "audit")
+  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read")) {
     return <EmptyState title="No access" text="You do not have permission to open the admin portal." />
   }
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">Admin</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
+        {can("reports:read") && <TabButton on={tab === "overview"} onClick={() => setTab("overview")}>Overview</TabButton>}
+        {can("moderation:manage") && <TabButton on={tab === "moderation"} onClick={() => setTab("moderation")}>Safety reports</TabButton>}
         {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>Users</TabButton>}
         {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>AI providers</TabButton>}
         {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>AI usage</TabButton>}
         {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>Audit log</TabButton>}
       </div>
+      {tab === "overview" && can("reports:read") && <OverviewPanel />}
+      {tab === "moderation" && can("moderation:manage") && <ModerationPanel />}
       {tab === "users" && can("users:read") && <UsersPanel />}
       {tab === "ai" && <AIProvidersPanel canManage={can("ai_providers:manage")} />}
       {tab === "usage" && <AIUsagePanel />}
@@ -273,5 +280,28 @@ function Pager({ total, offset, size, onPage }: { total: number; offset: number;
       <span>{offset + 1}–{Math.min(offset + size, total)} of {total}</span>
       <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">Next</button>
     </div>
+  )
+}
+
+function WeeklyEmailCard() {
+  const { user, setUser } = useAuth()
+  const [busy, setBusy] = useState(false)
+  if (!user) return null
+  const on = user.profile.weekly_report_email !== false
+  async function toggle() {
+    setBusy(true)
+    try { setUser(await api.updateProfile({ weekly_report_email: !on })) } finally { setBusy(false) }
+  }
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-black text-[var(--navy)]">Weekly report email</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">Once a week we email a short summary of each child's learning.</p>
+      </div>
+      <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => void toggle()} className={cn("relative h-8 w-14 rounded-full transition", on ? "bg-[var(--green)]" : "bg-gray-300")}>
+        <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", on ? "left-7" : "left-1")} />
+        <span className="sr-only">Weekly report email</span>
+      </button>
+    </Card>
   )
 }

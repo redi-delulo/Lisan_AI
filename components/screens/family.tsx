@@ -14,6 +14,7 @@ import { useAuth } from "@/components/auth-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { BookingSummary } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
+import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -210,13 +211,13 @@ function AddChild({ onCreated, onCancel }: { onCreated: (c: Child) => void; onCa
 }
 
 function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; onBack: () => void; onChanged: (c: Child) => void; onRemoved: () => void }) {
-  const [tab, setTab] = useState<"controls" | "activity" | "exams" | "lessons" | "account">("controls")
+  const [tab, setTab] = useState<"report" | "controls" | "activity" | "exams" | "lessons" | "account">("report")
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All children</button>
       <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["exams", "Exam results", ClipboardCheck], ["lessons", "Tutor lessons", Users], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
+        {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["report", "Weekly report", ClipboardCheck], ["exams", "Exam results", ClipboardCheck], ["lessons", "Tutor lessons", Users], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", tab === key ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
             <Icon className="h-4 w-4" /> {label}
           </button>
@@ -224,6 +225,7 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
       </div>
       {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
       {tab === "activity" && <ActivityPanel child={child} />}
+      {tab === "report" && <ReportView load={(d) => api.childReport(child.id, d)} />}
       {tab === "exams" && <ChildExams child={child} />}
       {tab === "lessons" && <ChildLessons child={child} />}
       {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}

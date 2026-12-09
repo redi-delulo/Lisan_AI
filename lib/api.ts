@@ -19,6 +19,7 @@ export interface Profile {
   ethiopic_font: EthiopicFont
   arabic_font: ArabicFont
   text_size: TextSize
+  weekly_report_email?: boolean
 }
 
 export type EthiopicFont = "sans" | "serif" | "abyssinica" | "menbere"
@@ -256,7 +257,7 @@ export type TutorDocument = { id: string; kind: "id_document" | "qualification" 
 export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[] }
 export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
 export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number }
-export type TutorDetail = TutorCard & { recent_reviews: Array<{ rating: number; comment: string; student: string; created_at: string }> }
+export type TutorDetail = TutorCard & { recent_reviews: Array<{ id: string; rating: number; comment: string; student: string; created_at: string }> }
 export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null }
 export type AdminTutor = MyTutor & { user_id: string; name: string; email: string | null; submitted_at: string | null }
 
@@ -272,6 +273,12 @@ export type FinanceSummary = { currency: string; gross_received_cents: number; p
 export type Plan = { key: string; name: string; price_birr: number; period_days: number; ai_uses_per_day: number; description: string; features: string[]; active: boolean }
 export type MemberStatus = { user_id: string; name: string; plan_key: string; plan_name: string; ends_at: string | null; ai_limit_today: number; ai_used_today: number }
 export type MyMembership = { me: MemberStatus; children: MemberStatus[]; can_buy_for_self: boolean; history: Array<{ plan_name: string; for: string; starts_at: string | null; ends_at: string | null }> }
+
+// --- Reports & moderation (Phase 9) ---
+export type LearnerReport = { user_id: string; name: string; days: number; period_start: string; period_end: string; days_active: number; ai_messages: number; practice_sets: number; practice_checked: number; practice_correct: number; exams_finished: number; exam_average_percent: number | null; subjects: Array<{ subject: string; grade: number; attempts: number; average_percent: number }>; strongest: string | null; needs_practice: string | null; lessons_completed: number; activity: Array<{ date: string; ai_messages: number; practice_sets: number; exams: number }> }
+export type ReportReason = "unsafe" | "inappropriate" | "wrong_information" | "harassment" | "spam" | "contact_outside" | "other"
+export type ModReport = { id: string; target_type: "tutor" | "review" | "ai_message"; target_id: string; reason: ReportReason; details: string; status: string; resolution_note: string; created_at: string; resolved_at: string | null; reporter: string; reporter_is_minor: boolean; target_summary: string; tutor_id: string | null; review_hidden: boolean | null }
+export type Overview = { days: number; users_total: number; users_by_role: Record<string, number>; new_users: number; new_users_by_day: Array<{ date: string; value: number }>; active_learners: number; ai_messages: number; practice_sets: number; ai_cost_usd: number; exams_finished: number; exam_average_percent: number | null; textbooks_published: number; lessons_approved: number; questions_approved: number; exams_published: number; tutors_live: number; tutor_applications_waiting: number; bookings_requested: number; lessons_completed: number; average_tutor_rating: number | null; open_reports: number; money: null | { received_cents: number; lesson_fees_cents: number; membership_cents: number; active_subscriptions: Record<string, number>; payouts_waiting: number; refunds_waiting: number } }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
@@ -495,6 +502,14 @@ export const api = {
   buyPlan: (plan_key: string, for_user_id?: string) => request<PaymentInfo>("POST", "/membership/checkout", { plan_key, for_user_id: for_user_id ?? null }),
   adminPlans: () => request<Plan[]>("GET", "/admin/membership/plans"),
   editPlan: (key: string, body: Omit<Plan, "key">) => request<Plan>("PUT", `/admin/membership/plans/${encodeURIComponent(key)}`, body),
+
+  // Reports & moderation
+  myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),
+  childReport: (childId: string, days: 7 | 30) => request<LearnerReport>("GET", `/family/children/${encodeURIComponent(childId)}/report?days=${days}`),
+  reportContent: (body: { target_type: ModReport["target_type"]; target_id: string; reason: ReportReason; details: string }) => request<{ id: string; status: string }>("POST", "/moderation/reports", body),
+  moderationReports: (status: "open" | "resolved" | "dismissed") => request<ModReport[]>("GET", `/admin/moderation/reports?status=${status}`),
+  resolveReport: (id: string, body: { decision: "resolved" | "dismissed"; note: string; hide_review: boolean }) => request<ModReport>("POST", `/admin/moderation/reports/${encodeURIComponent(id)}/resolve`, body),
+  adminOverview: (days: 7 | 30 | 90) => request<Overview>("GET", `/admin/overview?days=${days}`),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

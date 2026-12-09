@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, Mic, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { ReportButton } from "@/components/report-button"
 import { ListenButton } from "@/components/listen-button"
 import { GuardianPending } from "@/components/screens/auth"
 import { CHAT_TIPS } from "@/components/screens/help"
@@ -291,6 +292,7 @@ function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: st
         <span className="mt-1 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
           <span className="flex flex-wrap gap-1">
             {fb?.correction && <ListenButton text={fb.correction} lang={lang} label="Listen to correction" />}
+            <ReportButton targetType="ai_message" targetId={msg.id} label="Report answer" />
           </span>
           {timeLabel(msg.created_at)}
         </span>

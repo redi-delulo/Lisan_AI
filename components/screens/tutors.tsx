@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react"
 import { ArrowLeft, BadgeCheck, CalendarDays, GraduationCap, Languages, Loader2, ShieldCheck, Star } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { api, ApiError, TutorCard, TutorDetail } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -170,7 +171,10 @@ function TutorProfileView({ id }: { id: string }) {
           {t.grades.length > 0 && <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">Grades {t.grades.join(", ")}</span>}
           <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{t.languages.map((l) => LANG_NAMES[l] ?? l).join(", ")}</span>
         </div>
-        <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Identity checked by Lisan{t.teaches_minors && " · background check done for students under 18"}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Identity checked by Lisan{t.teaches_minors && " · background check done for students under 18"}</p>
+          {user && <ReportButton targetType="tutor" targetId={t.id} label="Report this tutor" />}
+        </div>
       </Card>
 
       <Card className="space-y-4">
@@ -210,9 +214,10 @@ function TutorProfileView({ id }: { id: string }) {
         <Card className="space-y-3">
           <h2 className="text-xl font-black text-[var(--navy)]">Reviews from completed lessons</h2>
           {t.recent_reviews.map((r, i) => (
-            <div key={i} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
+            <div key={r.id ?? i} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
               <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]">{"★".repeat(r.rating)}<span className="text-[var(--border)]">{"★".repeat(5 - r.rating)}</span> {r.student} · {new Date(r.created_at).toLocaleDateString()}</p>
               {r.comment && <p className="text-sm font-medium text-[var(--navy)]" dir="auto">{r.comment}</p>}
+              {user && <ReportButton targetType="review" targetId={r.id} />}
             </div>
           ))}
         </Card>

@@ -21,6 +21,21 @@ from tests.test_payments import chapa, signed  # noqa: F401  (fixture)
 from tests.test_school import user
 
 
+SEED = {"free": ("Free", 0, 20), "standard": ("Standard", 100, 100), "premium": ("Premium", 200, 300), "platinum": ("Platinum", 3000, 1000)}
+
+
+@pytest.fixture(autouse=True)
+def _reset_plans():
+    """Plans are a kept (seeded) table, so undo any test's price changes."""
+    from app.models.membership import Plan
+    with SessionLocal() as db:
+        for p in db.scalars(select(Plan)):
+            if p.key in SEED:
+                p.name, p.price_birr, p.ai_uses_per_day, p.active, p.period_days = *SEED[p.key], True, 30
+        db.commit()
+    yield
+
+
 def uid(email: str) -> str:
     with SessionLocal() as db:
         return db.scalar(select(User.id).where(User.email == email))

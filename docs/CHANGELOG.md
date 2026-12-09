@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — Phase 9: Admin console and reports (2026-12-09)
+
+- Admin Overview: real counts for 7/30/90 days (people, learning, tutors, money with finance access, items needing attention), new-accounts chart.
+- Safety reports: anyone (children too) can report a tutor, review or AI answer; moderation queue with hide review / handled / no action, notes and audit log; support agents can moderate.
+- Learner progress report (/progress) and Family → Weekly report; weekly parent email command (once per week per parent, opt-out on Profile).
+- Migration 0011. Tests: 138 passed, 4 skipped. E2E: 11/11.
+
 ## 0.10.0 — Membership plans (2026-12-09)
 
 - Free (0), Standard (100), Premium (200), Platinum (3,000 Birr) for 30 days, paid with Chapa; renewals extend; parents buy for children.

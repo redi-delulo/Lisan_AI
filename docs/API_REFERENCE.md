@@ -178,3 +178,11 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - `GET /api/v1/membership/plans` (public) · `GET /api/v1/membership/me` (my plan, children's plans, today's usage)
 - `POST /api/v1/membership/checkout` `{plan_key, for_user_id?}` → `{id, checkout_url}`; status via `GET /payments/{id}/status`
 - Admin (`plans:manage`): `GET /api/v1/admin/membership/plans`, `PUT /admin/membership/plans/{key}`
+
+## Phase 9 — Reports and moderation
+
+- `GET /api/v1/reports/me?days=7|30` · `GET /api/v1/family/children/{id}/report?days=7|30`
+- `POST /api/v1/moderation/reports` `{target_type: tutor|review|ai_message, target_id, reason, details}`
+- `GET /api/v1/admin/moderation/reports?status=open|resolved|dismissed` · `POST /admin/moderation/reports/{id}/resolve` `{decision, note, hide_review}` (moderation:manage)
+- `GET /api/v1/admin/overview?days=7|30|90` (reports:read; `money` only with finance:read)
+- `PATCH /api/v1/me/profile` accepts `weekly_report_email`
