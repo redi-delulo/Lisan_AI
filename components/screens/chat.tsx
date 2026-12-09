@@ -203,6 +203,8 @@ function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: st
   const [level, setLevel] = useState<Level>((user?.profile.proficiency_level as Level) || "beginner")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [siltignaReady, setSiltignaReady] = useState(false)
+  useEffect(() => { api.siltignaStatus().then((s) => setSiltignaReady(s.tutoring_available)).catch(() => setSiltignaReady(false)) }, [])
 
   async function create(event: FormEvent) {
     event.preventDefault()
@@ -232,7 +234,7 @@ function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: st
           <legend className="mb-2 text-sm font-black text-[var(--navy)]">I want to practise</legend>
           <div className="flex flex-wrap gap-2">
             {(["en", "ar", "am"] as const).map((l) => choice(l, lang, setLang, LANG_LABEL[l]))}
-            <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)]">Siltigna — coming soon</span>
+            {siltignaReady ? choice("sil", lang, setLang, "Siltigna") : <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)]">Siltigna — coming soon</span>}
           </div>
         </fieldset>
         <fieldset>
@@ -277,6 +279,12 @@ function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: st
             <p className="mt-1">Correction: <strong className={cn("text-[var(--green-dark)]", rtl && "font-arabic")} dir={textDir(fb.correction)}>{fb.correction}</strong></p>
             {fb.explanation && <p className="mt-1">{fb.explanation}</p>}
             {fb.tip && <p className="mt-1">💡 {fb.tip}</p>}
+          </div>
+        )}
+        {fb?.sources && fb.sources.length > 0 && (
+          <div className="mt-3 rounded-lg bg-[var(--soft-blue)] p-2 text-xs font-semibold text-[var(--navy)]">
+            <p className="font-black">Checked Siltigna sources</p>
+            {fb.sources.map((s) => <p key={s.label} className="font-ethiopic">[{s.label}] {s.siltigna} — {s.amharic} ({s.source_ref})</p>)}
           </div>
         )}
         {fb?.follow_up_question && <p className="mt-3 text-sm font-bold text-[var(--navy)]" dir={textDir(fb.follow_up_question)}>👉 {fb.follow_up_question}</p>}

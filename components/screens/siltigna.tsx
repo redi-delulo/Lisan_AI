@@ -1,0 +1,243 @@
+"use client"
+
+/** Siltigna learning: dictionary search, word cards, proverbs, quiz and native-speaker suggestions. */
+import { FormEvent, useEffect, useState } from "react"
+import { BookOpen, CheckCircle2, Languages, Lightbulb, Loader2, MessageSquarePlus, Search, ShieldCheck, XCircle } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { api, ApiError, SiltignaEntry } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+function errorText(e: unknown) {
+  return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
+}
+
+type Tab = "dictionary" | "words" | "proverbs" | "quiz"
+
+export function SiltignaScreen() {
+  const { can } = useAuth()
+  const [status, setStatus] = useState<{ published_entries: number; published_words: number; published_proverbs: number } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>("dictionary")
+
+  useEffect(() => {
+    api.siltignaStatus().then(setStatus).catch((e) => setError(errorText(e)))
+  }, [])
+
+  if (error) return <ErrorState message={error} />
+  if (!status) return <LoadingState />
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <header>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><Languages className="h-8 w-8 text-[var(--orange)]" /> Siltigna <span className="font-ethiopic text-2xl text-[var(--green-dark)]">ስልጥኛ</span></h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">Words and proverbs checked by native-speaker reviewers, from licensed sources.</p>
+      </header>
+
+      {status.published_entries === 0 ? (
+        <Card>
+          <EmptyState
+            title="Siltigna lessons are being prepared"
+            text="We are getting permission from the authors of the Siltigna dictionary and proverbs, and native speakers are checking every word. Lessons will open here when the first checked words are ready."
+          />
+        </Card>
+      ) : (
+        <>
+          <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> {status.published_words.toLocaleString()} checked words · {status.published_proverbs.toLocaleString()} proverbs</p>
+          <div className="flex flex-wrap gap-2" role="tablist">
+            {([["dictionary", "Dictionary"], ["words", "Word cards"], ["proverbs", "Proverbs"], ["quiz", "Quiz"]] as const).map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
+            ))}
+          </div>
+          {tab === "dictionary" && <Dictionary />}
+          {tab === "words" && <WordCards />}
+          {tab === "proverbs" && <Proverbs />}
+          {tab === "quiz" && <Quiz />}
+        </>
+      )}
+      {can("content:suggest") && <SuggestForm />}
+    </div>
+  )
+}
+
+function EntryCard({ e }: { e: SiltignaEntry }) {
+  return (
+    <Card className="space-y-1 p-4">
+      <p className="font-ethiopic text-xl font-black text-[var(--navy)]">{e.siltigna_text}</p>
+      <p className="font-ethiopic font-semibold text-[var(--text-secondary)]">አማርኛ: {e.amharic_text}{e.part_of_speech && <span className="ml-2 text-xs uppercase">{e.part_of_speech}</span>}</p>
+      {e.english_text && <p className="text-sm font-semibold text-[var(--navy)]">English: {e.english_text}</p>}
+      {e.example_siltigna && <p className="font-ethiopic text-sm italic text-[var(--navy)]">“{e.example_siltigna}” — {e.example_amharic}</p>}
+      {e.note && <p className="font-ethiopic text-sm text-[var(--text-secondary)]">{e.note}</p>}
+      <p className="text-xs font-semibold text-[var(--text-muted)]">Source: {e.source_title}{e.source_ref && `, ${e.source_ref}`}</p>
+    </Card>
+  )
+}
+
+function Dictionary() {
+  const [q, setQ] = useState("")
+  const [results, setResults] = useState<SiltignaEntry[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!q.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      setResults(await api.siltignaSearch(q.trim()))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <form onSubmit={submit} className="flex gap-2">
+        <span className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} placeholder="Search in Amharic or Siltigna (e.g. ውሃ)" aria-label="Search the dictionary" className="font-ethiopic h-12 w-full rounded-xl border border-[var(--border)] pl-10 pr-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
+        </span>
+        <button type="submit" disabled={busy} className="btn-primary min-h-0 px-5">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Search"}</button>
+      </form>
+      {error && <ErrorState message={error} />}
+      {results && results.length === 0 && <p className="font-semibold text-[var(--text-secondary)]">No checked entry found yet. If you know this word, you can suggest it below.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">{results?.map((e) => <EntryCard key={e.id} e={e} />)}</div>
+    </div>
+  )
+}
+
+function WordCards() {
+  const [cards, setCards] = useState<SiltignaEntry[] | null>(null)
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const load = () => { setCards(null); setOpen(new Set()); api.siltignaFlashcards(8).then(setCards).catch(() => setCards([])) }
+  useEffect(load, [])
+  if (!cards) return <LoadingState />
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {cards.map((c) => (
+          <button key={c.id} type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 text-left shadow-[var(--shadow-card)]" aria-expanded={open.has(c.id)}>
+            <span className="font-ethiopic block text-2xl font-black text-[var(--navy)]">{c.siltigna_text}</span>
+            {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-dark)]">Show meaning</span>}
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={load} className="btn-secondary px-5">New cards</button>
+    </div>
+  )
+}
+
+function Proverbs() {
+  const [items, setItems] = useState<SiltignaEntry[] | null>(null)
+  const load = () => { setItems(null); api.siltignaProverbs(5).then(setItems).catch(() => setItems([])) }
+  useEffect(load, [])
+  if (!items) return <LoadingState />
+  return (
+    <div className="space-y-3">
+      {items.length === 0 && <p className="font-semibold text-[var(--text-secondary)]">No checked proverbs yet.</p>}
+      {items.map((p) => (
+        <Card key={p.id} className="space-y-1 p-4">
+          <p className="font-ethiopic flex gap-2 text-lg font-black text-[var(--navy)]"><Lightbulb className="h-5 w-5 shrink-0 text-[var(--orange)]" /> {p.siltigna_text}</p>
+          <p className="font-ethiopic font-semibold text-[var(--text-secondary)]">{p.amharic_text}</p>
+          {p.note && <p className="font-ethiopic text-sm text-[var(--text-secondary)]">({p.note})</p>}
+          <p className="text-xs font-semibold text-[var(--text-muted)]">Source: {p.source_title}, {p.source_ref}</p>
+        </Card>
+      ))}
+      <button type="button" onClick={load} className="btn-secondary px-5">More proverbs</button>
+    </div>
+  )
+}
+
+function Quiz() {
+  const [qs, setQs] = useState<Array<{ entry_id: string; siltigna_text: string; options: string[] }> | null>(null)
+  const [i, setI] = useState(0)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [result, setResult] = useState<{ correct: boolean; answer: string } | null>(null)
+  const [score, setScore] = useState(0)
+  const start = () => { setQs(null); setI(0); setScore(0); setPicked(null); setResult(null); api.siltignaQuiz(5).then(setQs).catch(() => setQs([])) }
+  useEffect(start, [])
+  if (!qs) return <LoadingState />
+  if (qs.length === 0) return <p className="font-semibold text-[var(--text-secondary)]">The quiz needs at least 4 checked words. Please come back soon.</p>
+  if (i >= qs.length) {
+    return <Card className="space-y-3 text-center"><p className="text-2xl font-black text-[var(--navy)]">{score} / {qs.length} correct</p><button type="button" onClick={start} className="btn-primary px-6">Play again</button></Card>
+  }
+  const q = qs[i]
+  async function choose(o: string) {
+    if (result) return
+    setPicked(o)
+    const r = await api.siltignaQuizCheck(q.entry_id, o)
+    setResult(r)
+    if (r.correct) setScore((s) => s + 1)
+  }
+  return (
+    <Card className="space-y-4">
+      <p className="text-sm font-bold text-[var(--text-secondary)]">Question {i + 1} of {qs.length} — What does this mean in Amharic?</p>
+      <p className="font-ethiopic text-3xl font-black text-[var(--navy)]">{q.siltigna_text}</p>
+      <div className="grid gap-2">
+        {q.options.map((o) => (
+          <button key={o} type="button" onClick={() => void choose(o)} disabled={Boolean(result)} className={cn("font-ethiopic rounded-xl border p-3 text-left font-bold", result && o === result.answer ? "border-[var(--green)] bg-[var(--success-bg)]" : result && o === picked ? "border-[var(--error)] bg-red-50" : "border-[var(--border)]")}>{o}</button>
+        ))}
+      </div>
+      {result && (
+        <>
+          <p className={cn("flex items-center gap-2 font-black", result.correct ? "text-[var(--green-dark)]" : "text-[var(--orange-dark)]")}>{result.correct ? <><CheckCircle2 className="h-5 w-5" /> Correct!</> : <><XCircle className="h-5 w-5" /> The answer is <span className="font-ethiopic">{result.answer}</span></>}</p>
+          <button type="button" onClick={() => { setI(i + 1); setPicked(null); setResult(null) }} className="btn-primary w-full">Next</button>
+        </>
+      )}
+    </Card>
+  )
+}
+
+function SuggestForm() {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formEl = event.currentTarget
+    const f = new FormData(formEl)
+    setBusy(true)
+    setMsg(null)
+    setError(null)
+    try {
+      const r = await api.siltignaSuggest({
+        siltigna_text: String(f.get("siltigna_text") || "") || undefined,
+        amharic_text: String(f.get("amharic_text") || "") || undefined,
+        english_text: String(f.get("english_text") || "") || undefined,
+        comment: String(f.get("comment") || ""),
+        agree_to_license: f.get("agree") === "on",
+      })
+      setMsg(r.message)
+      formEl.reset()
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left font-black text-[var(--navy)]" aria-expanded={open}>
+        <MessageSquarePlus className="h-5 w-5 text-[var(--orange)]" /> Do you speak Siltigna? Suggest a word
+      </button>
+      {open && (
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          {msg && <SuccessState message={msg} />}
+          {error && <ErrorState message={error} />}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[["siltigna_text", "Siltigna"], ["amharic_text", "Amharic meaning"], ["english_text", "English (optional)"]].map(([n, l]) => (
+              <label key={n} className="block text-sm font-bold text-[var(--navy)]">{l}<input name={n} maxLength={500} className="font-ethiopic mt-1 h-11 w-full rounded-xl border border-[var(--border)] px-3" /></label>
+            ))}
+          </div>
+          <label className="block text-sm font-bold text-[var(--navy)]">Comment (region, how it is used)<textarea name="comment" maxLength={1000} rows={2} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3" /></label>
+          <label className="flex items-start gap-2 text-sm font-semibold text-[var(--navy)]"><input type="checkbox" name="agree" required className="mt-0.5 h-5 w-5 accent-[var(--orange)]" /> I wrote this myself and I allow Lisan AI Tutor to use it in lessons after a reviewer checks it.</label>
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">Please do not include names, phone numbers or other personal details.</p>
+          <button type="submit" disabled={busy} className="btn-primary inline-flex items-center gap-2 px-5"><BookOpen className="h-4 w-4" /> Send suggestion</button>
+        </form>
+      )}
+    </Card>
+  )
+}

@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a multilingual learning platform. Students practise English, Arabic and Amharic with an AI tutor. Over the coming phases they will also study Ethiopian school subjects (Grades 1–12), prepare for exams, learn Siltigna, and book verified human tutors.
 
-> **Status: Phases 1–3 are done.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts and parental controls work end to end.
+> **Status: Phases 1–4 are done.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts and parental controls work end to end.
 > Screens for later modules are marked **"Coming soon"** and show no invented data. See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md).
 
 ## What works today
@@ -19,6 +19,7 @@ Lisan AI Tutor is a multilingual learning platform. Students practise English, A
 | AI administration | Provider settings, fallback order, per-provider "allowed for under-18s" switch, budgets, cost estimates, test calls, usage report |
 | Practice | Vocabulary builder and grammar quiz (server-checked answers); read-aloud on the device |
 | AI quality | Multilingual evaluation suite: `python -m app.eval.run` |
+| Siltigna | Dictionary and proverbs importer, licence gate, reviewer workspace, native-speaker suggestions, learner page (search, cards, proverbs, quiz), AI answers grounded only in approved entries ([details](docs/SILTIGNA_DATA_INTEGRATION.md)) |
 | Admin portal | Search users, grant or remove roles, enable or disable accounts, read the audit log |
 | AI tutor | English, Arabic and Amharic practice with explanations in English, Amharic or Arabic. Gives structured feedback (correction, explanation, tip, follow-up question), saves history, falls back between Gemini, Groq, OpenRouter and OpenAI, and enforces rate and daily limits |
 | Responsive web app | Desktop navbar and mobile bottom navigation, matching `docs/design/` |

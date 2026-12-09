@@ -36,13 +36,32 @@ class TutorReply(BaseModel):
     follow_up_question: str | None = Field(default=None, max_length=400)
     language: str | None = Field(default=None, max_length=32)
     feedback_type: Literal["grammar", "vocabulary", "pronunciation", "translation", "conversation", "none"] = "conversation"
+    # Labels like "S1" of the approved Siltigna references the answer relied on.
+    sources: list[str] = Field(default_factory=list, max_length=10)
 
 
 class TutorUnavailable(Exception):
     pass
 
 
-def system_prompt(learning_language: str, explanation_language: str, level: str) -> str:
+def siltigna_block(references: list[tuple[str, str, str]] | None) -> str:
+    """Reference block for Siltigna questions: (label, siltigna, amharic) from APPROVED, LICENSED entries only."""
+    if references is None:
+        return ""
+    if not references:
+        return (
+            "\n\nSILTIGNA: No approved Siltigna reference matches this question. Do NOT give any Siltigna word, "
+            "translation or proverb. Say kindly that you do not know it yet and suggest asking a Siltigna-speaking teacher."
+        )
+    lines = "\n".join(f"[{label}] Siltigna: {silt} | Amharic: {am}" for label, silt, am in references)
+    return (
+        "\n\nAPPROVED SILTIGNA REFERENCE (checked by reviewers). For any Siltigna word, phrase or proverb, use ONLY these entries, "
+        "and put the labels you used in \"sources\" (e.g. [\"S1\"]). If the answer is not in this list, say you do not know it yet. "
+        "Never invent Siltigna. English meanings are not given unless listed; you may explain using the Amharic meaning.\n" + lines
+    )
+
+
+def system_prompt(learning_language: str, explanation_language: str, level: str, references: list[tuple[str, str, str]] | None = None) -> str:
     learn = LANGUAGE_NAMES[learning_language]
     explain = LANGUAGE_NAMES[explanation_language]
     return f"""You are Lisan AI Tutor, a patient and encouraging language tutor.
@@ -58,7 +77,8 @@ Teaching rules:
 
 Respond with ONLY a JSON object with these keys:
 "reply" (string, required), "correction" (string or null), "explanation" (string or null), "tip" (string or null),
-"follow_up_question" (string or null), "language" (string, name of {learn}), "feedback_type" (one of "grammar", "vocabulary", "pronunciation", "translation", "conversation", "none")."""
+"follow_up_question" (string or null), "language" (string, name of {learn}), "feedback_type" (one of "grammar", "vocabulary", "pronunciation", "translation", "conversation", "none"),
+"sources" (list of reference labels used, or []).""" + siltigna_block(references)
 
 
 def parse_reply(text: str) -> TutorReply:

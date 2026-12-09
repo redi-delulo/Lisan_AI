@@ -76,6 +76,27 @@ Same access rules as the AI tutor: `ai:chat`, verified email (or guardian-create
 | POST | `/ai/practice/{id}/answer` | `choice` (must be one of the options). Returns `{correct, answer, explanation}`. Only once per question; owner only |
 | GET | `/ai/practice/summary?days=30` | `{grammar_answered, grammar_correct, vocabulary_sets}` |
 
+## Siltigna
+
+Learner endpoints need sign-in and return **published** content only (approved and licensed). They allow 120 requests per minute.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/siltigna/status` | `{published_entries, published_words, published_proverbs, tutoring_available}` |
+| GET | `/siltigna/search?q=&type=` | Homophone-folded search in Siltigna, Amharic or verified English |
+| GET | `/siltigna/flashcards?count=10` · `/siltigna/proverbs?count=5` | Random published entries |
+| GET | `/siltigna/quiz?count=5` | `[{entry_id, siltigna_text, options[4]}]` |
+| POST | `/siltigna/quiz/check` | `entry_id, choice` → `{correct, answer}` |
+| POST | `/siltigna/suggestions` | `content:suggest`; `entry_id?, siltigna_text?, amharic_text?, english_text?, comment, agree_to_license=true` |
+| GET | `/siltigna/review/sources` | `content:review`; licence and status counts |
+| PATCH | `/siltigna/review/sources/{id}/license` | `content:license` 🔐 + recent password; `license_status, permission_reference` (required for `licensed`), `license_notes` |
+| GET | `/siltigna/review/entries?status=&entry_type=&q=&source_id=` | `content:review` |
+| POST | `/siltigna/review/entries/{id}` | `action: approve\|reject\|needs_changes\|edit, comment, edits{siltigna_text, amharic_text, english_text, part_of_speech, example_*, note, dialect}` |
+| GET | `/siltigna/review/entries/{id}/history` | Versioned history |
+| GET / POST | `/siltigna/review/suggestions` · `/{id}` | `action: accept\|reject` |
+
+AI tutor messages may now include `feedback.sources`: `[{label, entry_id, siltigna, amharic, source_ref}]`.
+
 ## Admin — AI (🔐 2-step verification required)
 
 | Method | Path | Permission |

@@ -47,7 +47,10 @@ export interface Conversation {
   updated_at: string
 }
 
+export interface TutorSource { label: string; entry_id: string; siltigna: string; amharic: string; source_ref: string }
+
 export interface TutorFeedback {
+  sources?: TutorSource[]
   correction?: string | null
   explanation?: string | null
   tip?: string | null
@@ -118,6 +121,55 @@ export interface UsageReport {
 }
 
 export interface VocabWord { word: string; meaning: string; example: string; part_of_speech?: string | null }
+
+export interface SiltignaEntry {
+  id: string
+  entry_type: "word" | "phrase" | "proverb"
+  siltigna_text: string
+  amharic_text: string
+  english_text: string | null
+  part_of_speech: string | null
+  sense: number | null
+  parent_headword: string | null
+  example_amharic: string | null
+  example_siltigna: string | null
+  note: string | null
+  dialect: string | null
+  source_title: string
+  source_ref: string
+}
+
+export interface ReviewEntry extends SiltignaEntry {
+  review_status: "unreviewed" | "approved" | "needs_changes" | "rejected"
+  version: number
+  license_status: string
+  see_also: string | null
+}
+
+export interface ContentSource {
+  id: string
+  key: string
+  title: string
+  author: string
+  year: number | null
+  kind: string
+  license_status: string
+  license_notes: string
+  permission_reference: string
+  counts: Record<string, number>
+}
+
+export interface Suggestion {
+  id: string
+  entry_id: string | null
+  current: ReviewEntry | null
+  siltigna_text: string | null
+  amharic_text: string | null
+  english_text: string | null
+  comment: string
+  status: string
+  created_at: string
+}
 
 export interface AdminUser {
   id: string
@@ -252,6 +304,28 @@ export const api = {
   answerPractice: (id: string, choice: string) =>
     request<{ correct: boolean; answer: string; explanation: string }>("POST", `/ai/practice/${encodeURIComponent(id)}/answer`, { choice }),
   practiceSummary: () => request<{ grammar_answered: number; grammar_correct: number; vocabulary_sets: number }>("GET", "/ai/practice/summary"),
+
+  // Siltigna
+  siltignaStatus: () => request<{ published_entries: number; published_words: number; published_proverbs: number; tutoring_available: boolean }>("GET", "/siltigna/status"),
+  siltignaSearch: (q: string) => request<SiltignaEntry[]>("GET", `/siltigna/search?q=${encodeURIComponent(q)}`),
+  siltignaFlashcards: (count = 10) => request<SiltignaEntry[]>("GET", `/siltigna/flashcards?count=${count}`),
+  siltignaProverbs: (count = 5) => request<SiltignaEntry[]>("GET", `/siltigna/proverbs?count=${count}`),
+  siltignaQuiz: (count = 5) => request<Array<{ entry_id: string; siltigna_text: string; options: string[] }>>("GET", `/siltigna/quiz?count=${count}`),
+  siltignaQuizCheck: (entry_id: string, choice: string) => request<{ correct: boolean; answer: string }>("POST", "/siltigna/quiz/check", { entry_id, choice }),
+  siltignaSuggest: (body: { entry_id?: string; siltigna_text?: string; amharic_text?: string; english_text?: string; comment: string; agree_to_license: boolean }) =>
+    request<{ id: string; message: string }>("POST", "/siltigna/suggestions", body),
+  reviewSources: () => request<ContentSource[]>("GET", "/siltigna/review/sources"),
+  recordLicense: (id: string, body: { license_status: string; permission_reference: string; license_notes?: string }) =>
+    request<ContentSource>("PATCH", `/siltigna/review/sources/${encodeURIComponent(id)}/license`, body),
+  reviewEntries: (params: { status?: string; source_id?: string; q?: string; entry_type?: string; offset?: number }) => {
+    const qs = new URLSearchParams(Object.entries({ limit: "20", ...params }).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]))
+    return request<{ total: number; items: ReviewEntry[] }>("GET", `/siltigna/review/entries?${qs}`)
+  },
+  reviewEntry: (id: string, body: { action: string; comment?: string; edits?: Record<string, string | null> }) =>
+    request<ReviewEntry>("POST", `/siltigna/review/entries/${encodeURIComponent(id)}`, body),
+  reviewSuggestions: () => request<Suggestion[]>("GET", "/siltigna/review/suggestions"),
+  handleSuggestion: (id: string, action: "accept" | "reject", comment = "") =>
+    request<{ status: string; entry_id: string | null }>("POST", `/siltigna/review/suggestions/${encodeURIComponent(id)}`, { action, comment }),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

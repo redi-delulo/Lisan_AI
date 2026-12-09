@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — Phase 4: Siltigna (2026-12-09)
+
+### Added
+- **Parsers** for the Amharic–Silt'e Dictionary (8,574 headwords and 13,285 records found; the book states 8,582) and *Silt'e Proverbs* (3,080 proverbs, matching the book).
+- **Importer CLI** (`python -m app.siltigna.importer lexicon|proverbs <pdf>`): idempotent; everything is imported unreviewed with the source pending permission.
+- **Publish gate**: learners and the AI only see entries that are reviewer-approved **and** from a licensed source.
+- **Licence recording** (admins, 2-step + password, audited, permission reference required).
+- **Review workspace** (`/review`): queue with filters, approve/edit/needs changes/reject, versioned history, sources and licences, suggestions.
+- **Native-speaker suggestions** with contributor consent; child accounts excluded.
+- **Siltigna page** (`/siltigna`): dictionary search (Ethiopic homophone-aware), word cards, proverbs, quiz; honest "being prepared" state.
+- **RAG for the AI tutor**: Siltigna questions get only approved, licensed entries; replies cite them (invalid citations dropped); with no match the tutor must say it doesn't know. `sil` conversations open once content is published.
+- Permissions `content:license` (admin, 2-step) and `content:suggest`; migration `0005`.
+
+### Changed
+- Tests: 71 → 81.
+
 ## 0.4.0 — Phase 3: AI tutor platform (2026-12-09)
 
 ### Added

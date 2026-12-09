@@ -24,7 +24,7 @@ function errorText(e: unknown) {
  * Runs a sensitive action; if the API asks for the password again, shows a
  * password prompt and retries once after it is confirmed.
  */
-function useReauth() {
+export function useReauth() {
   const [pending, setPending] = useState<null | (() => Promise<void>)>(null)
   const run = useCallback(async (action: () => Promise<void>) => {
     try {

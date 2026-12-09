@@ -22,7 +22,7 @@ const languages = [
   { code: "en", name: "English", native: "English", text: "Speaking, grammar, reading & writing", tone: "bg-blue-50 text-blue-700", available: true },
   { code: "ar", name: "Arabic", native: "العربية", text: "Read, write & speak", tone: "bg-green-50 text-green-700", available: true, rtl: true },
   { code: "am", name: "Amharic", native: "አማርኛ", text: "Explanations in Amharic", tone: "bg-amber-50 text-amber-700", available: true },
-  { code: "sil", name: "Siltigna", native: "ስልጥኛ", text: "Opens after licensed, reviewed content", tone: "bg-violet-50 text-violet-700", available: false },
+  { code: "sil", name: "Siltigna", native: "ስልጥኛ", text: "Words & proverbs checked by native speakers", tone: "bg-violet-50 text-violet-700", available: true, href: "/siltigna" },
 ] as const
 
 const subjects = [
@@ -91,7 +91,7 @@ export function HomeScreen() {
                 </Card>
               )
               return lang.available ? (
-                <Link key={lang.code} href={`/ai-tutor?lang=${lang.code}`} className="block">{body}</Link>
+                <Link key={lang.code} href={"href" in lang ? lang.href : `/ai-tutor?lang=${lang.code}`} className="block">{body}</Link>
               ) : (
                 <div key={lang.code} aria-disabled>{body}</div>
               )
@@ -237,7 +237,7 @@ export function LearnScreen() {
     { title: "Grammar quiz", icon: SpellCheck, text: "One question at a time, checked straight away.", href: "/practice?type=grammar", available: true, cta: "Start quiz" },
     { title: "Speaking & pronunciation", icon: Mic, text: "Speak and get feedback on your pronunciation.", available: false },
     { title: "Listening lab", icon: Headphones, text: "Listen and answer comprehension questions.", available: false },
-    { title: "Siltigna words & proverbs", icon: Languages, text: "Opens after licensed, reviewed content.", available: false },
+    { title: "Siltigna words & proverbs", icon: Languages, text: "Checked words, proverbs and a quiz. Native speakers can suggest words.", href: "/siltigna", available: true, cta: "Open Siltigna" },
   ]
   return (
     <div>

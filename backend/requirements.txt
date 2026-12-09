@@ -14,3 +14,4 @@ psycopg[binary]>=3.2
 pyotp>=2.9
 segno>=1.6
 cryptography>=43
+pypdf>=5.0

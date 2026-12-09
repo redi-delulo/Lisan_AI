@@ -5,6 +5,7 @@ from app.models.rbac import Permission, Role, RolePermission, UserRole
 from app.models.audit import AuditLog
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIProviderConfig, AIUsageRecord
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
+from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
 __all__ = [
     "Base",
@@ -25,4 +26,8 @@ __all__ = [
     "StudentProfile",
     "ParentChildLink",
     "ParentControls",
+    "ContentSource",
+    "SiltignaEntry",
+    "SiltignaReviewRecord",
+    "SiltignaSuggestion",
 ]

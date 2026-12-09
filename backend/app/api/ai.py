@@ -18,6 +18,7 @@ from app.models.ai import AIConversation, AIMessage
 from app.models.base import utcnow
 from app.rbac.deps import AuthContext, optional_auth, require_permission
 from app.services.ai_quota import ai_uses_since
+from app.siltigna.service import mentions_siltigna, published_count, retrieve
 from app.services.family import enforce_child_ai_access, is_minor
 
 router = APIRouter(prefix="/ai", tags=["ai-tutor"])
@@ -69,8 +70,9 @@ def ai_status(
 
 @router.post("/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
 def create_conversation(body: ConversationCreateIn, ctx: AuthContext = Depends(_verified_chat_user), db: Session = Depends(get_db)) -> ConversationOut:
+    siltigna_ready = published_count(db) > 0
     for lang in (body.learning_language, body.explanation_language):
-        if lang not in SUPPORTED_TUTOR_LANGUAGES:
+        if lang not in SUPPORTED_TUTOR_LANGUAGES and not (lang == "sil" and siltigna_ready):
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 "Siltigna tutoring is not available yet. It will open after the Siltigna dictionary is licensed and reviewed.",
@@ -135,6 +137,14 @@ def send_message(
     ).all()
     turns = [ChatTurn(m.role, m.content) for m in reversed(history)] + [ChatTurn("user", content)]
 
+    # Retrieval-augmented answers for Siltigna: only approved, licensed entries are offered to the model.
+    refs: dict[str, object] = {}
+    references = None
+    if "sil" in (conv.learning_language, conv.explanation_language) or mentions_siltigna(content):
+        entries = retrieve(db, content)
+        refs = {f"S{i + 1}": e for i, e in enumerate(entries)}
+        references = [(label, e.siltigna_text, e.amharic_text) for label, e in refs.items()]
+
     minor = is_minor(db, ctx.user.id)
     providers = selector.select(db, minor=minor, workload="tutor_chat")
     if not providers and minor:
@@ -142,7 +152,7 @@ def send_message(
     try:
         reply, provider = generate_reply(
             db, providers, user_id=ctx.user.id,
-            system=system_prompt(conv.learning_language, conv.explanation_language, conv.level),
+            system=system_prompt(conv.learning_language, conv.explanation_language, conv.level, references),
             turns=turns,
         )
     except TutorUnavailable:
@@ -156,7 +166,15 @@ def send_message(
         conversation_id=conv.id,
         role="assistant",
         content=reply.reply,
-        feedback=reply.model_dump(exclude={"reply"}),
+        feedback={
+            **reply.model_dump(exclude={"reply", "sources"}),
+            # Only citations of references we actually supplied are kept and shown.
+            "sources": [
+                {"label": lbl, "entry_id": refs[lbl].id, "siltigna": refs[lbl].siltigna_text, "amharic": refs[lbl].amharic_text,  # type: ignore[attr-defined]
+                 "source_ref": refs[lbl].source_ref}  # type: ignore[attr-defined]
+                for lbl in dict.fromkeys(reply.sources) if lbl in refs
+            ],
+        },
         provider=provider.name,
         model=provider.model,
         created_at=utcnow(),

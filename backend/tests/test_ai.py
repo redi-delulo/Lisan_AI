@@ -27,10 +27,11 @@ GOOD = json.dumps({
 
 class FakeProvider:
     def __init__(self, name: str, outputs: list):
-        self.name, self.model, self.outputs, self.calls = name, f"{name}-test", list(outputs), []
+        self.name, self.model, self.outputs, self.calls, self.systems = name, f"{name}-test", list(outputs), [], []
 
     def complete(self, system: str, turns: list[ChatTurn], *, json_mode: bool, max_tokens: int) -> ProviderResult:
         self.calls.append(turns)
+        self.systems.append(system)
         out = self.outputs.pop(0)
         if isinstance(out, Exception):
             raise out

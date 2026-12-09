@@ -145,7 +145,8 @@ function DesktopNavbar({ active }: { active: NavKey }) {
 
 export function roleLabel(roles: string[]): string {
   const order: Array<[string, string]> = [
-    ["super_admin", "Super Admin"], ["platform_admin", "Admin"], ["teacher", "Teacher"],
+    ["super_admin", "Super Admin"], ["platform_admin", "Admin"], ["finance_admin", "Finance"], ["support_agent", "Support"],
+    ["curriculum_reviewer", "Reviewer"], ["content_contributor", "Contributor"], ["teacher", "Teacher"],
     ["parent", "Parent"], ["student", "Student"],
   ]
   return order.find(([key]) => roles.includes(key))?.[1] ?? "Member"

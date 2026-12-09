@@ -106,7 +106,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           "If an answer looks wrong, ask the tutor again or check with your teacher.",
           "For school exams, always follow your teacher and your textbook.",
           "The tutor is told to say \"I am not sure\" when it does not know. It must not make up translations or sources.",
-          "Siltigna is not in the AI tutor yet. We will add it only after native speakers check every word.",
+          "Siltigna: the tutor only uses Siltigna words that native-speaker reviewers have checked, and shows you where each word comes from. If a word is not checked yet, it will say it does not know.",
         ],
       },
       { type: "note", tone: "warning", text: "The AI tutor is for learning languages and school subjects. It cannot give medical, legal or money advice." },
@@ -172,7 +172,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "What is ready and what is coming",
     summary: "Some parts of the app are still being built.",
     blocks: [
-      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, and read-aloud." },
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, read-aloud, and the Siltigna page (checked words and proverbs appear there as reviewers approve them)." },
       { type: "p", text: "Coming soon:" },
       {
         type: "list",
@@ -180,7 +180,6 @@ export const HELP_SECTIONS: HelpSection[] = [
           "Ethiopian school lessons, Grades 1–12, from checked and licensed textbooks",
           "Practice questions and exam preparation",
           "Speaking practice with the microphone, and listening lessons",
-          "Siltigna words and proverbs",
           "Live lessons with verified human tutors",
           "Progress reports, streaks and badges",
           "Parent accounts and parental controls",

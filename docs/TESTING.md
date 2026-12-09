@@ -12,11 +12,12 @@ The tests build a fresh SQLite database with the real Alembic migrations. AI pro
 | `tests/test_mfa.py` | Secret and recovery codes not stored in plain text, sign-in needs a code, pending session limited, recovery code single-use, staff need 2-step for admin and can't turn it off, students can turn it off with password and code |
 | `tests/test_admin_ai.py` | Providers seeded and listed with no secrets; students and staff without 2-step blocked; allowing minors needs confirmation and is audited; selector rules (enabled, key, minors, daily limit, priority, per-workload model); cost estimate; admin test call; usage aggregation |
 | `tests/test_practice.py` | Vocabulary set; grammar answer hidden until answered, scored once, deterministically; invalid item falls through to the next provider; another user can't answer; topic can't carry instructions; practice counts toward the parent's daily limit; minors told clearly when no provider is approved |
+| `tests/test_siltigna.py` | Parsers on synthetic fixtures (senses, sub-entries, wrapped braces and examples, see-also, booklet pages); Ethiopic homophone folding; idempotent import; **nothing visible until approved and licensed**; licence needs admin, a permission reference and a recent password; reviewers can't license; reject needs a comment; edits version and reset approval; students blocked from review; suggestions (consent required, children blocked, community entries, corrections into the queue); flashcards, proverbs and quiz; **AI gets only approved references and invalid citations are dropped** |
 | `tests/test_eval.py` | Evaluation checks behave correctly; runner summary |
 | `tests/live/` | Real provider calls; skipped unless `LIVE_AI_TESTS=1` |
 | `tests/test_ai.py` | Unverified users blocked, structured feedback saved, history sent, provider fallback with usage records, honest 503 when every provider fails or none is configured, cross-user conversation isolation (404), Siltigna blocked, per-minute rate limit, oversized input |
 
-Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 71 passed, 4 live tests skipped, on SQLite and PostgreSQL 16.
+Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 81 passed, 4 live tests skipped, on SQLite and PostgreSQL 16.
 
 ## Web — `npm run typecheck && npm run build`
 
@@ -42,6 +43,17 @@ Parent signs up and verifies, adds a child, saves controls, turns on 2-step (rec
 ## End-to-end, Phase 3 (manual, with a local OpenAI-compatible stub via `OPENAI_BASE_URL`)
 
 The AI reply and correction render in chat. Vocabulary cards show and flip. The grammar quiz explains a wrong answer. Admin is locked until 2-step is on. The providers tab lists 4 providers with no secrets and shows the Gemini warning. The test call succeeds. The usage report shows chat and practice rows. No mobile overflow on `/practice` and `/admin`. Result: **11/11 passed**.
+
+## End-to-end, Phase 4 (manual)
+
+The real importer ran on the supplied PDFs into a local test database (never committed): 13,144 lexicon records and 3,080 proverbs, all unreviewed and unlicensed; re-running added 0. Then:
+- The learner sees "being prepared".
+- The reviewer approves 6 words; they stay hidden while unlicensed, and the reviewer can't license.
+- The admin (with 2-step) records a test licence, and the learner sees the checked words.
+- Word cards and the quiz work, a suggestion is sent and the reviewer sees it, and Siltigna can be chosen in the AI tutor.
+- No mobile overflow.
+
+Result: **12/12 passed**.
 
 ## Not yet covered
 

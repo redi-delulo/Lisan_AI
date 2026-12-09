@@ -17,6 +17,8 @@ import { ChatScreen } from "@/components/screens/chat"
 import { FamilyInviteScreen, FamilyScreen } from "@/components/screens/family"
 import { HelpScreen } from "@/components/screens/help"
 import { PracticeScreen } from "@/components/screens/practice"
+import { ReviewScreen } from "@/components/screens/review"
+import { SiltignaScreen } from "@/components/screens/siltigna"
 import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, SchoolScreen, TutorsScreen } from "@/components/screens/home"
 import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
 
@@ -36,6 +38,8 @@ const SCREENS: Record<string, ScreenDef> = {
   profile: { nav: "profile", auth: true, render: () => <ProfileScreen /> },
   help: { nav: "help", render: () => <HelpScreen /> },
   practice: { nav: "learn", auth: true, render: () => <PracticeScreen /> },
+  siltigna: { nav: "learn", auth: true, render: () => <SiltignaScreen /> },
+  review: { nav: "none", auth: true, render: () => <ReviewScreen /> },
   family: { nav: "profile", auth: true, render: () => <FamilyScreen /> },
   "family-invite": { nav: "none", render: () => <FamilyInviteScreen /> },
   admin: { nav: "none", auth: true, render: () => <AdminScreen /> },
