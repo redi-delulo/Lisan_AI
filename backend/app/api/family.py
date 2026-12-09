@@ -247,6 +247,31 @@ def child_messages(child_id: str, conversation_id: str, request: Request, ctx: A
     return [_msg_out(m) for m in rows]
 
 
+@router.post("/children/{child_id}/delete", status_code=204)
+def delete_child_account(child_id: str, body: dict, request: Request, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> None:
+    """A guardian permanently deletes a linked child's account (anonymised like a self-deletion)."""
+    from app.core.security import verify_password
+    from app.models.user import User as _User
+    from app.services import account
+
+    link = family.active_link(db, ctx.user.id, child_id)
+    if str(body.get("confirm", "")) != "DELETE":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Type DELETE to confirm.")
+    if not verify_password(str(body.get("password", ""))[:256], ctx.user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That password is not correct.")
+    child = db.get(_User, child_id)
+    if child is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Child not found.")
+    others = db.scalar(select(ParentChildLink.id).where(ParentChildLink.child_user_id == child_id, ParentChildLink.status == "active",
+                                                        ParentChildLink.id != link.id).limit(1))
+    if others:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Another guardian is also linked to this child. Both guardians must agree; please contact support.")
+    account.require_no_blockers(db, child)
+    audit.record(db, "account.deleted_by_guardian", actor_user_id=ctx.user.id, target_type="user", target_id=child_id, request=request)
+    account.delete_account(db, child)
+    db.commit()
+
+
 @router.get("/children/{child_id}/report")
 def child_report(child_id: str, days: int = 7, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
     from app.reports.learner import learner_report

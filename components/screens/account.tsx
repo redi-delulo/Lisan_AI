@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
 import { ModerationPanel, OverviewPanel } from "@/components/screens/admin-console"
+import { DELETE_EXPLAIN, DeleteAccountDialog } from "@/components/delete-account"
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { AIProvidersPanel, AIUsagePanel } from "@/components/screens/admin-ai"
@@ -89,6 +90,7 @@ export function ProfileScreen() {
 
       <ReadingPrefsCard />
       {user.permissions.includes("family:manage") && <WeeklyEmailCard />}
+      <YourDataCard />
 
       <SecurityCard />
 
@@ -302,6 +304,35 @@ function WeeklyEmailCard() {
         <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", on ? "left-7" : "left-1")} />
         <span className="sr-only">Weekly report email</span>
       </button>
+    </Card>
+  )
+}
+
+function YourDataCard() {
+  const { setUser } = useAuth()
+  const [check, setCheck] = useState<{ can_delete: boolean; problems: string[] } | null>(null)
+  const [open, setOpen] = useState(false)
+  async function startDelete() {
+    const c = await api.deletionCheck()
+    setCheck(c)
+    if (c.can_delete) setOpen(true)
+  }
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-lg font-black text-[var(--navy)]">Your data</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">Download a copy of everything we keep about you, or delete your account. Read our <Link href="/privacy" className="underline">privacy policy</Link>.</p>
+      <div className="flex flex-wrap gap-2">
+        <a href={api.exportUrl()} download="lisan-my-data.json" className="btn-secondary inline-flex min-h-0 items-center px-4 py-2 text-sm">Download my data</a>
+        <button type="button" onClick={() => void startDelete()} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">Delete my account</button>
+      </div>
+      {check && !check.can_delete && (
+        <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-dark)]">
+          <p className="font-black">Before you can delete your account:</p>
+          <ul className="mt-1 list-disc pl-5">{check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+        </div>
+      )}
+      {open && <DeleteAccountDialog title="Delete my account" explain={DELETE_EXPLAIN} onClose={() => setOpen(false)}
+        onDelete={async (pw) => { await api.deleteAccount(pw); setUser(null); window.location.assign("/home?deleted=1") }} />}
     </Card>
   )
 }

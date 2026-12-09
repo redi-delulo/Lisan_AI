@@ -198,6 +198,7 @@ export function SignUpScreen() {
           <SelectField label="I want to learn" name="learning_language" value={targetLang} onChange={setTargetLang} options={[["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]} />
         </div>
         <p className="text-xs font-semibold text-[var(--text-secondary)]">Teachers can apply when the tutor marketplace opens.</p>
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">By creating an account you agree to our <Link href="/terms" className="underline">terms of use</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.</p>
         <SubmitButton busy={busy || tooYoung || tooYoungParent}>Create Account</SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm font-semibold text-[var(--text-secondary)]">

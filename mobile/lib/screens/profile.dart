@@ -47,8 +47,14 @@ class ProfileScreen extends StatelessWidget {
         if (s.can('family:manage')) link(Icons.family_restroom, 'Family', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()))),
         if (s.can('tutor:apply') || s.can('tutor:teach')) link(Icons.school, 'Teach on Lisan (website)', () => web('/teach')),
         link(Icons.help_outline, 'Help Center (website)', () => web('/help')),
+        link(Icons.privacy_tip_outlined, 'Privacy policy', () => web('/privacy')),
+        link(Icons.description_outlined, 'Terms of use', () => web('/terms')),
+        link(Icons.download_outlined, 'Download my data (website)', () => web('/profile')),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: s.logout, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+        const SizedBox(height: 8),
+        TextButton.icon(onPressed: () => deleteMyAccount(context), icon: const Icon(Icons.delete_forever, color: Brand.error),
+            label: const Text('Delete my account', style: TextStyle(color: Brand.error))),
         const SizedBox(height: 8),
         const Center(child: Muted('Teachers, reviewers and administrators: use the website for those tools.', size: 12)),
       ]),
@@ -136,5 +142,51 @@ class ChildScreen extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+
+/// In-app account deletion (required by the App Store and Google Play).
+Future<void> deleteMyAccount(BuildContext context) async {
+  final s = context.read<Session>();
+  Map<String, dynamic> check;
+  try {
+    check = (await s.api.get('/me/deletion-check') as Map).cast<String, dynamic>();
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(e), error: true);
+    return;
+  }
+  if (!context.mounted) return;
+  if (check['can_delete'] != true) {
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Before you can delete your account'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final p in check['problems'] as List) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('• $p'))]),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ));
+    return;
+  }
+  final password = TextEditingController();
+  final typed = TextEditingController();
+  final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
+    title: const Text('Delete my account', style: TextStyle(color: Brand.error)),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Your name, email, sign-in, AI chats, practice and results are deleted for good. Payment records are kept without your name. This cannot be undone.'),
+      const SizedBox(height: 12),
+      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Your password')),
+      const SizedBox(height: 8),
+      TextField(controller: typed, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Type DELETE to confirm')),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+      FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: typed.text == 'DELETE' ? () => Navigator.pop(ctx, true) : null, child: const Text('Delete forever')),
+    ],
+  )));
+  if (ok != true || !context.mounted) return;
+  try {
+    await s.api.post('/me/delete', {'password': password.text, 'confirm': 'DELETE'});
+    await s.logout();
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(e), error: true);
   }
 }

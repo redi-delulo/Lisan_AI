@@ -20,6 +20,8 @@ class User(IdMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the person deletes their account; the row stays (anonymised) so money records keep their links.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # 2-step verification (TOTP). The secret is encrypted with SECRET_KEY.
     mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(255))
     mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

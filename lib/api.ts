@@ -511,6 +511,12 @@ export const api = {
   resolveReport: (id: string, body: { decision: "resolved" | "dismissed"; note: string; hide_review: boolean }) => request<ModReport>("POST", `/admin/moderation/reports/${encodeURIComponent(id)}/resolve`, body),
   adminOverview: (days: 7 | 30 | 90) => request<Overview>("GET", `/admin/overview?days=${days}`),
 
+  // Your data
+  deletionCheck: () => request<{ can_delete: boolean; problems: string[] }>("GET", "/me/deletion-check"),
+  deleteAccount: (password: string) => request<void>("POST", "/me/delete", { password, confirm: "DELETE" }),
+  deleteChildAccount: (childId: string, password: string) => request<void>("POST", `/family/children/${encodeURIComponent(childId)}/delete`, { password, confirm: "DELETE" }),
+  exportUrl: () => `${BASE}/me/export`,
+
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),
   updateAIProvider: (key: string, body: Record<string, unknown>) => request<AIProvider>("PATCH", `/admin/ai/providers/${encodeURIComponent(key)}`, body),

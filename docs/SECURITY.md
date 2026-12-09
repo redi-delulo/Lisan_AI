@@ -73,3 +73,7 @@
 - API: `TRUSTED_PROXY_HOPS` decides how many X-Forwarded-For entries to trust; entries further left (which a client can forge) are ignored.
 - Mobile: token only in Keychain/Keystore, removed on 401 and sign-out; no secrets in the app; payments happen on Chapa's own page.
 - Rate limits are in memory: run one backend replica until a shared store (e.g. Redis) is added.
+
+## Account deletion
+
+Deletion requires the password and typing DELETE, and is audit-logged. Identity documents are removed from storage; AI usage cost rows lose the user link; payment and payout rows keep amounts and references without personal data (payout account numbers are wiped).

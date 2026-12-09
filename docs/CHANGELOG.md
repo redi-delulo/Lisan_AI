@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc2 — Your data and legal pages (2026-12-09)
+
+- Download my data (JSON) and Delete my account on the website and in the app (required by Apple and Google). Deletion anonymises the account: sign-in, name, chats, practice, results, tutor documents (files deleted), roles and sessions are removed; payment records stay without the name. Blocks with clear reasons when a child is linked, a paid lesson is coming, tutor earnings are unpaid, or a refund is pending.
+- Parents can delete a linked child's account (Family → Account). Children with a guardian can't delete themselves.
+- Privacy policy and terms of use drafts (/privacy, /terms) written from how the software works; linked from sign-up, About, Help and the app. Marked as drafts until a lawyer reviews them.
+- Migration 0012. Tests: backend 144 passed / 4 skipped; Flutter 5 passed; browser 7/7.
+
 ## 1.0.0-rc1 — Phase 10: Mobile app and launch readiness (2026-12-09)
 
 - Flutter app (`mobile/`) for learners and parents: secure token sign-in, home with plan usage, AI tutor chat with corrections, listen and report, Ethio School (ask, lessons, read, chapter practice), timed exams with results, verified tutors and lesson requests, payments via Chapa checkout, join links, progress report, Family (child report, approve lessons, pay). App icons, release names, Android permissions, release signing, Codemagic workflows (TestFlight, Play internal).

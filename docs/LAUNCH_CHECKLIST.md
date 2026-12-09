@@ -59,7 +59,11 @@ Work top to bottom. Items marked ✅ were done and tested in the repository; ☐
 
 ## 5. Legal and content (your decisions) ☐
 
-- **Privacy policy and terms of service** pages: not written yet, and needed by both app stores.
+- **Privacy policy and terms of use:** drafts are at `/privacy` and `/terms`, written from how the software actually works. Before launch:
+  - Have a lawyer review them.
+  - Fill in the [bracketed] company name, contact email, date and the liability/governing-law section.
+  - Set `LEGAL_REVIEWED = true` in `components/screens/legal.tsx` to remove the draft notice.
+- **Account deletion:** in-app deletion is done ✅. Give the stores the URL `/privacy`, and say that deletion is at Profile → Delete my account.
 - **AI for under-18s:** Gemini's API terms don't allow apps likely to be used by under-18s. Keep `allow_minor_users` off for Gemini, and only switch it on for a provider whose terms allow children.
 - **Licences:** only upload textbooks and Siltigna data you have permission to publish. The licence gates enforce this, but someone has to record each licence honestly.
 - **Platinum price:** 3,000 Birr. Confirm it isn't meant to be 300.

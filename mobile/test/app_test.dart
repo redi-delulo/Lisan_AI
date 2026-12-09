@@ -89,7 +89,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'right-password');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Selam, Sara! 👋'), findsOneWidget);
+    expect(find.text('Selam, Sara!'), findsOneWidget);
     expect(find.text('AI used today: 3 of 20'), findsOneWidget);
     expect(find.text('AI Tutor'), findsWidgets);
   });

@@ -186,3 +186,10 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - `GET /api/v1/admin/moderation/reports?status=open|resolved|dismissed` · `POST /admin/moderation/reports/{id}/resolve` `{decision, note, hide_review}` (moderation:manage)
 - `GET /api/v1/admin/overview?days=7|30|90` (reports:read; `money` only with finance:read)
 - `PATCH /api/v1/me/profile` accepts `weekly_report_email`
+
+## Your data
+
+- `GET /api/v1/me/export` — JSON download of the signed-in person's data (5 per day)
+- `GET /api/v1/me/deletion-check` → `{can_delete, problems[]}`
+- `POST /api/v1/me/delete` `{password, confirm: "DELETE"}` — anonymises the account and signs out everywhere
+- `POST /api/v1/family/children/{id}/delete` `{password, confirm: "DELETE"}` — guardian deletes a linked child's account

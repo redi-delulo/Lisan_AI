@@ -22,6 +22,7 @@ import { SiltignaScreen } from "@/components/screens/siltigna"
 import { ContentScreen } from "@/components/screens/content"
 import { ExamsScreen } from "@/components/screens/exams"
 import { AboutScreen, HomeScreen, LearnScreen } from "@/components/screens/home"
+import { PrivacyScreen, TermsScreen } from "@/components/screens/legal"
 import { PricingScreen } from "@/components/screens/pricing"
 import { ProgressScreen } from "@/components/screens/progress"
 import { BookingsScreen } from "@/components/screens/bookings"
@@ -47,6 +48,8 @@ const SCREENS: Record<string, ScreenDef> = {
   "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, render: () => <EarningsScreen /> },
   progress: { nav: "none", auth: true, render: () => <ProgressScreen /> },
+  privacy: { nav: "none", render: () => <PrivacyScreen /> },
+  terms: { nav: "none", render: () => <TermsScreen /> },
   finance: { nav: "none", auth: true, render: () => <FinanceScreen /> },
   "ai-tutor": { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
   chat: { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },

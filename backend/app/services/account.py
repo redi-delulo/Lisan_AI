@@ -1,0 +1,166 @@
+"""Account data export and account deletion (app-store and privacy requirement).
+
+Deletion anonymises rather than removes the user row: payment, payout and booking records must be
+kept for accounting and for the other person in a lesson, and they point at the user row. Everything
+personal is removed or cleared:
+
+- sign-in: email, username, password, 2-step secrets, sessions and email tokens
+- profile: name becomes "Deleted user"; country and learning settings cleared
+- learning data: AI conversations and messages, practice items, quiz attempts
+- family: student profile, parent links and controls
+- tutor: profile text, identity/qualification documents (files deleted from storage), availability, payout account
+- roles
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import HTTPException, status
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageRecord
+from app.models.base import as_utc, utcnow
+from app.models.exams import Attempt, AttemptAnswer
+from app.models.family import ParentChildLink, ParentControls, StudentProfile
+from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, TutorProfile, TutorReview
+from app.models.membership import Subscription
+from app.models.moderation import Report
+from app.models.payments import Payment, Payout, PayoutAccount
+from app.models.rbac import Role, UserRole
+from app.models.school import StoredFile
+from app.models.user import AuthToken, User, UserSession
+from app.payments.service import earnings
+from app.services.storage import get_storage
+
+DELETED_NAME = "Deleted user"
+
+
+def _iso(v: Any) -> Any:
+    return as_utc(v).isoformat() if hasattr(v, "tzinfo") and v is not None else v
+
+
+def export_data(db: Session, user: User) -> dict[str, Any]:
+    """Everything we hold about this person, in a readable JSON shape."""
+    p = user.profile
+    convs = []
+    for c in db.scalars(select(AIConversation).where(AIConversation.user_id == user.id).order_by(AIConversation.created_at)):
+        msgs = db.scalars(select(AIMessage).where(AIMessage.conversation_id == c.id).order_by(AIMessage.created_at))
+        convs.append({"title": c.title, "learning_language": c.learning_language, "created_at": _iso(c.created_at),
+                      "messages": [{"role": m.role, "content": m.content, "feedback": m.feedback, "at": _iso(m.created_at)} for m in msgs]})
+    attempts = []
+    for a in db.scalars(select(Attempt).where(Attempt.user_id == user.id).order_by(Attempt.started_at)):
+        answers = db.scalars(select(AttemptAnswer).where(AttemptAnswer.attempt_id == a.id))
+        attempts.append({"title": a.title, "status": a.status, "score": a.score, "max_score": a.max_score, "started_at": _iso(a.started_at),
+                         "answers": [{"response": x.response, "correct": x.is_correct} for x in answers]})
+    tutor = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user.id))
+    roles = [r for r, in db.execute(select(Role.key).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id))]
+    student = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
+    return {
+        "exported_at": utcnow().isoformat(),
+        "account": {"email": user.email, "username": user.username, "created_at": _iso(user.created_at), "email_verified": user.email_verified_at is not None,
+                    "two_step_verification": user.mfa_enabled_at is not None, "roles": roles},
+        "profile": {"full_name": p.full_name, "preferred_language": p.preferred_language, "learning_language": p.learning_language,
+                    "proficiency_level": p.proficiency_level, "country": p.country, "time_zone": p.time_zone,
+                    "date_of_birth": student.date_of_birth.isoformat() if student else None, "grade_level": student.grade_level if student else None},
+        "ai_conversations": convs,
+        "practice": [{"kind": x.kind, "language": x.language, "your_answer": x.student_answer, "correct": x.is_correct, "at": _iso(x.created_at)}
+                     for x in db.scalars(select(AIPracticeItem).where(AIPracticeItem.user_id == user.id))],
+        "quiz_attempts": attempts,
+        "lessons_as_student": [{"subject": b.subject, "start_at": _iso(b.start_at), "status": b.status, "price": b.price_amount, "note": b.note}
+                               for b in db.scalars(select(Booking).where(Booking.student_user_id == user.id))],
+        "payments": [{"purpose": x.purpose, "amount": x.amount_cents / 100, "currency": x.currency, "status": x.status, "at": _iso(x.created_at)}
+                     for x in db.scalars(select(Payment).where(Payment.payer_user_id == user.id))],
+        "memberships": [{"plan": s.plan_name, "starts_at": _iso(s.starts_at), "ends_at": _iso(s.ends_at), "status": s.status}
+                        for s in db.scalars(select(Subscription).where(Subscription.user_id == user.id))],
+        "reviews_written": [{"rating": r.rating, "comment": r.comment} for r in db.scalars(select(TutorReview).where(TutorReview.student_user_id == user.id))],
+        "reports_made": [{"about": r.target_type, "reason": r.reason, "details": r.details, "status": r.status} for r in db.scalars(select(Report).where(Report.reporter_user_id == user.id))],
+        "tutor_profile": None if tutor is None else {
+            "status": tutor.status, "headline": tutor.headline, "bio": tutor.bio, "subjects": tutor.subjects, "hourly_rate": tutor.hourly_rate,
+            "documents": [d.kind for d in db.scalars(select(TutorDocument).where(TutorDocument.tutor_profile_id == tutor.id))],
+        },
+        "children": [{"child_user_id": link.child_user_id, "status": link.status}
+                     for link in db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id))],
+    }
+
+
+def deletion_blockers(db: Session, user: User) -> list[str]:
+    """Things the person must sort out first, in plain words. Empty list = can delete now."""
+    problems = []
+    kids = db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id, ParentChildLink.status == "active")).all()
+    if kids:
+        problems.append("You are the parent or guardian of a child account. Delete each child's account in Family first.")
+    upcoming_paid = db.scalar(select(Booking.id).where(Booking.student_user_id == user.id, Booking.status == "accepted",
+                                                       Booking.payment_status == "paid", Booking.start_at > utcnow()).limit(1))
+    if upcoming_paid:
+        problems.append("You have a paid lesson coming up. Cancel it first (it is refunded if you cancel at least 24 hours before).")
+    tutor = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user.id))
+    if tutor is not None:
+        if db.scalar(select(Booking.id).where(Booking.tutor_profile_id == tutor.id, Booking.status.in_(("requested", "accepted")), Booking.start_at > utcnow()).limit(1)):
+            problems.append("You have lessons with students coming up. Decline or cancel them first.")
+        e = earnings(db, tutor.id)
+        if e.pending_cents or e.available_cents or e.requested_cents:
+            problems.append("You still have tutor earnings. Request your payout and wait until it is paid, or contact support.")
+    if db.scalar(select(Payment.id).where(Payment.payer_user_id == user.id, Payment.status == "refund_pending").limit(1)):
+        problems.append("A refund to you is still being sent. Please wait until you receive it.")
+    return problems
+
+
+def delete_account(db: Session, user: User) -> None:
+    """Anonymise the account. Callers check deletion_blockers() and permissions first."""
+    storage = get_storage()
+    # Learning data
+    for conv_id, in db.execute(select(AIConversation.id).where(AIConversation.user_id == user.id)):
+        db.execute(delete(AIMessage).where(AIMessage.conversation_id == conv_id))
+    db.execute(delete(AIConversation).where(AIConversation.user_id == user.id))
+    db.execute(delete(AIPracticeItem).where(AIPracticeItem.user_id == user.id))
+    # Cost records stay for provider billing, without the link to the person.
+    db.query(AIUsageRecord).filter(AIUsageRecord.user_id == user.id).update({AIUsageRecord.user_id: None}, synchronize_session=False)
+    for att_id, in db.execute(select(Attempt.id).where(Attempt.user_id == user.id)):
+        db.execute(delete(AttemptAnswer).where(AttemptAnswer.attempt_id == att_id))
+    db.execute(delete(Attempt).where(Attempt.user_id == user.id))
+    # Lessons that haven't happened: cancel (unpaid only — blockers stop deletion with paid ones)
+    for b in db.scalars(select(Booking).where(Booking.student_user_id == user.id, Booking.status.in_(("pending_guardian", "requested", "accepted")))):
+        b.status, b.status_reason, b.cancelled_by = "cancelled", "The student deleted their account.", "student"
+        if b.payment_status == "awaiting_payment":
+            b.payment_status = "not_required"
+        b.note = ""
+    for r in db.scalars(select(TutorReview).where(TutorReview.student_user_id == user.id)):
+        r.comment = ""
+    # Family
+    db.execute(delete(ParentControls).where(ParentControls.child_user_id == user.id))
+    db.execute(delete(ParentChildLink).where(or_(ParentChildLink.child_user_id == user.id, ParentChildLink.parent_user_id == user.id)))
+    db.execute(delete(StudentProfile).where(StudentProfile.user_id == user.id))
+    # Tutor
+    tutor = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user.id))
+    if tutor is not None:
+        for d in db.scalars(select(TutorDocument).where(TutorDocument.tutor_profile_id == tutor.id)).all():
+            f = db.get(StoredFile, d.file_id)
+            db.delete(d)
+            if f is not None:
+                try:
+                    storage.delete(f.storage_key)
+                except OSError:
+                    pass
+                db.delete(f)
+        db.execute(delete(AvailabilitySlot).where(AvailabilitySlot.tutor_profile_id == tutor.id))
+        db.execute(delete(PayoutAccount).where(PayoutAccount.tutor_profile_id == tutor.id))
+        tutor.status, tutor.headline, tutor.bio, tutor.subjects, tutor.date_of_birth, tutor.minors_cleared = "deleted", "", "", [], None, False
+    # Payout snapshots keep amounts and references; remove the encrypted account number.
+    if tutor is not None:
+        for po in db.scalars(select(Payout).where(Payout.tutor_profile_id == tutor.id)):
+            po.account_number_enc, po.account_name = "", DELETED_NAME
+    # Sign-in and identity
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
+    db.execute(delete(UserRole).where(UserRole.user_id == user.id))
+    user.email = user.username = user.password_hash = user.mfa_secret_encrypted = None
+    user.mfa_enabled_at, user.mfa_recovery_hashes, user.is_active, user.deleted_at = None, None, False, utcnow()
+    p = user.profile
+    p.full_name, p.country, p.learning_language, p.proficiency_level, p.weekly_report_email = DELETED_NAME, None, None, None, False
+
+
+def require_no_blockers(db: Session, user: User) -> None:
+    problems = deletion_blockers(db, user)
+    if problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, " ".join(problems))

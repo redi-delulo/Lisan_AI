@@ -12,6 +12,7 @@ import { ArrowLeft, ClipboardCheck, Clock, KeyRound, Lock, MessageCircle, Plus, 
 
 import { useAuth } from "@/components/auth-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { DeleteAccountDialog } from "@/components/delete-account"
 import { BookingSummary } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
 import { ReportView } from "@/components/screens/progress"
@@ -407,6 +408,7 @@ function AccountPanel({ child, onRemoved }: { child: Child; onRemoved: () => voi
   const [error, setError] = useState<string | null>(null)
   const { run, prompt } = useReauth()
   const formRef = useRef<HTMLFormElement>(null)
+  const [deleting, setDeleting] = useState(false)
 
   async function resetPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -458,6 +460,13 @@ function AccountPanel({ child, onRemoved }: { child: Child; onRemoved: () => voi
           <button type="button" onClick={unlink} className="btn-secondary inline-flex items-center gap-2 px-5 text-[var(--error)]"><Unlink className="h-5 w-5" /> Remove from my family</button>
         </div>
       )}
+      <div className="space-y-2 border-t border-[var(--border)] pt-4">
+        <h2 className="font-black text-[var(--navy)]">Delete {child.full_name}&apos;s account</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">Removes their sign-in, chats, practice and results for good.</p>
+        <button type="button" onClick={() => setDeleting(true)} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">Delete account</button>
+      </div>
+      {deleting && <DeleteAccountDialog title={`Delete ${child.full_name}'s account`} explain={[`${child.full_name} is signed out and can no longer sign in.`, "Their AI chats, practice, quiz results and reports are deleted.", "Payment records are kept without their name.", "This cannot be undone."]}
+        onClose={() => setDeleting(false)} onDelete={async (pw) => { await api.deleteChildAccount(child.id, pw); onRemoved() }} />}
     </Card>
   )
 }

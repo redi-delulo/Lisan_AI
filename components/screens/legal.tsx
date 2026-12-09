@@ -1,0 +1,132 @@
+"use client"
+
+/**
+ * Privacy policy and terms of use. DRAFTS written from what the software actually does.
+ * They must be reviewed by a qualified lawyer (Ethiopian law and the app stores' rules) before launch.
+ * Replace the [bracketed] placeholders, then remove the draft notice (LEGAL_REVIEWED below).
+ */
+import Link from "next/link"
+import { ReactNode } from "react"
+
+import { Card } from "@/components/shell"
+
+const LEGAL_REVIEWED = false
+const COMPANY = "[Company legal name]"
+const CONTACT = "[privacy@your-domain]"
+const UPDATED = "[date]"
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className="mx-auto max-w-3xl space-y-4">
+      {!LEGAL_REVIEWED && (
+        <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">
+          Draft — this text has not yet been reviewed by a lawyer. It describes how Lisan actually works today.
+        </p>
+      )}
+      <h1 className="text-3xl font-black text-[var(--navy)]">{title}</h1>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">Last updated: {UPDATED}</p>
+      <div className="space-y-4 text-[15px] font-medium leading-7 text-[var(--navy)] [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-black [&_li]:ml-5 [&_li]:list-disc">{children}</div>
+    </Card>
+  )
+}
+
+export function PrivacyScreen() {
+  return (
+    <Page title="Privacy policy">
+      <p>Lisan AI Tutor (“Lisan”, “we”) is run by {COMPANY}. This page explains what we collect, why, who we share it with, and the choices you have. We wrote it in simple words on purpose.</p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Account:</strong> name, email (or a username for children created by a parent), date of birth, role (student, parent, tutor), language and display settings. Passwords are stored only as a secure one-way hash.</li>
+        <li><strong>Learning:</strong> your messages to the AI tutor and its answers, practice sets, questions you ask about textbook chapters, quiz and exam answers and scores.</li>
+        <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
+        <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>
+        <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
+        <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
+      </ul>
+
+      <h2>Why we use it</h2>
+      <ul>
+        <li>To run the service: sign you in, give AI feedback, show textbooks, mark quizzes, arrange and pay for lessons.</li>
+        <li>To keep children safe: parental approval, limits, background checks for tutors of under-18s, and moderation of reports.</li>
+        <li>To prevent abuse and fraud, and to meet legal and accounting duties.</li>
+        <li>To send emails you need (verification, lesson updates, receipts) and, for parents, a weekly learning summary you can turn off.</li>
+      </ul>
+      <p>We do not sell your data, show advertising, or use advertising or analytics trackers.</p>
+
+      <h2>Who we share it with</h2>
+      <ul>
+        <li><strong>AI providers</strong> (such as Google Gemini, Groq, OpenRouter or OpenAI, depending on what our administrators turn on) receive the text of your AI conversation to write the answer. We only send children’s conversations to providers whose terms allow use by young people.</li>
+        <li><strong>Chapa</strong> processes payments. <strong>Resend</strong> sends our emails. <strong>Railway</strong> hosts our servers and database.</li>
+        <li><strong>Tutors</strong> see a student’s first name, the lesson note and (for under-18s) that the student is a child. Parents see their linked children’s activity and results.</li>
+        <li>Authorities, only when the law requires it.</li>
+      </ul>
+
+      <h2>Children</h2>
+      <p>Children under 13 can only use Lisan through an account created by a parent or guardian. Students aged 13–17 need a parent or guardian to agree before using the AI tutor. Parents can see their child’s learning, set limits, approve tutor lessons, download data and delete the child’s account.</p>
+
+      <h2>How long we keep it</h2>
+      <p>We keep your data while your account is open. When you delete your account we remove your sign-in, name, chats, practice, results, tutor documents and settings straight away. We keep payment and payout records (without your name) for as long as accounting law requires, and security logs for a limited time.</p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li><strong>Download your data</strong> and <strong>delete your account</strong> at any time: Profile → Your data (website) or Profile in the app.</li>
+        <li>Correct your details on your Profile page.</li>
+        <li>Turn off the weekly report email on your Profile page.</li>
+        <li>Ask us anything about your data: {CONTACT}.</li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>We use encrypted connections, hashed passwords, 2-step verification for staff, encryption for sensitive secrets, and a security log. No system is perfect; if something goes wrong we will tell affected people as the law requires.</p>
+
+      <h2>Changes</h2>
+      <p>If we change this policy in an important way, we will tell you in the app or by email before the change applies.</p>
+      <p>See also our <Link href="/terms" className="underline">terms of use</Link>.</p>
+    </Page>
+  )
+}
+
+export function TermsScreen() {
+  return (
+    <Page title="Terms of use">
+      <p>These terms are an agreement between you and {COMPANY} for using Lisan AI Tutor on the web and in our apps.</p>
+
+      <h2>Accounts</h2>
+      <ul>
+        <li>Give true information. Keep your password private; you are responsible for activity on your account.</li>
+        <li>Under 13: a parent or guardian must create and manage the account. 13–17: a parent or guardian must agree. Parents and guardians are responsible for their children’s use.</li>
+      </ul>
+
+      <h2>The AI tutor</h2>
+      <p>AI answers can be wrong. Textbook facts are shown separately from the AI’s own explanation; check important things with a teacher. Do not use Lisan for anything harmful, and do not share other people’s private information in chats. Daily AI limits depend on your plan.</p>
+
+      <h2>Plans and payments</h2>
+      <ul>
+        <li>Paid plans last the number of days shown and do not renew automatically. Prices are in Ethiopian Birr and shown before you pay.</li>
+        <li>Lessons are paid after the tutor accepts. Full refund if you cancel at least 24 hours before the lesson or if the tutor cancels; later cancellations are not refunded.</li>
+        <li>Tutors receive 75% of the lesson price; Lisan keeps 25% for running the platform and payment costs.</li>
+      </ul>
+
+      <h2>Tutors</h2>
+      <ul>
+        <li>Tutors must be 18+, pass identity checks, and — to teach under-18s — provide a police clearance. Tutors are independent and responsible for their lessons.</li>
+        <li>Keep all communication and payment on Lisan. Do not ask students for phone numbers, social media or payment outside Lisan. Breaking this can lead to suspension.</li>
+      </ul>
+
+      <h2>Content</h2>
+      <p>Textbooks and dictionary data are shown only with the owner’s permission. Do not copy or redistribute them beyond what their licence allows. You keep rights to what you write; you allow us to use it to provide the service.</p>
+
+      <h2>Safety and moderation</h2>
+      <p>Report anything unsafe with the Report buttons. We may hide content, suspend accounts or cancel lessons to protect users, especially children.</p>
+
+      <h2>Ending your account</h2>
+      <p>You can delete your account at any time (Profile → Your data). We may suspend accounts that break these terms.</p>
+
+      <h2>Liability and law</h2>
+      <p>[To be completed by a lawyer: limitation of liability, governing law (Ethiopia), dispute resolution, consumer rights.]</p>
+
+      <h2>Contact</h2>
+      <p>{CONTACT}. See also our <Link href="/privacy" className="underline">privacy policy</Link>.</p>
+    </Page>
+  )
+}

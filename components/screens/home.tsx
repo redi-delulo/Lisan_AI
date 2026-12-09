@@ -277,6 +277,7 @@ export function AboutScreen() {
       <p className="mt-4 font-semibold leading-7 text-[var(--text-secondary)]">
         The AI tutor can make mistakes. It is told never to invent translations or sources, and to say when it is unsure.
       </p>
+      <p className="mt-6 text-sm font-semibold text-[var(--text-secondary)]"><Link href="/privacy" className="underline">Privacy policy</Link> · <Link href="/terms" className="underline">Terms of use</Link> · <Link href="/help" className="underline">Help</Link></p>
     </Card>
   )
 }
