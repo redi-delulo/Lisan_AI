@@ -10,14 +10,14 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models.ai import AIConversation, AIMessage
 from app.models.base import utcnow
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.user import User
+from app.services.ai_quota import ai_uses_since
 
 
 def age_on(dob: date, today: date) -> int:
@@ -103,11 +103,7 @@ def child_ai_access(db: Session, user: User, *, sending: bool) -> ChildAccess:
     if sending:
         # Midnight in the child's time zone, converted to UTC for the query.
         day_start_local = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-        sent_today = db.scalar(
-            select(func.count(AIMessage.id))
-            .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
-            .where(AIConversation.user_id == user.id, AIMessage.role == "user", AIMessage.created_at >= day_start_local)
-        ) or 0
+        sent_today = ai_uses_since(db, user.id, day_start_local)
         if sent_today >= controls.daily_ai_messages:
             return ChildAccess(False, "You have used today's AI practice time set by your parent. Great work — see you tomorrow!")
     return ChildAccess(True)

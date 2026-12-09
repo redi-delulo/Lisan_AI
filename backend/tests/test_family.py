@@ -8,7 +8,8 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.api.ai import get_providers
+from app.ai.registry import StaticSelector
+from app.api.ai import get_selector
 from app.core.db import SessionLocal
 from app.main import app
 from app.models.audit import AuditLog
@@ -26,9 +27,9 @@ def years_ago(n: int) -> str:
 @pytest.fixture
 def ai():
     provider = FakeProvider("gemini", [GOOD] * 50)
-    app.dependency_overrides[get_providers] = lambda: [provider]
+    app.dependency_overrides[get_selector] = lambda: StaticSelector([provider])
     yield provider
-    app.dependency_overrides.pop(get_providers, None)
+    app.dependency_overrides.pop(get_selector, None)
 
 
 def parent_client(email="mum@example.com"):

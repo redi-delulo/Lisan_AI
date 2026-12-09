@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 — Phase 3: AI tutor platform (2026-12-09)
+
+### Added
+- **AI provider administration** (Admin → AI providers): enable/disable, priority (fallback order), chat and practice models, **allow under-18s** switch (off by default; needs terms confirmation), daily request limits, monthly token budgets, prices for cost estimates, and a one-click test message. Keys stay in env only.
+- **AI usage report** (Admin → AI usage): requests, errors by type, tokens, latency and estimated cost per provider, model and workload.
+- **Child-safe routing**: students under 18 only reach providers approved for minors; otherwise they get a clear message.
+- **Practice**: vocabulary builder (5 words, meanings, examples, flashcards) and grammar quiz (answers kept on the server and checked deterministically), labelled AI-generated; counts toward daily and parental limits.
+- **Read-aloud** ("Listen") for corrections and vocabulary using on-device text-to-speech (nothing sent to a server).
+- **Multilingual evaluation suite** (`python -m app.eval.run`) with 12 cases and a JSON report; opt-in live provider tests.
+- `OPENAI_BASE_URL` for OpenAI-compatible endpoints.
+- Migration `0004`: `ai_providers`, `ai_practice_items`, cost column.
+
+### Changed
+- Provider selection moved from env-only to database settings combined with env keys.
+- Tests: 54 → 71 (+4 live tests, skipped by default).
+
 ## 0.3.0 — Phase 2: Students, guardians and 2-step verification (2026-12-09)
 
 ### Added

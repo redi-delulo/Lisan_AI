@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     openrouter_model: str | None = None
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None
+    # Any OpenAI-compatible endpoint (e.g. a regional proxy or a local test server).
+    openai_base_url: str = "https://api.openai.com/v1"
     ai_timeout_seconds: float = 30.0
 
     # --- Email -------------------------------------------------------------

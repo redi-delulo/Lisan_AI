@@ -8,12 +8,13 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Callable, Literal
+from typing import Callable, Literal, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.ai.providers import ChatTurn, Provider, ProviderError
+from app.ai.registry import estimate_cost
 from app.models.ai import AIUsageRecord
 
 log = logging.getLogger("lisan.ai")
@@ -61,6 +62,13 @@ Respond with ONLY a JSON object with these keys:
 
 
 def parse_reply(text: str) -> TutorReply:
+    return parse_json(text, TutorReply)
+
+
+T = TypeVar("T", bound=BaseModel)
+
+
+def parse_json(text: str, schema: type[T]) -> T:
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.strip("`")
@@ -68,7 +76,56 @@ def parse_reply(text: str) -> TutorReply:
     start, end = cleaned.find("{"), cleaned.rfind("}")
     if start == -1 or end == -1:
         raise ValueError("no JSON object")
-    return TutorReply.model_validate(json.loads(cleaned[start : end + 1]))
+    return schema.model_validate(json.loads(cleaned[start : end + 1]))
+
+
+def call_structured(
+    db: Session,
+    providers: list[Provider],
+    *,
+    user_id: str | None,
+    system: str,
+    turns: list[ChatTurn],
+    schema: type[T],
+    workload: str,
+    max_tokens: int = 700,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[T, Provider]:
+    """Try providers in order until one returns output that passes `schema`. Every attempt is recorded."""
+    if not providers:
+        raise TutorUnavailable("No AI provider is available.")
+
+    for provider in providers:
+        started = clock()
+        status, error_code, usage_in, usage_out = "ok", None, None, None
+        try:
+            result = provider.complete(system, turns, json_mode=True, max_tokens=max_tokens)
+            usage_in, usage_out = result.input_tokens, result.output_tokens
+            parsed = parse_json(result.text, schema)
+        except ProviderError as exc:
+            status, error_code = "error", exc.code
+        except (ValueError, ValidationError):
+            status, error_code = "error", "invalid_output"
+        finally:
+            db.add(
+                AIUsageRecord(
+                    user_id=user_id,
+                    provider=provider.name,
+                    model=provider.model,
+                    workload=workload,
+                    status=status,
+                    error_code=error_code,
+                    input_tokens=usage_in,
+                    output_tokens=usage_out,
+                    latency_ms=int((clock() - started) * 1000),
+                    cost_estimate_usd=estimate_cost(provider, usage_in, usage_out),
+                )
+            )
+        if status == "ok":
+            return parsed, provider
+        log.warning("AI provider %s failed (%s); trying next", provider.name, error_code)
+
+    raise TutorUnavailable("All AI providers failed.")
 
 
 def generate_reply(
@@ -80,37 +137,4 @@ def generate_reply(
     turns: list[ChatTurn],
     clock: Callable[[], float] = time.monotonic,
 ) -> tuple[TutorReply, Provider]:
-    """Try each provider in order; record usage for every attempt."""
-    if not providers:
-        raise TutorUnavailable("No AI provider is configured.")
-
-    for provider in providers:
-        started = clock()
-        status, error_code, usage_in, usage_out = "ok", None, None, None
-        try:
-            result = provider.complete(system, turns, json_mode=True, max_tokens=700)
-            usage_in, usage_out = result.input_tokens, result.output_tokens
-            reply = parse_reply(result.text)
-        except ProviderError as exc:
-            status, error_code = "error", exc.code
-        except (ValueError, ValidationError):
-            status, error_code = "error", "invalid_output"
-        finally:
-            db.add(
-                AIUsageRecord(
-                    user_id=user_id,
-                    provider=provider.name,
-                    model=provider.model,
-                    workload="tutor_chat",
-                    status=status,
-                    error_code=error_code,
-                    input_tokens=usage_in,
-                    output_tokens=usage_out,
-                    latency_ms=int((clock() - started) * 1000),
-                )
-            )
-        if status == "ok":
-            return reply, provider
-        log.warning("AI provider %s failed (%s); trying next", provider.name, error_code)
-
-    raise TutorUnavailable("All AI providers failed.")
+    return call_structured(db, providers, user_id=user_id, system=system, turns=turns, schema=TutorReply, workload="tutor_chat", clock=clock)

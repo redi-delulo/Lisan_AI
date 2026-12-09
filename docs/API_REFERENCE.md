@@ -65,6 +65,26 @@ All routes need `ai:chat` and a verified email (for creating and sending).
 | GET | `/ai/conversations/{id}/messages` | Your conversation only, otherwise 404 |
 | POST | `/ai/conversations/{id}/messages` | `content` (max 2,000 characters). Returns `[user_message, assistant_message]`; `assistant_message.feedback` holds `correction, explanation, tip, follow_up_question, language, feedback_type`. Limited per minute and per day. 503 if every provider fails. |
 
+## AI practice
+
+Same access rules as the AI tutor: `ai:chat`, verified email (or guardian-created child), guardian consent and controls for minors, per-minute and daily limits.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/ai/practice/vocabulary` | `language (en\|ar\|am), explanation_language, level, topic?` (60 chars, letters only). Returns `{id, words[{word, meaning, example, part_of_speech}], ai_generated}` |
+| POST | `/ai/practice/grammar` | Same body. Returns `{id, question, options, topic}`; the answer is **not** included |
+| POST | `/ai/practice/{id}/answer` | `choice` (must be one of the options). Returns `{correct, answer, explanation}`. Only once per question; owner only |
+| GET | `/ai/practice/summary?days=30` | `{grammar_answered, grammar_correct, vocabulary_sets}` |
+
+## Admin — AI (🔐 2-step verification required)
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| GET | `/admin/ai/providers` | `ai_providers:read`. Settings, key configured (yes/no only), effective models, today's requests, month's tokens, over-budget, usable |
+| PATCH | `/admin/ai/providers/{key}` | `ai_providers:manage`. `enabled, priority, model_chat, model_practice, allow_minor_users (+ confirm_terms_allow_minors), daily_request_limit, monthly_token_budget, input_cost_per_mtok, output_cost_per_mtok, notes` |
+| POST | `/admin/ai/providers/{key}/test` | `ai_providers:manage`. Optional `message, learning_language, explanation_language`. 20 per hour |
+| GET | `/admin/ai/usage?days=7` | `ai_providers:read` |
+
 ## Admin
 
 | Method | Path | Permission |

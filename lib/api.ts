@@ -87,6 +87,38 @@ export interface Child {
   conversations: number
 }
 
+export interface AIProvider {
+  key: string
+  enabled: boolean
+  priority: number
+  key_configured: boolean
+  model_chat: string | null
+  model_practice: string | null
+  effective_model_chat: string | null
+  effective_model_practice: string | null
+  env_default_model: string | null
+  allow_minor_users: boolean
+  daily_request_limit: number | null
+  monthly_token_budget: number | null
+  input_cost_per_mtok: string
+  output_cost_per_mtok: string
+  notes: string
+  requests_today: number
+  tokens_this_month: number
+  over_budget: boolean
+  usable: boolean
+}
+
+export interface UsageReport {
+  days: number
+  rows: Array<{ provider: string; model: string; workload: string; requests: number; errors: number; input_tokens: number; output_tokens: number; avg_latency_ms: number; cost_estimate_usd: string }>
+  error_codes: Record<string, number>
+  total_requests: number
+  total_cost_estimate_usd: string
+}
+
+export interface VocabWord { word: string; meaning: string; example: string; part_of_speech?: string | null }
+
 export interface AdminUser {
   id: string
   email: string | null
@@ -211,6 +243,22 @@ export const api = {
   childMessages: (childId: string, convId: string) =>
     request<ChatMessage[]>("GET", `/family/children/${encodeURIComponent(childId)}/conversations/${encodeURIComponent(convId)}/messages`),
   sendGuardianInvite: (guardian_email: string) => request<{ message: string }>("POST", "/family/guardian-invite", { guardian_email }),
+
+  // Practice
+  practiceVocabulary: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
+    request<{ id: string; words: VocabWord[]; ai_generated: boolean }>("POST", "/ai/practice/vocabulary", body),
+  practiceGrammar: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
+    request<{ id: string; question: string; options: string[]; topic: string | null; ai_generated: boolean }>("POST", "/ai/practice/grammar", body),
+  answerPractice: (id: string, choice: string) =>
+    request<{ correct: boolean; answer: string; explanation: string }>("POST", `/ai/practice/${encodeURIComponent(id)}/answer`, { choice }),
+  practiceSummary: () => request<{ grammar_answered: number; grammar_correct: number; vocabulary_sets: number }>("GET", "/ai/practice/summary"),
+
+  // Admin — AI
+  aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),
+  updateAIProvider: (key: string, body: Record<string, unknown>) => request<AIProvider>("PATCH", `/admin/ai/providers/${encodeURIComponent(key)}`, body),
+  testAIProvider: (key: string) =>
+    request<{ ok: boolean; model: string | null; latency_ms: number; reply: Record<string, unknown> | null; error: string | null }>("POST", `/admin/ai/providers/${encodeURIComponent(key)}/test`, {}),
+  aiUsage: (days: number) => request<UsageReport>("GET", `/admin/ai/usage?days=${days}`),
 
   // Admin
   adminUsers: (q: string, offset: number) =>

@@ -7,7 +7,8 @@ import pytest
 from sqlalchemy import select
 
 from app.ai.providers import ChatTurn, ProviderError, ProviderResult
-from app.api.ai import get_providers
+from app.ai.registry import StaticSelector
+from app.api.ai import get_selector
 from app.core.db import SessionLocal
 from app.main import app
 from app.models.ai import AIUsageRecord
@@ -39,9 +40,10 @@ class FakeProvider:
 @pytest.fixture
 def providers():
     holder: dict[str, list] = {"list": []}
-    app.dependency_overrides[get_providers] = lambda: holder["list"]
+    app.dependency_overrides[get_selector] = lambda: StaticSelector(holder["list"])
+    # StaticSelector copies the list at call time, so tests can change holder["list"] later.
     yield holder
-    app.dependency_overrides.pop(get_providers, None)
+    app.dependency_overrides.pop(get_selector, None)
 
 
 def ready_student(client, email="selam@example.com"):

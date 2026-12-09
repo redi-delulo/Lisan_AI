@@ -71,6 +71,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       { type: "example", label: "Role-play", text: "Let's pretend I am buying a ticket at the bus station." },
       { type: "example", label: "Arabic practice", text: "كيف أقول \"Good morning\" بالعربية؟", dir: "rtl" },
       { type: "note", tone: "info", text: "Tip: choose \"Explain to me in Amharic\" when you start a new conversation if explanations in English are hard to follow." },
+      { type: "p", text: "Tap 🔊 Listen to correction to hear the correct sentence. This uses your phone or computer's own voice. Some devices have no Amharic voice yet." },
+      { type: "p", text: "More practice: open Learn → Vocabulary builder for 5 new words with examples, or Learn → Grammar quiz for quick questions that are checked straight away." },
     ],
   },
   {
@@ -170,14 +172,14 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "What is ready and what is coming",
     summary: "Some parts of the app are still being built.",
     blocks: [
-      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice, with explanations in English, Amharic or Arabic." },
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, and read-aloud." },
       { type: "p", text: "Coming soon:" },
       {
         type: "list",
         items: [
           "Ethiopian school lessons, Grades 1–12, from checked and licensed textbooks",
           "Practice questions and exam preparation",
-          "Vocabulary, speaking and listening practice",
+          "Speaking practice with the microphone, and listening lessons",
           "Siltigna words and proverbs",
           "Live lessons with verified human tutors",
           "Progress reports, streaks and badges",
@@ -198,7 +200,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           { q: "Is Lisan AI Tutor free?", a: "Yes, you can practise with the AI tutor for free, with a daily limit. Paid plans will come later." },
           { q: "I did not get the verification email.", a: "Check your spam or junk folder. On the Verify email page, tap Send a new link." },
           { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
-          { q: "Can the tutor speak or listen?", a: "Not yet. Voice practice is coming soon. For now, write your messages." },
+          { q: "Can the tutor speak or listen?", a: "It can read corrections and words aloud (tap 🔊 Listen). Speaking to it with your microphone is coming soon." },
           { q: "Can I write in Amharic or Arabic?", a: "Yes. You can write in English, Arabic or Amharic." },
           { q: "Who can see my conversations?", a: "You can. If you are under 18, your linked parent or guardian can also read them. Lisan staff do not read them. To create answers, your messages are sent to the AI service we use, so never write private information." },
           { q: "Why does the tutor say my parent turned it off, or that it is closed now?", a: "Your parent or guardian has set limits for your account, for example a daily message limit or learning hours. Talk to them if you think the limits should change." },

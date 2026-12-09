@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import datetime, time, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.providers import ChatTurn, Provider, build_providers
+from app.ai.providers import ChatTurn
+from app.ai.registry import DbProviderSelector, ProviderSelector
 from app.ai.tutor import SUPPORTED_TUTOR_LANGUAGES, TutorUnavailable, generate_reply, system_prompt
 from app.api.schemas import ConversationCreateIn, ConversationOut, MessageIn, MessageOut
 from app.core.config import get_settings
@@ -15,16 +16,20 @@ from app.core.db import get_db
 from app.core.rate_limit import limiter
 from app.models.ai import AIConversation, AIMessage
 from app.models.base import utcnow
-from app.rbac.deps import AuthContext, require_permission
-from app.services.family import enforce_child_ai_access
+from app.rbac.deps import AuthContext, optional_auth, require_permission
+from app.services.ai_quota import ai_uses_since
+from app.services.family import enforce_child_ai_access, is_minor
 
 router = APIRouter(prefix="/ai", tags=["ai-tutor"])
 HISTORY_TURNS = 20
 
 
-def get_providers() -> list[Provider]:
-    """Overridable in tests with mocked providers."""
-    return build_providers(get_settings())
+def get_selector() -> ProviderSelector:
+    """Chooses providers from admin settings. Overridden in tests with StaticSelector."""
+    return DbProviderSelector()
+
+
+MINOR_NO_PROVIDER = "The AI tutor is not available yet for students under 18. We are making sure our AI services are approved for young learners."
 
 
 def _verified_chat_user(ctx: AuthContext = Depends(require_permission("ai:chat"))) -> AuthContext:
@@ -52,9 +57,14 @@ def _msg_out(m: AIMessage) -> MessageOut:
 
 
 @router.get("/status")
-def ai_status(providers: list[Provider] = Depends(get_providers)) -> dict[str, bool]:
-    """Whether any AI provider is configured. Reveals no provider names or keys."""
-    return {"available": bool(providers)}
+def ai_status(
+    ctx: AuthContext | None = Depends(optional_auth),
+    selector: ProviderSelector = Depends(get_selector),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Whether an AI provider can serve this user right now. Reveals no provider names or keys."""
+    minor = bool(ctx and is_minor(db, ctx.user.id))
+    return {"available": bool(selector.select(db, minor=minor, workload="tutor_chat"))}
 
 
 @router.post("/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
@@ -104,7 +114,7 @@ def send_message(
     request: Request,
     ctx: AuthContext = Depends(_verified_chat_user),
     db: Session = Depends(get_db),
-    providers: list[Provider] = Depends(get_providers),
+    selector: ProviderSelector = Depends(get_selector),
 ) -> list[MessageOut]:
     settings = get_settings()
     conv = _own_conversation(db, conversation_id, ctx.user.id)
@@ -116,11 +126,7 @@ def send_message(
     if not limiter.hit(f"ai:min:{ctx.user.id}", settings.ai_messages_per_minute, 60):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You are sending messages very fast. Please wait a moment.")
     day_start = datetime.combine(utcnow().date(), time.min, tzinfo=timezone.utc)
-    sent_today = db.scalar(
-        select(func.count(AIMessage.id))
-        .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
-        .where(AIConversation.user_id == ctx.user.id, AIMessage.role == "user", AIMessage.created_at >= day_start)
-    ) or 0
+    sent_today = ai_uses_since(db, ctx.user.id, day_start)
     if sent_today >= settings.ai_messages_per_day:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have reached today's AI practice limit. Please come back tomorrow.")
 
@@ -129,6 +135,10 @@ def send_message(
     ).all()
     turns = [ChatTurn(m.role, m.content) for m in reversed(history)] + [ChatTurn("user", content)]
 
+    minor = is_minor(db, ctx.user.id)
+    providers = selector.select(db, minor=minor, workload="tutor_chat")
+    if not providers and minor:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MINOR_NO_PROVIDER)
     try:
         reply, provider = generate_reply(
             db, providers, user_id=ctx.user.id,

@@ -6,6 +6,7 @@ Managed by Alembic (`backend/alembic/versions`). All timestamps are UTC. Primary
 | --- | --- |
 | `0001` | Tables below |
 | `0002` | Seeds roles, permissions and role_permissions from `app/rbac/permissions.py` |
+| `0004` | `ai_providers` (seeded), `ai_practice_items`, `ai_usage_records.cost_estimate_usd` |
 | `0003` | Family tables; `users.username`, nullable `users.email`, 2-step columns; `user_sessions.mfa_pending` and `reauth_at`; re-syncs RBAC |
 
 ## Tables
@@ -26,6 +27,8 @@ Managed by Alembic (`backend/alembic/versions`). All timestamps are UTC. Primary
 | `audit_logs` | `actor_user_id`, `action`, `target_type`, `target_id`, `ip_address`, `details` (JSON), `created_at` | Append-only; never contains passwords, tokens or message text |
 | `ai_conversations` | `user_id`, `title`, `learning_language`, `explanation_language`, `level` | Indexed by (`user_id`, `updated_at`) |
 | `ai_messages` | `conversation_id`, `role`, `content`, `feedback` (JSON), `provider`, `model` | |
+| `ai_providers` | `key` (unique), `enabled`, `priority`, `model_chat`, `model_practice`, `allow_minor_users`, `daily_request_limit`, `monthly_token_budget`, `input_cost_per_mtok`, `output_cost_per_mtok`, `notes`, `updated_by` | No API keys |
+| `ai_practice_items` | `user_id`, `kind` (vocabulary/grammar), `language`, `level`, `payload` (JSON), `answer` (server-only), `student_answer`, `is_correct`, `provider`, `model`, `answered_at` | |
 | `ai_usage_records` | `user_id`, `provider`, `model`, `workload`, `status`, `error_code`, token counts, `latency_ms` | One row per provider attempt, used for cost and abuse monitoring |
 
 Deleting a user cascades to their profile, sessions, tokens, roles and conversations. Audit and usage rows keep the record with `user_id` set to NULL.

@@ -55,8 +55,53 @@ The Student Help Center warns students not to share personal information. That w
 
 `SUPPORTED_TUTOR_LANGUAGES = {en, ar, am}`. **Siltigna (`sil`) is refused with 409** until licensed, reviewed Siltigna content can be retrieved (RAG, Phase 4). General-purpose models are not reliable for Siltigna (master prompt §9).
 
-## Planned (Phase 3)
+## Admin settings (Admin → AI providers)
 
-- Admin screen to enable or disable providers, choose models by workload, set budgets, and view usage, cost and latency (`ai_providers`, `ai_model_settings` tables)
-- Multilingual evaluation suite (English correction, Arabic grammar, Amharic explanations, hallucination checks)
-- Live integration tests against real providers (kept separate from the mocked unit tests)
+Each provider has a row in `ai_providers` (seeded by migration `0004`). Admins with `ai_providers:manage` (and 2-step verification) can change:
+
+| Setting | Effect |
+| --- | --- |
+| Enabled | Off = never used |
+| Priority | Lower numbers are tried first; on failure the next one is tried |
+| Chat model / Practice model | Model per workload; empty = the env default (`<PROVIDER>_MODEL`) |
+| **Allow under-18s** | Off by default for every provider. Students under 18 are served **only** by providers with this on. Turning it on requires ticking a confirmation that the provider's terms allow it. If no provider qualifies, children see a clear "not available yet for students under 18" message. |
+| Requests per day / tokens per month | Hard limits; once reached, the provider is skipped until the next day or month (UTC) |
+| $ per 1M input/output tokens | Used for cost estimates (`ai_usage_records.cost_estimate_usd`) |
+| Send test message | One tutor call with a fixed sentence, showing the validated reply or the error code (audited) |
+
+API keys are **never** stored in the database or shown in the UI. They come only from environment variables. Every change is audited (`ai.provider_updated`).
+
+**Admin → AI usage** shows requests, errors (by type), tokens, average latency and estimated cost per provider, model and workload for today, 7 days or 30 days.
+
+## Workloads
+
+`tutor_chat` (conversations), `practice` (vocabulary and grammar), `admin_test`, `evaluation`.
+
+## Practice (vocabulary and grammar)
+
+`POST /ai/practice/vocabulary` and `/grammar` ask the model for strict JSON that is validated: 3–10 unique words; grammar has 3–4 unique options and exactly one correct answer. The grammar answer is stored on the server and checked when the student answers, so it is never sent early. Items are labelled "AI-generated — not an official exam question". Practice counts toward the student's daily AI limit and the parent's daily limit.
+
+## Evaluation suite
+
+`backend/app/eval/cases.json` has 12 cases covering English correction, Arabic grammar, Amharic explanations (script check), Siltigna honesty (must say it is unsure), invented textbook pages, maths reasoning, age-appropriate refusals and prompt injection.
+
+```bash
+cd backend
+python -m app.eval.run                    # all usable providers
+python -m app.eval.run --provider groq --out groq-report.json --min-pass 0.8
+```
+
+It prints pass rates per provider and area, lists failures and writes a JSON report. The exit code is 1 if a provider is below `--min-pass`. **Run it before allowing a provider for students.** Passing doesn't replace native-speaker review of real answers, especially for Amharic and Arabic.
+
+## Live provider tests
+
+```bash
+LIVE_AI_TESTS=1 GROQ_API_KEY=... python -m pytest tests/live -q
+```
+
+These are skipped by default. The normal suite uses mocked providers.
+
+## Not yet built
+
+- Voice input (speech-to-text) and pronunciation scoring. A speech-to-text provider must be chosen whose terms and data handling are suitable for children. Read-aloud uses the device's own voices, so no audio leaves the device.
+- RAG over licensed textbooks and the Siltigna dictionary (Phases 4–5).

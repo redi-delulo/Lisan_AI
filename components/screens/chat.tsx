@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, Mic, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { ListenButton } from "@/components/listen-button"
 import { GuardianPending } from "@/components/screens/auth"
 import { CHAT_TIPS } from "@/components/screens/help"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
@@ -159,7 +160,7 @@ export function ChatScreen() {
                   Write a sentence in {LANG_LABEL[active.learning_language]} and the tutor will reply, correct mistakes and ask you a question.
                 </p>
               )}
-              {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} msg={m} name={user.profile.full_name} /> : <AiBubble key={m.id} msg={m} rtl={RTL.has(active.learning_language)} />))}
+              {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} msg={m} name={user.profile.full_name} /> : <AiBubble key={m.id} msg={m} rtl={RTL.has(active.learning_language)} lang={active.learning_language} />))}
               {sending && <p className="flex items-center gap-2 pl-2 text-sm font-bold text-[var(--text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" /> The tutor is thinking...</p>}
               {sendError && <ErrorState message={sendError} />}
               <div ref={endRef} />
@@ -263,7 +264,7 @@ function UserBubble({ msg, name }: { msg: ChatMessage; name: string }) {
   )
 }
 
-function AiBubble({ msg, rtl }: { msg: ChatMessage; rtl: boolean }) {
+function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: string }) {
   const fb = msg.feedback
   return (
     <div className="flex items-start gap-2">
@@ -279,7 +280,12 @@ function AiBubble({ msg, rtl }: { msg: ChatMessage; rtl: boolean }) {
           </div>
         )}
         {fb?.follow_up_question && <p className="mt-3 text-sm font-bold text-[var(--navy)]" dir={textDir(fb.follow_up_question)}>👉 {fb.follow_up_question}</p>}
-        <span className="mt-1 block text-right text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
+        <span className="mt-1 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
+          <span className="flex flex-wrap gap-1">
+            {fb?.correction && <ListenButton text={fb.correction} lang={lang} label="Listen to correction" />}
+          </span>
+          {timeLabel(msg.created_at)}
+        </span>
       </div>
     </div>
   )

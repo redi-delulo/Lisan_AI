@@ -13,6 +13,8 @@
 | Brute force and abuse | Rate limits on login (per email and IP), signup, password reset, resend-verification and AI messages; daily AI cap per user | `core/rate_limit.py` |
 | AI cost abuse | Signed-in, email-verified users only; 2,000-character input cap; limits per minute and per day; every provider call logged in `ai_usage_records` | `api/ai.py` |
 | Prompt injection | System prompt treats student text as learning input; output must pass a strict schema; replies are rendered as text, never HTML | `ai/tutor.py`, `components/screens/chat.tsx` |
+| AI providers unsuitable for children | Per-provider "allow under-18s" switch, off by default, needs a terms confirmation; minors are never routed to other providers | `ai/registry.py` |
+| AI budget overrun | Per-provider daily request and monthly token limits; cost estimates per call | `ai/registry.py`, Admin → AI usage |
 | Fake AI output | No canned "AI" fallback: if every provider fails, the user gets an honest 503 | `ai/tutor.py` |
 | SQL injection | SQLAlchemy parameterised queries only | — |
 | XSS | React escaping; no `dangerouslySetInnerHTML`; `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` | `next.config.mjs`, `main.py` |

@@ -233,7 +233,8 @@ export function LearnScreen() {
   const items = [
     { title: "Conversation practice", icon: MessageCircle, text: "Chat with the AI tutor in English, Arabic or Amharic.", href: "/ai-tutor", available: true },
     { title: "Grammar feedback", icon: SpellCheck, text: "Get corrections, simple explanations and tips.", href: "/ai-tutor", available: true },
-    { title: "Vocabulary builder", icon: BookOpen, text: "Flashcards and word quizzes.", available: false },
+    { title: "Vocabulary builder", icon: BookOpen, text: "5 new words with meanings, examples and read-aloud.", href: "/practice?type=vocabulary", available: true, cta: "Practise words" },
+    { title: "Grammar quiz", icon: SpellCheck, text: "One question at a time, checked straight away.", href: "/practice?type=grammar", available: true, cta: "Start quiz" },
     { title: "Speaking & pronunciation", icon: Mic, text: "Speak and get feedback on your pronunciation.", available: false },
     { title: "Listening lab", icon: Headphones, text: "Listen and answer comprehension questions.", available: false },
     { title: "Siltigna words & proverbs", icon: Languages, text: "Opens after licensed, reviewed content.", available: false },
@@ -252,7 +253,7 @@ export function LearnScreen() {
             </div>
             <p className="mt-1 flex-1 text-sm font-semibold text-[var(--text-secondary)]">{item.text}</p>
             {item.available && item.href ? (
-              <Link href={item.href} className="btn-primary mt-4 flex items-center justify-center">Start with AI Tutor</Link>
+              <Link href={item.href} className="btn-primary mt-4 flex items-center justify-center">{"cta" in item && item.cta ? item.cta : "Start with AI Tutor"}</Link>
             ) : (
               <button type="button" disabled className="btn-secondary mt-4">Not available yet</button>
             )}

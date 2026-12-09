@@ -11,7 +11,6 @@ from typing import Protocol
 
 import httpx
 
-from app.core.config import Settings
 
 
 @dataclass
@@ -127,19 +126,3 @@ class OpenAICompatibleProvider:
             raise ProviderError("empty_response") from None
         usage = data.get("usage") or {}
         return ProviderResult(text, usage.get("prompt_tokens"), usage.get("completion_tokens"))
-
-
-def build_providers(settings: Settings) -> list[Provider]:
-    """Providers in the configured fallback order; unconfigured ones are skipped."""
-    t = settings.ai_timeout_seconds
-    available: dict[str, Provider] = {}
-    if settings.gemini_api_key and settings.gemini_model:
-        available["gemini"] = GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.gemini_model, t)
-    if settings.groq_api_key and settings.groq_model:
-        available["groq"] = OpenAICompatibleProvider("groq", "https://api.groq.com/openai/v1", settings.groq_api_key.get_secret_value(), settings.groq_model, t)
-    if settings.openrouter_api_key and settings.openrouter_model:
-        available["openrouter"] = OpenAICompatibleProvider("openrouter", "https://openrouter.ai/api/v1", settings.openrouter_api_key.get_secret_value(), settings.openrouter_model, t)
-    if settings.openai_api_key and settings.openai_model:
-        available["openai"] = OpenAICompatibleProvider("openai", "https://api.openai.com/v1", settings.openai_api_key.get_secret_value(), settings.openai_model, t)
-    order = [name.strip() for name in settings.ai_provider_order.split(",") if name.strip()]
-    return [available[name] for name in order if name in available]

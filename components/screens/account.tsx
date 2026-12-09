@@ -8,6 +8,7 @@ import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from
 
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { AIProvidersPanel, AIUsagePanel } from "@/components/screens/admin-ai"
 import { SecurityCard } from "@/components/screens/security"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
@@ -101,18 +102,23 @@ const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "con
 
 export function AdminScreen() {
   const { can } = useAuth()
-  const [tab, setTab] = useState<"users" | "audit">("users")
-  if (!can("users:read") && !can("audit:read")) {
+  const [tab, setTab] = useState<"users" | "audit" | "ai" | "usage">(can("users:read") ? "users" : can("ai_providers:read") ? "ai" : "audit")
+  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read")) {
     return <EmptyState title="No access" text="You do not have permission to open the admin portal." />
   }
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">Admin</h1>
-      <div className="flex gap-2" role="tablist">
+      <div className="flex flex-wrap gap-2" role="tablist">
         {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>Users</TabButton>}
+        {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>AI providers</TabButton>}
+        {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>AI usage</TabButton>}
         {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>Audit log</TabButton>}
       </div>
-      {tab === "users" && can("users:read") ? <UsersPanel /> : <AuditPanel />}
+      {tab === "users" && can("users:read") && <UsersPanel />}
+      {tab === "ai" && <AIProvidersPanel canManage={can("ai_providers:manage")} />}
+      {tab === "usage" && <AIUsagePanel />}
+      {tab === "audit" && can("audit:read") && <AuditPanel />}
     </div>
   )
 }

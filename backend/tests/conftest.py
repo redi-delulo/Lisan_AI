@@ -23,6 +23,7 @@ from app.core.db import SessionLocal  # noqa: E402
 from app.core.rate_limit import limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.models.ai import AIProviderConfig  # noqa: E402
 from app.models.rbac import Permission, Role, RolePermission  # noqa: E402
 from app.services.mailer import OUTBOX  # noqa: E402
 
@@ -39,9 +40,9 @@ def _migrate():
 
 @pytest.fixture(autouse=True)
 def _clean_db():
-    """Empty every table except the RBAC catalogue between tests."""
+    """Empty every table except seeded catalogues (RBAC, AI providers) between tests."""
     yield
-    keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__}
+    keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__, AIProviderConfig.__tablename__}
     with SessionLocal() as db:
         for table in reversed(Base.metadata.sorted_tables):
             if table.name not in keep:

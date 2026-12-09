@@ -10,9 +10,13 @@ The tests build a fresh SQLite database with the real Alembic migrations. AI pro
 | `tests/test_rbac.py` | Deny-by-default matrix, all roles present, reviewer/finance separation, student blocked from admin, platform admin vs admin-role limits, no self-escalation, deactivation revokes sessions, no passwords in the audit log |
 | `tests/test_family.py` | Age rules (under 13, teen needs guardian email, minor can't be a parent), teen blocked until consent, invite single-use and email-matched, parent-created child with username login, parent activity view (audited), other parents get 404, students blocked from family routes, re-auth required, AI off, daily limit and allowed hours enforced, child can't change controls, password reset revokes child sessions, unlink rules, invite resend supersedes old link |
 | `tests/test_mfa.py` | Secret and recovery codes not stored in plain text, sign-in needs a code, pending session limited, recovery code single-use, staff need 2-step for admin and can't turn it off, students can turn it off with password and code |
+| `tests/test_admin_ai.py` | Providers seeded and listed with no secrets; students and staff without 2-step blocked; allowing minors needs confirmation and is audited; selector rules (enabled, key, minors, daily limit, priority, per-workload model); cost estimate; admin test call; usage aggregation |
+| `tests/test_practice.py` | Vocabulary set; grammar answer hidden until answered, scored once, deterministically; invalid item falls through to the next provider; another user can't answer; topic can't carry instructions; practice counts toward the parent's daily limit; minors told clearly when no provider is approved |
+| `tests/test_eval.py` | Evaluation checks behave correctly; runner summary |
+| `tests/live/` | Real provider calls; skipped unless `LIVE_AI_TESTS=1` |
 | `tests/test_ai.py` | Unverified users blocked, structured feedback saved, history sent, provider fallback with usage records, honest 503 when every provider fails or none is configured, cross-user conversation isolation (404), Siltigna blocked, per-minute rate limit, oversized input |
 
-Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 54/54 passed on SQLite and on PostgreSQL 16.
+Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 71 passed, 4 live tests skipped, on SQLite and PostgreSQL 16.
 
 ## Web — `npm run typecheck && npm run build`
 
@@ -34,6 +38,10 @@ Turning this into a committed Playwright suite in CI is planned for Phase 10.
 ## End-to-end, Phase 2 (manual)
 
 Parent signs up and verifies, adds a child, saves controls, turns on 2-step (recovery codes shown). The child signs in with a username and reaches the AI tutor. A 15-year-old signs up and sees "waiting for guardian". A 10-year-old is told to ask a parent. The parent signs in again with a 2-step code, approves the invite, and the teen is unlocked. No mobile overflow on `/family` and `/help`. Result: **12/12 passed**. The Phase 1 smoke test was re-run: **14/14 passed**.
+
+## End-to-end, Phase 3 (manual, with a local OpenAI-compatible stub via `OPENAI_BASE_URL`)
+
+The AI reply and correction render in chat. Vocabulary cards show and flip. The grammar quiz explains a wrong answer. Admin is locked until 2-step is on. The providers tab lists 4 providers with no secrets and shows the Gemini warning. The test call succeeds. The usage report shows chat and practice rows. No mobile overflow on `/practice` and `/admin`. Result: **11/11 passed**.
 
 ## Not yet covered
 
