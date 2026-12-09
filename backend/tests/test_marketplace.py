@@ -33,7 +33,7 @@ def applicant(email="tutor@example.com", minors=False, slots=None):
     assert c.put("/api/v1/tutors/me", json=PROFILE | {"wants_to_teach_minors": minors}, headers=csrf(c)).status_code == 200
     assert upload_doc(c).status_code == 201
     if minors:
-        assert upload_doc(c, "background_check", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF", "police.pdf").status_code == 201
+        assert upload_doc(c, "background_check", PNG, "police.png").status_code == 201
     assert c.put("/api/v1/tutors/me/availability", json=slots or ALL_WEEK, headers=csrf(c)).status_code == 200
     r = c.post("/api/v1/tutors/me/submit", headers=csrf(c))
     assert r.json()["status"] == "submitted", r.text
@@ -137,7 +137,7 @@ def test_adult_booking_lifecycle_and_reviews():
     r = book(s, tid, start)
     assert r.status_code == 201, r.text
     b = r.json()
-    assert (b["status"], b["price_amount"], b["currency"], b["payment_status"]) == ("requested", 400, "ETB", "not_available_yet")
+    assert (b["status"], b["price_amount"], b["currency"], b["payment_status"]) == ("requested", 400, "ETB", "not_required")
     # The slot disappears and nobody else can take it.
     assert start not in s.get(f"/api/v1/tutors/{tid}/open-times").json()
     other = user("other@example.com")
@@ -150,7 +150,11 @@ def test_adult_booking_lifecycle_and_reviews():
     tb = next(x for x in tc.get("/api/v1/bookings").json() if x["role"] == "tutor")
     assert tb["student_name"] == "Selam" and tb["note"] == "Fractions please"
     assert other.post(f"/api/v1/bookings/{b['id']}/accept", headers=csrf(other)).status_code == 403  # not a tutor
-    assert tc.post(f"/api/v1/bookings/{b['id']}/accept", headers=csrf(tc)).json()["status"] == "accepted"
+    acc = tc.post(f"/api/v1/bookings/{b['id']}/accept", headers=csrf(tc)).json()
+    assert (acc["status"], acc["payment_status"]) == ("accepted", "awaiting_payment")
+    with SessionLocal() as db:  # payment itself is covered in test_payments.py
+        db.get(Booking, b["id"]).payment_status = "paid"
+        db.commit()
     assert tc.patch(f"/api/v1/bookings/{b['id']}/meeting", json={"meeting_url": "http://meet.example.com/x"}, headers=csrf(tc)).status_code == 422
     assert tc.patch(f"/api/v1/bookings/{b['id']}/meeting", json={"meeting_url": "javascript:alert(1)"}, headers=csrf(tc)).status_code == 422
     assert tc.patch(f"/api/v1/bookings/{b['id']}/meeting", json={"meeting_url": "https://meet.jit.si/lisan-abc"}, headers=csrf(tc)).status_code == 200

@@ -200,7 +200,7 @@ function TutorProfileView({ id }: { id: string }) {
             )}
             <label className="block text-sm font-bold text-[var(--navy)]">Subject<select name="subject" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="block text-sm font-bold text-[var(--navy)]">What do you want help with? (optional)<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder="e.g. Grade 8 fractions, preparing for a test" className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
-            <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">No payment is taken yet — online payment is coming next. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval first.</p>
+            <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.</p>
             <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Send request{start ? ` for ${dayKey(start)}, ${timeLabel(start)}` : ""}</button>
           </form>
         )}

@@ -162,3 +162,13 @@ Browse (sign-in optional): `GET /api/v1/tutors?subject&language&grade&max_rate`,
 Bookings: `POST /api/v1/bookings`, `GET /bookings` (as student and as tutor), `POST /bookings/{id}/accept|decline|complete` (tutor:teach), `PATCH /bookings/{id}/meeting`, `POST /bookings/{id}/cancel` (student), `POST /bookings/{id}/review`.
 Guardian: `GET /api/v1/family/children/{id}/bookings`, `POST /family/bookings/{id}/approve|decline`.
 Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tutors/documents/{id}/file`, `POST /admin/tutors/documents/{id}` `{status}`, `POST /admin/tutors/{id}/review` `{decision, comment, minors_cleared}`, `POST /admin/tutors/reviews/{id}/hide`.
+
+## Phase 8 — Payments
+
+- `GET /api/v1/payments/config` — is payment on, fee %, refund hours, minimum payout
+- `POST /api/v1/payments/bookings/{id}/checkout` → `{id, checkout_url}` (adult student, or the linked parent of a child)
+- `GET /api/v1/payments/{id}/status` — payer only; checks with Chapa while still open
+- `GET /api/v1/payments/chapa/callback?trx_ref=` · `POST /api/v1/payments/chapa/webhook` (signed)
+- Tutor: `GET /payments/earnings`, `PUT /payments/payout-account` (recent password), `POST /payments/payouts` `{amount_cents}`
+- Finance: `GET /finance/summary`, `GET /finance/payments?status`, `POST /finance/payments/{id}/refunded` `{reference}`, `GET /finance/payouts?status`, `GET /finance/payouts/{id}/account`, `POST /finance/payouts/{id}/paid` `{reference}`, `POST /finance/payouts/{id}/reject` `{note}`
+- Bookings now include `payment_status` and `can_pay`; `meeting_url` only after payment.

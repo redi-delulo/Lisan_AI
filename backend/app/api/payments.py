@@ -1,0 +1,463 @@
+"""Payments API: lesson checkout (Chapa), provider callbacks, tutor earnings and payouts, finance tools.
+
+Security:
+- A payment becomes "paid" only after the provider's verify API confirms the exact amount and currency.
+  Webhooks and return links only trigger that check; their contents are never trusted on their own.
+- Webhooks must carry a valid HMAC-SHA256 signature.
+- Payout account numbers are encrypted at rest; finance staff reveal them one at a time (audit-logged).
+"""
+from __future__ import annotations
+
+import secrets
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.schemas import StrictModel
+from app.core.config import get_settings
+from app.core.db import get_db
+from app.core.rate_limit import limiter
+from app.models.base import as_utc, utcnow
+from app.models.marketplace import Booking, TutorProfile
+from app.models.payments import Payment, Payout, PayoutAccount
+from app.models.user import User
+from app.payments.providers import Payer, PaymentProvider, PaymentUnavailable, get_payment_provider
+from app.payments.service import apply_verification, earnings, settle, split
+from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
+from app.services import audit, family
+from app.services.mailer import send_email
+from app.services.mfa import decrypt_secret, encrypt_secret
+
+router = APIRouter(tags=["payments"])
+
+NOT_SET_UP = "Online payment is not set up yet. Please try again later."
+
+
+def provider_dep() -> PaymentProvider | None:
+    return get_payment_provider()
+
+
+def _require(provider: PaymentProvider | None) -> PaymentProvider:
+    if provider is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NOT_SET_UP)
+    return provider
+
+
+def _notify(user: User | None, subject: str, text: str) -> None:
+    if user is not None and user.email:
+        send_email(user.email, subject, text + "\n\n— Lisan AI Tutor")
+
+
+def _birr(cents: int) -> str:
+    return f"{cents / 100:,.2f} Birr"
+
+
+# --- Checkout ------------------------------------------------------------------------------------
+class PaymentOut(BaseModel):
+    id: str
+    booking_id: str
+    status: str
+    amount_cents: int
+    currency: str
+    checkout_url: str | None
+    failure_reason: str
+    created_at: datetime
+
+
+def _out(p: Payment) -> PaymentOut:
+    return PaymentOut(id=p.id, booking_id=p.booking_id, status=p.status, amount_cents=p.amount_cents, currency=p.currency,
+                      checkout_url=p.checkout_url if p.status == "initiated" else None, failure_reason=p.failure_reason, created_at=as_utc(p.created_at))
+
+
+def _may_pay(db: Session, user: User, b: Booking) -> bool:
+    if family.is_minor(db, b.student_user_id):
+        try:
+            family.active_link(db, user.id, b.student_user_id)
+            return True
+        except HTTPException:
+            return False
+    return b.student_user_id == user.id
+
+
+@router.get("/payments/config")
+def payments_config(provider: PaymentProvider | None = Depends(provider_dep)) -> dict:
+    s = get_settings()
+    return {"enabled": provider is not None, "provider": provider.name if provider else None, "platform_fee_percent": s.platform_fee_percent,
+            "full_refund_hours": s.full_refund_hours, "min_payout_birr": s.min_payout_birr}
+
+
+@router.post("/payments/bookings/{booking_id}/checkout", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
+def checkout(booking_id: str, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db),
+             provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
+    b = db.get(Booking, booking_id)
+    if b is None or not _may_pay(db, ctx.user, b):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    if b.status != "accepted" or b.payment_status != "awaiting_payment" or as_utc(b.start_at) <= utcnow():
+        raise HTTPException(status.HTTP_409_CONFLICT, "This lesson doesn't need a payment now.")
+    prov = _require(provider)
+    if not ctx.user.email:
+        raise HTTPException(status.HTTP_409_CONFLICT, "An email address is needed to pay.")
+    if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many payment attempts. Please wait a little.")
+    amount = b.price_amount * 100
+    fee, tutor_part = split(amount)
+    names = (ctx.user.profile.full_name or "Lisan User").split()
+    p = Payment(booking_id=b.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}", amount_cents=amount,
+                currency=b.currency, platform_fee_cents=fee, tutor_amount_cents=tutor_part)
+    db.add(p)
+    db.flush()
+    s = get_settings()
+    try:
+        co = prov.initialize(tx_ref=p.tx_ref, amount_cents=amount, currency=b.currency, payer=Payer(ctx.user.email, names[0], " ".join(names[1:])),
+                             callback_url=f"{s.api_base_url.rstrip('/')}/api/v1/payments/chapa/callback",
+                             return_url=f"{s.web_base_url.rstrip('/')}/bookings?payment={p.id}", title="Lisan Lesson", description=f"{b.subject} lesson")
+    except PaymentUnavailable as e:
+        p.status, p.failure_reason = "failed", str(e)[:500]
+        db.commit()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The payment service is not available right now. Please try again.") from None
+    p.checkout_url = co.checkout_url
+    audit.record(db, "payment.initiated", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
+                 details={"amount_cents": amount, "booking_id": b.id})
+    db.commit()
+    return _out(p)
+
+
+def _after_paid(db: Session, p: Payment) -> None:
+    b = db.get(Booking, p.booking_id)
+    t = db.get(TutorProfile, b.tutor_profile_id) if b else None
+    if b and t:
+        when = f"{as_utc(b.start_at):%Y-%m-%d %H:%M} UTC"
+        _notify(db.get(User, t.user_id), "A lesson was paid", f"The {b.subject} lesson on {when} is paid. Please add the meeting link in Lessons.")
+        _notify(db.get(User, p.payer_user_id) if p.payer_user_id else None, "Payment received", f"We received {_birr(p.amount_cents)} for the {b.subject} lesson on {when}. Thank you!")
+
+
+@router.get("/payments/{payment_id}/status", response_model=PaymentOut)
+def payment_status(payment_id: str, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db),
+                   provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
+    """Used after the student returns from the checkout page. Checks with the provider if still open."""
+    p = db.get(Payment, payment_id)
+    if p is None or p.payer_user_id != ctx.user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
+    if p.status == "initiated" and provider is not None and limiter.hit(f"verify:{p.id}", 30, 600):
+        try:
+            if settle(db, provider, p):
+                _after_paid(db, p)
+        except PaymentUnavailable:
+            pass
+        db.commit()
+    return _out(p)
+
+
+def _settle_by_ref(db: Session, provider: PaymentProvider, tx_ref: str) -> None:
+    p = db.scalar(select(Payment).where(Payment.tx_ref == tx_ref))
+    if p is None or p.status != "initiated":
+        return
+    try:
+        if apply_verification(db, p, provider.verify(p.tx_ref)):
+            _after_paid(db, p)
+    except PaymentUnavailable:
+        return
+    db.commit()
+
+
+@router.get("/payments/chapa/callback")
+def chapa_callback(trx_ref: str | None = Query(default=None, max_length=64), tx_ref: str | None = Query(default=None, max_length=64),
+                   db: Session = Depends(get_db), provider: PaymentProvider | None = Depends(provider_dep)) -> dict:
+    """Chapa calls this after a payment. We ignore its status and ask Chapa's verify API instead."""
+    ref = trx_ref or tx_ref
+    if provider is not None and ref:
+        _settle_by_ref(db, provider, ref)
+    return {"ok": True}
+
+
+@router.post("/payments/chapa/webhook")
+async def chapa_webhook(request: Request, db: Session = Depends(get_db), provider: PaymentProvider | None = Depends(provider_dep)) -> dict:
+    prov = _require(provider)
+    raw = await request.body()
+    if len(raw) > 64 * 1024 or not prov.valid_webhook(raw, {k.lower(): v for k, v in request.headers.items()}):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid signature.")
+    try:
+        event = await request.json()
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid body.") from None
+    ref = event.get("tx_ref") or event.get("trx_ref") if isinstance(event, dict) else None
+    if isinstance(ref, str) and len(ref) <= 64:
+        _settle_by_ref(db, prov, ref)
+    return {"ok": True}
+
+
+# --- Tutor earnings and payouts -------------------------------------------------------------------
+def _tutor(db: Session, user_id: str) -> TutorProfile:
+    t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user_id))
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You don't have a tutor profile.")
+    return t
+
+
+class PayoutAccountIn(StrictModel):
+    method: Literal["bank", "telebirr"]
+    bank_name: str = Field(default="", max_length=100)
+    account_name: str = Field(min_length=2, max_length=150)
+    account_number: str = Field(min_length=6, max_length=34, pattern=r"^[0-9A-Za-z ]+$")
+
+
+class PayoutAccountOut(BaseModel):
+    method: str
+    bank_name: str
+    account_name: str
+    account_last4: str
+
+
+class PayoutOut(BaseModel):
+    id: str
+    amount_cents: int
+    currency: str
+    status: str
+    method: str
+    bank_name: str
+    account_name: str
+    account_last4: str
+    reference: str | None
+    note: str
+    created_at: datetime
+    processed_at: datetime | None
+    tutor_name: str | None = None
+
+
+class EarningLine(BaseModel):
+    booking_id: str
+    subject: str
+    start_at: datetime
+    booking_status: str
+    amount_cents: int
+    platform_fee_cents: int
+    tutor_amount_cents: int
+
+
+class EarningsOut(BaseModel):
+    currency: str
+    platform_fee_percent: int
+    pending_cents: int
+    available_cents: int
+    requested_cents: int
+    paid_out_cents: int
+    min_payout_cents: int
+    account: PayoutAccountOut | None
+    lines: list[EarningLine]
+    payouts: list[PayoutOut]
+
+
+def _payout_out(db: Session, p: Payout, with_name: bool = False) -> PayoutOut:
+    name = None
+    if with_name:
+        t = db.get(TutorProfile, p.tutor_profile_id)
+        u = db.get(User, t.user_id) if t else None
+        name = u.profile.full_name if u else None  # type: ignore[union-attr]
+    return PayoutOut(id=p.id, amount_cents=p.amount_cents, currency=p.currency, status=p.status, method=p.method, bank_name=p.bank_name,
+                     account_name=p.account_name, account_last4=p.account_last4, reference=p.reference, note=p.note, created_at=as_utc(p.created_at),
+                     processed_at=as_utc(p.processed_at) if p.processed_at else None, tutor_name=name)
+
+
+@router.get("/payments/earnings", response_model=EarningsOut)
+def my_earnings(ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> EarningsOut:
+    t = _tutor(db, ctx.user.id)
+    e = earnings(db, t.id)
+    acc = db.scalar(select(PayoutAccount).where(PayoutAccount.tutor_profile_id == t.id))
+    lines = [EarningLine(booking_id=b.id, subject=b.subject, start_at=as_utc(b.start_at), booking_status=b.status, amount_cents=p.amount_cents,
+                         platform_fee_cents=p.platform_fee_cents, tutor_amount_cents=p.tutor_amount_cents)
+             for p, b in db.execute(select(Payment, Booking).join(Booking, Booking.id == Payment.booking_id)
+                                    .where(Booking.tutor_profile_id == t.id, Payment.status == "paid").order_by(Booking.start_at.desc()).limit(100))]
+    payouts = db.scalars(select(Payout).where(Payout.tutor_profile_id == t.id).order_by(Payout.created_at.desc()).limit(50))
+    return EarningsOut(currency=t.currency, platform_fee_percent=get_settings().platform_fee_percent, pending_cents=e.pending_cents,
+                       available_cents=e.available_cents, requested_cents=e.requested_cents, paid_out_cents=e.paid_out_cents,
+                       min_payout_cents=get_settings().min_payout_birr * 100,
+                       account=PayoutAccountOut(method=acc.method, bank_name=acc.bank_name, account_name=acc.account_name, account_last4=acc.account_last4) if acc else None,
+                       lines=lines, payouts=[_payout_out(db, p) for p in payouts])
+
+
+@router.put("/payments/payout-account", response_model=PayoutAccountOut)
+def set_payout_account(body: PayoutAccountIn, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")),
+                       _recent: AuthContext = Depends(require_recent_password), db: Session = Depends(get_db)) -> PayoutAccountOut:
+    t = _tutor(db, ctx.user.id)
+    number = body.account_number.replace(" ", "")
+    if body.method == "bank" and not body.bank_name.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the bank name.")
+    acc = db.scalar(select(PayoutAccount).where(PayoutAccount.tutor_profile_id == t.id)) or PayoutAccount(tutor_profile_id=t.id)
+    acc.method, acc.bank_name, acc.account_name = body.method, body.bank_name.strip(), body.account_name.strip()
+    acc.account_number_enc, acc.account_last4 = encrypt_secret(number), number[-4:]
+    db.add(acc)
+    audit.record(db, "payout.account_changed", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request)
+    db.commit()
+    _notify(ctx.user, "Your payout account changed", f"Your payout account was set to {acc.method} ending in {acc.account_last4}. If this wasn't you, contact Lisan support now.")
+    return PayoutAccountOut(method=acc.method, bank_name=acc.bank_name, account_name=acc.account_name, account_last4=acc.account_last4)
+
+
+class PayoutIn(StrictModel):
+    amount_cents: int = Field(gt=0)
+
+
+@router.post("/payments/payouts", response_model=PayoutOut, status_code=status.HTTP_201_CREATED)
+def request_payout(body: PayoutIn, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> PayoutOut:
+    t = _tutor(db, ctx.user.id)
+    if t.status != "approved":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is not active. Please contact support.")
+    acc = db.scalar(select(PayoutAccount).where(PayoutAccount.tutor_profile_id == t.id))
+    if acc is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add your payout account first.")
+    if db.scalar(select(Payout.id).where(Payout.tutor_profile_id == t.id, Payout.status == "requested").limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a payout request waiting.")
+    e = earnings(db, t.id)
+    min_c = get_settings().min_payout_birr * 100
+    if body.amount_cents < min_c:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The smallest payout is {_birr(min_c)}.")
+    if body.amount_cents > e.available_cents:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"You can request up to {_birr(e.available_cents)}.")
+    p = Payout(tutor_profile_id=t.id, amount_cents=body.amount_cents, currency=t.currency, method=acc.method, bank_name=acc.bank_name,
+               account_name=acc.account_name, account_last4=acc.account_last4, account_number_enc=acc.account_number_enc)
+    db.add(p)
+    db.flush()
+    audit.record(db, "payout.requested", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request, details={"amount_cents": p.amount_cents})
+    db.commit()
+    return _payout_out(db, p)
+
+
+# --- Finance ------------------------------------------------------------------------------------------
+class FinancePaymentOut(PaymentOut):
+    payer_name: str
+    tutor_name: str
+    subject: str
+    lesson_at: datetime
+    platform_fee_cents: int
+    tutor_amount_cents: int
+    provider_reference: str | None
+    refund_reason: str
+    refund_reference: str | None
+    paid_at: datetime | None
+
+
+def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
+    b = db.get(Booking, p.booking_id)
+    t = db.get(TutorProfile, b.tutor_profile_id) if b else None
+    tu = db.get(User, t.user_id) if t else None
+    pu = db.get(User, p.payer_user_id) if p.payer_user_id else None
+    return FinancePaymentOut(**_out(p).model_dump(), payer_name=pu.profile.full_name if pu else "", tutor_name=tu.profile.full_name if tu else "",  # type: ignore[union-attr]
+                             subject=b.subject if b else "", lesson_at=as_utc(b.start_at) if b else as_utc(p.created_at), platform_fee_cents=p.platform_fee_cents,
+                             tutor_amount_cents=p.tutor_amount_cents, provider_reference=p.provider_reference, refund_reason=p.refund_reason,
+                             refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None)
+
+
+@router.get("/finance/summary")
+def finance_summary(ctx: AuthContext = Depends(require_permission("finance:read")), db: Session = Depends(get_db)) -> dict:
+    def total(col, *where) -> int:  # noqa: ANN001
+        return int(db.scalar(select(func.coalesce(func.sum(col), 0)).where(*where)) or 0)
+    received = ("paid", "refund_pending", "refunded")
+    return {
+        "currency": "ETB",
+        "gross_received_cents": total(Payment.amount_cents, Payment.status.in_(received)),
+        "platform_fees_cents": total(Payment.platform_fee_cents, Payment.status == "paid"),
+        "tutor_share_cents": total(Payment.tutor_amount_cents, Payment.status == "paid"),
+        "refunds_pending_cents": total(Payment.amount_cents, Payment.status == "refund_pending"),
+        "refunded_cents": total(Payment.amount_cents, Payment.status == "refunded"),
+        "payouts_requested_cents": total(Payout.amount_cents, Payout.status == "requested"),
+        "payouts_paid_cents": total(Payout.amount_cents, Payout.status == "paid"),
+        "refunds_waiting": int(db.scalar(select(func.count(Payment.id)).where(Payment.status == "refund_pending")) or 0),
+        "payouts_waiting": int(db.scalar(select(func.count(Payout.id)).where(Payout.status == "requested")) or 0),
+    }
+
+
+@router.get("/finance/payments", response_model=list[FinancePaymentOut])
+def finance_payments(status_: str | None = Query(default=None, alias="status", pattern="^(initiated|paid|failed|refund_pending|refunded)$"),
+                     ctx: AuthContext = Depends(require_permission("finance:read")), db: Session = Depends(get_db)) -> list[FinancePaymentOut]:
+    stmt = select(Payment).order_by(Payment.created_at.desc()).limit(200)
+    if status_:
+        stmt = stmt.where(Payment.status == status_)
+    return [_fin_payment(db, p) for p in db.scalars(stmt)]
+
+
+class ReferenceIn(StrictModel):
+    reference: str = Field(min_length=3, max_length=128)
+    note: str = Field(default="", max_length=1000)
+
+
+@router.post("/finance/payments/{payment_id}/refunded", response_model=FinancePaymentOut)
+def mark_refunded(payment_id: str, body: ReferenceIn, request: Request, ctx: AuthContext = Depends(require_permission("finance:manage")),
+                  db: Session = Depends(get_db)) -> FinancePaymentOut:
+    p = db.get(Payment, payment_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
+    if p.status != "refund_pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payment is not waiting for a refund.")
+    p.status, p.refund_reference, p.refunded_at, p.refunded_by = "refunded", body.reference, utcnow(), ctx.user.id
+    b = db.get(Booking, p.booking_id)
+    if b is not None and b.payment_status == "refund_pending":
+        b.payment_status = "refunded"
+    audit.record(db, "payment.refunded", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
+                 details={"amount_cents": p.amount_cents, "reference": body.reference})
+    db.commit()
+    _notify(db.get(User, p.payer_user_id) if p.payer_user_id else None, "Refund sent", f"We refunded {_birr(p.amount_cents)} for a cancelled lesson. Reference: {body.reference}.")
+    return _fin_payment(db, p)
+
+
+@router.get("/finance/payouts", response_model=list[PayoutOut])
+def finance_payouts(status_: str | None = Query(default=None, alias="status", pattern="^(requested|paid|rejected)$"),
+                    ctx: AuthContext = Depends(require_permission("finance:read")), db: Session = Depends(get_db)) -> list[PayoutOut]:
+    stmt = select(Payout).order_by(Payout.created_at.desc()).limit(200)
+    if status_:
+        stmt = stmt.where(Payout.status == status_)
+    return [_payout_out(db, p, with_name=True) for p in db.scalars(stmt)]
+
+
+@router.get("/finance/payouts/{payout_id}/account")
+def reveal_payout_account(payout_id: str, request: Request, ctx: AuthContext = Depends(require_permission("finance:manage")), db: Session = Depends(get_db)) -> dict:
+    p = db.get(Payout, payout_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout not found.")
+    number = decrypt_secret(p.account_number_enc)
+    if number is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The account number can't be read. Ask the tutor to enter it again.")
+    audit.record(db, "payout.account_revealed", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request)
+    db.commit()
+    return {"method": p.method, "bank_name": p.bank_name, "account_name": p.account_name, "account_number": number}
+
+
+@router.post("/finance/payouts/{payout_id}/paid", response_model=PayoutOut)
+def mark_payout_paid(payout_id: str, body: ReferenceIn, request: Request, ctx: AuthContext = Depends(require_permission("finance:manage")),
+                     db: Session = Depends(get_db)) -> PayoutOut:
+    p = db.get(Payout, payout_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout not found.")
+    if p.status != "requested":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payout was already handled.")
+    t = db.get(TutorProfile, p.tutor_profile_id)
+    if t is not None and t.user_id == ctx.user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Someone else must process your own payout.")
+    p.status, p.reference, p.note, p.processed_by, p.processed_at = "paid", body.reference, body.note, ctx.user.id, utcnow()
+    audit.record(db, "payout.paid", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request,
+                 details={"amount_cents": p.amount_cents, "reference": body.reference})
+    db.commit()
+    _notify(db.get(User, t.user_id) if t else None, "Payout sent", f"We sent {_birr(p.amount_cents)} to your {p.method} account ending in {p.account_last4}. Reference: {body.reference}.")
+    return _payout_out(db, p, with_name=True)
+
+
+class RejectIn(StrictModel):
+    note: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/finance/payouts/{payout_id}/reject", response_model=PayoutOut)
+def reject_payout(payout_id: str, body: RejectIn, request: Request, ctx: AuthContext = Depends(require_permission("finance:manage")),
+                  db: Session = Depends(get_db)) -> PayoutOut:
+    p = db.get(Payout, payout_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout not found.")
+    if p.status != "requested":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payout was already handled.")
+    p.status, p.note, p.processed_by, p.processed_at = "rejected", body.note, ctx.user.id, utcnow()
+    audit.record(db, "payout.rejected", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request)
+    db.commit()
+    t = db.get(TutorProfile, p.tutor_profile_id)
+    _notify(db.get(User, t.user_id) if t else None, "Payout not sent", f"Your payout request of {_birr(p.amount_cents)} was not sent: {body.note}. The money is back in your available balance.")
+    return _payout_out(db, p, with_name=True)

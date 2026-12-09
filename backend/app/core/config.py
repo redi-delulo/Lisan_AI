@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     app_name: str = "Lisan AI Tutor API"
     # Public URL of the web app, used to build links in emails.
     web_base_url: str = "http://localhost:3000"
+    # Public URL of this API (payment providers call it back here).
+    api_base_url: str = "http://localhost:8000"
 
     # --- Database ----------------------------------------------------------
     # SQLite for local development; PostgreSQL in production (Railway sets DATABASE_URL).
@@ -41,6 +43,15 @@ class Settings(BaseSettings):
     require_staff_mfa: bool = True          # administrative permissions need 2-step verification
     reauth_window_minutes: int = 10         # sensitive parent settings need a recent password check
     booking_min_notice_hours: int = 2
+    # --- Payments (Chapa) -------------------------------------------------------
+    # Secret key from the Chapa dashboard (test key starts with CHASECK_TEST-). Without it, payments are off.
+    chapa_secret_key: SecretStr | None = None
+    # The "secret hash" you set for webhooks in the Chapa dashboard.
+    chapa_webhook_secret: SecretStr | None = None
+    chapa_base_url: str = "https://api.chapa.co/v1"
+    platform_fee_percent: int = 25          # Lisan keeps 25 %, the tutor earns 75 %
+    full_refund_hours: int = 24             # student cancels at least this long before → full refund
+    min_payout_birr: int = 100
     booking_max_days_ahead: int = 60
     min_self_signup_age: int = 13           # younger children are created by a parent
     adult_age: int = 18
@@ -115,6 +126,10 @@ class Settings(BaseSettings):
             problems.append("SECRET_KEY must be set to a long random value in production")
         if self.email_backend == "resend" and not self.resend_api_key:
             problems.append("RESEND_API_KEY is required when EMAIL_BACKEND=resend")
+        if self.chapa_secret_key and not self.chapa_webhook_secret:
+            problems.append("CHAPA_WEBHOOK_SECRET is required when CHAPA_SECRET_KEY is set")
+        if self.chapa_secret_key and not self.api_base_url.startswith("https://"):
+            problems.append("API_BASE_URL must be the public https URL of the API when payments are on")
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

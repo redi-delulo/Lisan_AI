@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — Phase 8: Payments (2026-12-09)
+
+- Chapa checkout for accepted lessons; payment confirmed only by Chapa's verify API with exact amount and currency; signed webhooks; idempotent.
+- 25 % platform / 75 % tutor split stored per payment (santim precision).
+- Parents pay for children's lessons; meeting links appear only after payment; unpaid lessons expire.
+- Refund rules (24 h), refund queue for finance; late payments and duplicates go to refunds automatically.
+- Tutor earnings page, encrypted payout accounts (password re-check, change emails), payout requests.
+- Finance dashboard: totals, payouts to send (reveal account, audit-logged), refunds to send, all payments.
+- Migration 0009. Tests: 128 passed, 4 skipped. E2E: 13/13 (Phase 7 re-run 18/18).
+
 ## 0.8.0 — Phase 7: Teacher marketplace (2026-12-09)
 
 - Tutor applications (18+), private ID / qualification / background-check documents (PDF, JPG, PNG), weekly availability in the tutor's time zone.

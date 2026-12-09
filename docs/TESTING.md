@@ -71,3 +71,8 @@ Result: **12/12 passed**.
 ## Phase 7
 
 `tests/test_marketplace.py` (8 tests): application rules (18+, time zone, languages, documents, availability, background check for minors, children blocked), private documents and audit, approve/self-verify, listing privacy, booking life-cycle (clashes, notice, subject, self-booking, meeting links, completion, reviews), availability in the tutor's time zone, cancel and request caps, child + guardian approval flow, suspension.
+
+## Phase 8
+
+`tests/test_payments.py` (9 tests) uses the real Chapa adapter against a mocked HTTP transport: split maths, payments off without keys, checkout body, forged/unsigned webhooks refused, verify-only settlement, idempotency, wrong amount, return-page check, refund rules and finance, late cancel and tutor cancel, earnings/payout/account privacy and audit, parent pays for child, unpaid lesson expiry and late payment refund.
+The browser test uses a local Chapa stand-in (`CHAPA_BASE_URL=http://127.0.0.1:8098/v1`); http checkout links are only accepted when the API base itself is 127.0.0.1.

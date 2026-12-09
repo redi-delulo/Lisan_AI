@@ -58,3 +58,11 @@
 - Only approved tutors are listed; children only see tutors cleared after an accepted background check; a child's request is hidden from the tutor until a guardian approves.
 - Tutors see a student's first name only. Meeting links must be `https://` and open with `noopener noreferrer nofollow`.
 - Booking abuse limits: 5 pending requests per student, 10 per hour; no double-booking.
+
+## Payments (Phase 8)
+
+- Secret key and webhook secret live only in backend environment variables.
+- Webhooks: HMAC-SHA256 checked with constant-time comparison (`x-chapa-signature` over the raw body, or `chapa-signature`); bodies over 64 KB refused. Even a valid webhook only triggers a server-side verify call — the amount, currency and status from Chapa's verify API decide.
+- Return links and callbacks are never trusted on their own.
+- Payout account numbers are encrypted at rest, masked everywhere, revealed only to finance (audit-logged); changes need the password and trigger an email.
+- Finance actions need `finance:manage` + staff 2-step verification; nobody processes their own payout; every money action is audit-logged.

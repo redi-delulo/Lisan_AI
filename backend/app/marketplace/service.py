@@ -93,3 +93,5 @@ def expire_stale(db: Session, booking: Booking) -> None:
     """Requests nobody answered before the lesson time can't happen any more."""
     if booking.status in ("pending_guardian", "requested") and as_utc(booking.start_at) <= utcnow():
         booking.status, booking.status_reason = "expired", "No answer before the lesson time."
+    elif booking.status == "accepted" and booking.payment_status == "awaiting_payment" and as_utc(booking.start_at) <= utcnow():
+        booking.status, booking.status_reason = "expired", "Not paid before the lesson time."

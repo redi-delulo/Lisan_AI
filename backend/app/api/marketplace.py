@@ -31,6 +31,8 @@ from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, Tut
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.models.user import User
+from app.payments.service import start_refund
+from app.core.config import get_settings
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
 from app.school.uploads import UploadRejected, safe_display_name, validate_upload
 from app.services import audit, family
@@ -357,6 +359,7 @@ class BookingOut(BaseModel):
     price_amount: int
     currency: str
     payment_status: str
+    can_pay: bool
     meeting_url: str | None
     tutor_id: str
     tutor_name: str
@@ -372,13 +375,17 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     tu = db.get(User, t.user_id) if t else None
     st = db.get(User, b.student_user_id)
     rev = db.scalar(select(TutorReview).where(TutorReview.booking_id == b.id))
+    minor = family.is_minor(db, b.student_user_id)
+    payable = b.status == "accepted" and b.payment_status == "awaiting_payment" and as_utc(b.start_at) > utcnow()
+    can_pay = payable and ((role == "student" and not minor) or role == "guardian")
+    lesson_on = b.status == "accepted" and b.payment_status in ("paid", "not_required")
     # Tutors see the student's first name only; students and guardians see the tutor's full name.
     student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
     return BookingOut(
         id=b.id, role=role, status=b.status, status_reason=b.status_reason, start_at=as_utc(b.start_at), end_at=as_utc(b.end_at),
         duration_minutes=b.duration_minutes, subject=b.subject, note=b.note, price_amount=b.price_amount, currency=b.currency,
-        payment_status="not_available_yet", meeting_url=b.meeting_url if b.status == "accepted" else None, tutor_id=b.tutor_profile_id,
-        tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=family.is_minor(db, b.student_user_id),
+        payment_status=b.payment_status, can_pay=can_pay, meeting_url=b.meeting_url if lesson_on else None, tutor_id=b.tutor_profile_id,
+        tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=minor,
         needs_guardian=b.status == "pending_guardian", can_review=role == "student" and b.status == "completed" and rev is None,
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and role == "student" else None,
     )
@@ -484,12 +491,16 @@ def accept_booking(booking_id: str, request: Request, ctx: AuthContext = Depends
                                           Booking.start_at < b.end_at, Booking.end_at > b.start_at).limit(1)):
         raise HTTPException(status.HTTP_409_CONFLICT, "You already accepted another lesson at this time.")
     b.status = "accepted"
+    b.payment_status = "awaiting_payment" if b.price_amount > 0 else "not_required"
     audit.record(db, "booking.accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
     db.commit()
     student = db.get(User, b.student_user_id)
-    _notify(student, "Your lesson was accepted", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted. The tutor will add a meeting link in Bookings.")
+    pay = " Please pay in Lessons to confirm it." if b.payment_status == "awaiting_payment" else ""
+    if not family.is_minor(db, b.student_user_id):
+        _notify(student, "Your lesson was accepted", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.{pay}")
     if b.guardian_user_id:
-        _notify(db.get(User, b.guardian_user_id), "A tutor accepted your child's lesson", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.")
+        pay_g = " Please pay in Family → Tutor lessons to confirm it." if b.payment_status == "awaiting_payment" else ""
+        _notify(db.get(User, b.guardian_user_id), "A tutor accepted your child's lesson", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.{pay_g}")
     return _booking_out(db, b, "tutor")
 
 
@@ -502,6 +513,10 @@ def decline_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(
     if b.status == "accepted" and as_utc(b.start_at) <= utcnow():
         raise HTTPException(status.HTTP_409_CONFLICT, "The lesson has already started.")
     b.status, b.status_reason, b.cancelled_by = ("declined" if b.status == "requested" else "cancelled"), body.reason, "tutor"
+    if start_refund(db, b, "Cancelled by the tutor."):
+        b.status_reason = (body.reason + " A full refund is on its way.").strip()
+    elif b.payment_status == "awaiting_payment":
+        b.payment_status = "not_required"
     db.commit()
     _notify(db.get(User, b.student_user_id), "Lesson update", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was {b.status} by the tutor. {body.reason}".strip())
     return _booking_out(db, b, "tutor")
@@ -531,6 +546,8 @@ def complete_booking(booking_id: str, ctx: AuthContext = Depends(require_permiss
     b = _as_tutor(db, booking_id, ctx.user.id)
     if b.status != "accepted" or as_utc(b.end_at) > utcnow():
         raise HTTPException(status.HTTP_409_CONFLICT, "You can mark a lesson as done after it ends.")
+    if b.payment_status not in ("paid", "not_required"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This lesson was not paid.")
     b.status = "completed"
     db.commit()
     return _booking_out(db, b, "tutor")
@@ -547,6 +564,14 @@ def cancel_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(c
         raise HTTPException(status.HTTP_409_CONFLICT, "This booking can't be cancelled now.")
     was_with_tutor = b.status in ("requested", "accepted")
     b.status, b.status_reason, b.cancelled_by = "cancelled", body.reason, "student"
+    if b.payment_status == "paid":
+        hours_left = (as_utc(b.start_at) - utcnow()).total_seconds() / 3600
+        if hours_left >= get_settings().full_refund_hours:
+            start_refund(db, b, "Cancelled by the student in time for a full refund.")
+        else:
+            b.payment_status = "not_refunded"  # late cancellation: the tutor keeps the lesson fee
+    elif b.payment_status == "awaiting_payment":
+        b.payment_status = "not_required"
     db.commit()
     if was_with_tutor:
         t = db.get(TutorProfile, b.tutor_profile_id)
@@ -703,6 +728,8 @@ def admin_review_tutor(tutor_id: str, body: TutorDecisionIn, request: Request, c
         # Open requests can't go ahead with a suspended tutor.
         for b in db.scalars(select(Booking).where(Booking.tutor_profile_id == t.id, Booking.status.in_(("pending_guardian", "requested", "accepted")))):
             b.status, b.status_reason, b.cancelled_by = "cancelled", "The tutor is no longer available.", "tutor"
+            if not start_refund(db, b, "Tutor suspended.") and b.payment_status == "awaiting_payment":
+                b.payment_status = "not_required"
             _notify(db.get(User, b.student_user_id), "Lesson cancelled", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was cancelled because the tutor is no longer available.")
     t.review_comment, t.reviewed_by = body.comment, ctx.user.id
     audit.record(db, f"tutor.{body.decision}", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request,

@@ -60,7 +60,7 @@ export function TeachScreen() {
         {me && <span className={cn("rounded-full px-3 py-1.5 text-sm font-black", STATUS_TEXT[me.status][1])}>{STATUS_TEXT[me.status][0]}</span>}
       </header>
       {me?.review_comment && (me.status === "rejected" || me.status === "suspended") && <ErrorState message={`From our team: ${me.review_comment}`} />}
-      {me?.status === "approved" && <Card className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="font-bold text-[var(--navy)]">{me.minors_cleared ? "You can teach students of all ages." : "You can teach adults (18+)."}</span><Link href="/bookings" className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2"><CalendarDays className="h-5 w-5" /> Lesson requests</Link></Card>}
+      {me?.status === "approved" && <Card className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="font-bold text-[var(--navy)]">{me.minors_cleared ? "You can teach students of all ages." : "You can teach adults (18+)."}</span><span className="flex flex-wrap gap-2"><Link href="/earnings" className="btn-secondary inline-flex min-h-0 items-center px-4 py-2">Earnings</Link><Link href="/bookings" className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2"><CalendarDays className="h-5 w-5" /> Lesson requests</Link></span></Card>}
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       <ProfileForm me={me} onSaved={(m, text) => { setMe(m); setMsg(text); setError(null) }} onError={setError} />

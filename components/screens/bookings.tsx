@@ -4,7 +4,7 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { CalendarDays, CheckCircle2, ExternalLink, Video } from "lucide-react"
+import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Video } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { money } from "@/components/screens/tutors"
@@ -25,20 +25,52 @@ const STATUS: Record<Booking["status"], [string, string]> = {
   expired: ["Expired (no answer)", "bg-gray-100 text-gray-600"],
 }
 
+const PAY: Record<Booking["payment_status"], string> = {
+  not_required: "", awaiting_payment: "Payment needed to confirm", paid: "Paid", refund_pending: "Full refund on its way",
+  refunded: "Refunded", not_refunded: "Cancelled late — not refunded",
+}
+
+/** Sends the payer to the secure Chapa checkout page. */
+export function PayButton({ b }: { b: Booking }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function go() {
+    setBusy(true)
+    setError(null)
+    try {
+      const p = await api.checkout(b.id)
+      if (p.checkout_url) window.location.assign(p.checkout_url)
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-1">
+      <button type="button" disabled={busy} onClick={() => void go()} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Pay {money(b.price_amount, b.currency)}
+      </button>
+      <p className="text-xs font-semibold text-[var(--text-secondary)]">Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.</p>
+      {error && <p className="text-sm font-bold text-[var(--error)]">{error}</p>}
+    </div>
+  )
+}
+
 export function when(b: Booking) {
   const s = new Date(b.start_at)
   return `${s.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}, ${s.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${b.duration_minutes} min`
 }
 
 export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
-  const [label, cls] = STATUS[b.status]
+  const [label, cls] = b.status === "accepted" && b.payment_status === "awaiting_payment"
+    ? ["Accepted — waiting for payment", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"] : STATUS[b.status]
   const other = b.role === "tutor" ? `Student: ${b.student_name}${b.student_is_minor ? " (under 18)" : ""}` : `Tutor: ${b.tutor_name}`
   return (
     <Card className="space-y-2 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-black text-[var(--navy)]">{b.subject} · {when(b)}</p>
-          <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.role === "tutor" ? other : <Link href={`/tutors?tutor=${b.tutor_id}`} className="underline">{other}</Link>} · {money(b.price_amount, b.currency)} · payment not open yet</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.role === "tutor" ? other : <Link href={`/tutors?tutor=${b.tutor_id}`} className="underline">{other}</Link>} · {money(b.price_amount, b.currency)}{PAY[b.payment_status] && ` · ${PAY[b.payment_status]}`}</p>
         </div>
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{label}</span>
       </div>
@@ -47,6 +79,8 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       {b.meeting_url && b.status === "accepted" && (
         <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-dark)] underline"><Video className="h-4 w-4" /> Join the lesson <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
+      {b.can_pay && <PayButton b={b} />}
+      {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-dark)]">Waiting for the student{b.student_is_minor ? "'s parent" : ""} to pay. The meeting link is shared after payment.</p>}
       {children}
     </Card>
   )
@@ -62,6 +96,28 @@ export function BookingsScreen() {
 
   const load = useCallback(() => { api.bookings().then((bs) => { setList(bs); if (!bs.some((b) => b.role === "student") && bs.some((b) => b.role === "tutor")) setTab("tutor") }).catch((e) => setError(errorText(e))) }, [])
   useEffect(load, [load])
+  const paymentId = params?.get("payment")
+  const [payMsg, setPayMsg] = useState<{ text: string; ok: boolean } | null>(paymentId ? { text: "Checking your payment…", ok: true } : null)
+  useEffect(() => {
+    if (!paymentId) return
+    let tries = 0
+    let stop = false
+    const check = async () => {
+      try {
+        const p = await api.paymentStatus(paymentId)
+        if (stop) return
+        if (p.status === "paid") { setPayMsg({ text: "Payment received. Your lesson is confirmed.", ok: true }); load(); return }
+        if (p.status === "failed") { setPayMsg({ text: `The payment did not go through. ${p.failure_reason}`, ok: false }); return }
+        if (p.status === "refund_pending") { setPayMsg({ text: "The payment arrived after the lesson was closed, so it will be refunded.", ok: false }); load(); return }
+        if (++tries < 6) window.setTimeout(() => void check(), 2500)
+        else setPayMsg({ text: "We haven't received confirmation yet. It can take a few minutes — refresh this page later.", ok: false })
+      } catch (e) {
+        setPayMsg({ text: errorText(e), ok: false })
+      }
+    }
+    void check()
+    return () => { stop = true }
+  }, [paymentId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function act(fn: () => Promise<unknown>, done: string) {
     setError(null)
@@ -89,6 +145,7 @@ export function BookingsScreen() {
       )}
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
+      {payMsg && (payMsg.ok ? <SuccessState message={payMsg.text} /> : <ErrorState message={payMsg.text} />)}
       {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">Find Tutors</Link> : undefined} /></Card>}
       {shown.map((b) => (
         <BookingSummary key={b.id} b={b}>

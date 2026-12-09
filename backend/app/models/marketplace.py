@@ -86,6 +86,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     meeting_url: Mapped[str | None] = mapped_column(String(500))
     cancelled_by: Mapped[str | None] = mapped_column(String(16))  # student | tutor | guardian
+    # not_required (free) | awaiting_payment | paid | refund_pending | refunded | not_refunded (late cancel)
+    payment_status: Mapped[str] = mapped_column(String(20), default="not_required", server_default="not_required", nullable=False)
 
 
 class TutorReview(IdMixin, Base):

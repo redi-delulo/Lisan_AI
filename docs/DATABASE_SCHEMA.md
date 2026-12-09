@@ -53,3 +53,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 ## Migration 0008 — marketplace
 
 `tutor_profiles`, `tutor_documents` (→ `files`), `availability_slots`, `bookings` (UTC start/end, status, price snapshot, guardian decision, meeting link), `tutor_reviews` (one per booking). Adds permissions `tutor:apply`, `tutor:teach`, `tutors:verify`, `bookings:create`.
+
+## Migration 0009 — payments
+
+`payments` (tx_ref unique, amount/fee/tutor share in santim, status, provider reference, refund fields), `payout_accounts` (encrypted number, last 4), `payouts` (snapshot of account, reference, processed_by); `bookings.payment_status`.

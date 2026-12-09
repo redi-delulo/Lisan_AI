@@ -1,0 +1,50 @@
+# Payments, earnings and payouts (Phase 8)
+
+Provider: **Chapa** (Telebirr, CBE Birr, bank transfer and cards in one checkout). The code talks to providers through
+`app/payments/providers.py`, so Telebirr direct or Stripe can be added later without changing the booking logic.
+
+## Lesson payment flow
+
+1. Student requests a lesson → (guardian approves, for children) → tutor accepts. The booking becomes `accepted` with `payment_status = awaiting_payment` (free lessons: `not_required`).
+2. The payer presses **Pay**. Adults pay for themselves; for a child, the linked **parent pays** (children never see a pay button).
+3. The API creates a `payments` row with a random `tx_ref`, the amount in santim, and the split, then calls Chapa `POST /transaction/initialize` and sends the payer to Chapa's checkout.
+4. Chapa calls our callback (`GET /api/v1/payments/chapa/callback`) and/or webhook (`POST /api/v1/payments/chapa/webhook`), and returns the payer to `/bookings?payment=<id>`, which checks the status.
+5. **None of those messages are trusted.** Each one only triggers `GET /transaction/verify/{tx_ref}`; the payment is marked paid only if Chapa says `success` **and** the amount and currency match exactly. Repeats are harmless.
+6. When paid, the tutor's meeting link becomes visible and both sides are emailed. Unpaid lessons expire at their start time.
+
+Edge cases handled: wrong amount → failed; payment arriving after the lesson was cancelled or expired → `refund_pending`; a second payment for an already-paid lesson → `refund_pending`.
+
+## The split
+
+`PLATFORM_FEE_PERCENT` (default 25). Fee = round(amount × 25 %) to the santim; the tutor gets the rest (75 %). Stored on each payment, so changing the setting never rewrites history.
+
+## Refunds
+
+| Situation | Result |
+|---|---|
+| Student cancels ≥ `FULL_REFUND_HOURS` (24 h) before | Full refund |
+| Student cancels later | No refund; tutor keeps the fee (`not_refunded`) |
+| Tutor cancels/declines after payment, or tutor suspended | Full refund |
+
+Refunds are marked `refund_pending`. Finance sends them from the **Chapa dashboard**, then records the reference in **Finance → Refunds to send**; the payer is emailed.
+
+## Tutor earnings and payouts
+
+- `/earnings`: pending (paid, lesson not finished), available (completed lessons and late cancellations), requested, paid out.
+- Payout account: bank (name + number) or Telebirr. Saving it needs the password again; the number is encrypted at rest (Fernet, key from `SECRET_KEY`); only the last 4 digits are shown; the tutor is emailed on every change.
+- Payout request: at least `MIN_PAYOUT_BIRR` (100), at most the available balance, one open request at a time.
+- Finance (`finance:manage`, staff 2-step verification) reveals the full number (audit-logged), sends the money, then records the reference — or rejects with a reason (amount returns to the balance). Nobody can process their own payout.
+
+## Setup (Chapa)
+
+1. Create a Chapa account and get the **test** secret key (`CHASECK_TEST-…`).
+2. In the Chapa dashboard set the webhook URL to `https://<api-domain>/api/v1/payments/chapa/webhook` and a **secret hash**.
+3. Railway variables on the backend: `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` (the secret hash), `API_BASE_URL=https://<api-domain>`, `WEB_BASE_URL=https://<web-domain>`.
+4. Optional: `PLATFORM_FEE_PERCENT`, `FULL_REFUND_HOURS`, `MIN_PAYOUT_BIRR`.
+5. Make a test payment with Chapa's test numbers; switch to the live key only after Chapa approves the business.
+
+Without `CHAPA_SECRET_KEY`, payments are off: the app says "Online payment is not set up yet" and nothing pretends to work.
+
+## Not included yet
+
+Automatic refunds and payouts through Chapa's transfer API (done manually by finance for now), membership / subscription plans (prices not decided), invoices/receipts as PDF, VAT/withholding tax handling, Stripe for payers outside Ethiopia.

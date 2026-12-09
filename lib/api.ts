@@ -257,8 +257,16 @@ export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" |
 export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
 export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number }
 export type TutorDetail = TutorCard & { recent_reviews: Array<{ rating: number; comment: string; student: string; created_at: string }> }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: string; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null }
 export type AdminTutor = MyTutor & { user_id: string; name: string; email: string | null; submitted_at: string | null }
+
+// --- Payments (Phase 8) ---
+export type PaymentsConfig = { enabled: boolean; provider: string | null; platform_fee_percent: number; full_refund_hours: number; min_payout_birr: number }
+export type PaymentInfo = { id: string; booking_id: string; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
+export type Payout = { id: string; amount_cents: number; currency: string; status: "requested" | "paid" | "rejected"; method: string; bank_name: string; account_name: string; account_last4: string; reference: string | null; note: string; created_at: string; processed_at: string | null; tutor_name: string | null }
+export type Earnings = { currency: string; platform_fee_percent: number; pending_cents: number; available_cents: number; requested_cents: number; paid_out_cents: number; min_payout_cents: number; account: { method: string; bank_name: string; account_name: string; account_last4: string } | null; lines: Array<{ booking_id: string; subject: string; start_at: string; booking_status: string; amount_cents: number; platform_fee_cents: number; tutor_amount_cents: number }>; payouts: Payout[] }
+export type FinancePayment = PaymentInfo & { payer_name: string; tutor_name: string; subject: string; lesson_at: string; platform_fee_cents: number; tutor_amount_cents: number; provider_reference: string | null; refund_reason: string; refund_reference: string | null; paid_at: string | null }
+export type FinanceSummary = { currency: string; gross_received_cents: number; platform_fees_cents: number; tutor_share_cents: number; refunds_pending_cents: number; refunded_cents: number; payouts_requested_cents: number; payouts_paid_cents: number; refunds_waiting: number; payouts_waiting: number }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
@@ -460,6 +468,21 @@ export const api = {
   decideTutorDocument: (id: string, status: "accepted" | "rejected") => request<TutorDocument>("POST", `/admin/tutors/documents/${encodeURIComponent(id)}`, { status }),
   reviewTutorApplication: (id: string, body: { decision: "approve" | "reject" | "suspend"; comment: string; minors_cleared: boolean }) => request<AdminTutor>("POST", `/admin/tutors/${encodeURIComponent(id)}/review`, body),
   tutorDocumentUrl: (id: string) => `${BASE}/admin/tutors/documents/${encodeURIComponent(id)}/file`,
+
+  // Payments
+  paymentsConfig: () => request<PaymentsConfig>("GET", "/payments/config"),
+  checkout: (bookingId: string) => request<PaymentInfo>("POST", `/payments/bookings/${encodeURIComponent(bookingId)}/checkout`),
+  paymentStatus: (id: string) => request<PaymentInfo>("GET", `/payments/${encodeURIComponent(id)}/status`),
+  earnings: () => request<Earnings>("GET", "/payments/earnings"),
+  setPayoutAccount: (body: { method: "bank" | "telebirr"; bank_name: string; account_name: string; account_number: string }) => request<Earnings["account"]>("PUT", "/payments/payout-account", body),
+  requestPayout: (amount_cents: number) => request<Payout>("POST", "/payments/payouts", { amount_cents }),
+  financeSummary: () => request<FinanceSummary>("GET", "/finance/summary"),
+  financePayments: (status?: string) => request<FinancePayment[]>("GET", `/finance/payments${status ? `?status=${status}` : ""}`),
+  financePayouts: (status?: string) => request<Payout[]>("GET", `/finance/payouts${status ? `?status=${status}` : ""}`),
+  revealPayoutAccount: (id: string) => request<{ method: string; bank_name: string; account_name: string; account_number: string }>("GET", `/finance/payouts/${encodeURIComponent(id)}/account`),
+  markPayoutPaid: (id: string, reference: string) => request<Payout>("POST", `/finance/payouts/${encodeURIComponent(id)}/paid`, { reference }),
+  rejectPayout: (id: string, note: string) => request<Payout>("POST", `/finance/payouts/${encodeURIComponent(id)}/reject`, { note }),
+  markRefunded: (id: string, reference: string) => request<FinancePayment>("POST", `/finance/payments/${encodeURIComponent(id)}/refunded`, { reference }),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

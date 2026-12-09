@@ -49,3 +49,9 @@ The API refuses to start in production if `DATABASE_URL` is SQLite or the email 
 - `MAX_UPLOAD_MB` — default 50.
 - `CLAMAV_HOST` / `CLAMAV_PORT` — optional ClamAV daemon (e.g. a `clamav/clamav` service on Railway's private network, port 3310).
 - `REQUIRE_MALWARE_SCAN=true` — reject uploads when no scanner is reachable. Recommended in production once ClamAV is running.
+
+## Payments (Phase 8)
+
+Backend variables: `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `API_BASE_URL` (public https URL of the API), `WEB_BASE_URL`.
+In production the app refuses to start if a Chapa key is set without a webhook secret or with a non-https `API_BASE_URL`.
+Chapa webhook URL: `https://<api-domain>/api/v1/payments/chapa/webhook`. See PAYMENTS.md.
