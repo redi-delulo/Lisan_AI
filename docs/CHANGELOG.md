@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — Phase 5: Ethio School curriculum and textbooks (2026-12-09)
+
+- Curriculum tree: Grades 1–12 and subjects; administrators link subjects to grades (nothing linked automatically).
+- Textbook upload (PDF/DOCX/TXT) with file-signature, active-content and macro checks, optional ClamAV scan, random storage keys.
+- Background text extraction, chapter proposals from headings (English and Amharic), page-tagged passages.
+- Chapter review, licence gate, publish/archive versions; lessons with submit/review (no self-review).
+- Student School pages: grades → books → chapters; read passages; "Ask the AI" with page-labelled textbook facts kept apart from the AI explanation.
+- Reading preferences: Amharic/Siltigna fonts (Noto Sans Ethiopic, Noto Serif Ethiopic, Abyssinica SIL, Menbere), Arabic fonts (Noto Sans Arabic, Noto Naskh Arabic) and text size, saved to the profile and self-hosted (no Google Fonts calls).
+- Migration 0006. Tests: 96 passed, 4 skipped (live provider tests). E2E: 14/14.
+
 ## 0.5.0 — Phase 4: Siltigna (2026-12-09)
 
 ### Added

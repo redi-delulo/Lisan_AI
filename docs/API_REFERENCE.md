@@ -119,3 +119,21 @@ AI tutor messages may now include `feedback.sources`: `[{label, entry_id, siltig
 ## Health
 
 `GET /health` → `{"status": "ok"}`
+
+## Phase 5 — School and content
+
+Student (signed in):
+- `GET /api/v1/school/grades` · `GET /api/v1/school/grades/{n}/subjects` · `GET /api/v1/school/textbooks/{id}`
+- `GET /api/v1/school/textbooks/{id}/file` — only if the licence allows downloads
+- `GET /api/v1/school/chapters/{id}?offset&limit` — approved chapter, passages, approved lessons
+- `POST /api/v1/school/chapters/{id}/ask` `{question, explain_language}` → `{answer, from_textbook[{text,source,label}], explanation, follow_up_question, covered_by_textbook}`
+
+Content team:
+- `GET /api/v1/content/curriculum`; `POST /content/subjects`, `POST /content/grades/{id}/subjects`, `DELETE /content/grade-subjects/{id}` (curriculum:manage)
+- `GET/POST /api/v1/content/textbooks`; `POST /content/textbooks/{id}/versions` (multipart `file`) (content:create)
+- `GET /content/versions/{id}`; `PATCH /content/chapters/{id}`; `POST /content/versions/{id}/chapters`; `POST /content/versions/{id}/reject` (content:review)
+- `POST /content/versions/{id}/publish` (content:publish; needs licence + approved chapter)
+- `GET/POST /content/chapters/{id}/lessons`; `PATCH /content/lessons/{id}`; `POST /content/lessons/{id}/submit`; `POST /content/lessons/{id}/review`
+- `GET /content/sources/textbooks` (content:license)
+
+Profile: `PATCH /api/v1/users/me` also accepts `ethiopic_font`, `arabic_font`, `text_size`.

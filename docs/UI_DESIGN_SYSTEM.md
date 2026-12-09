@@ -37,3 +37,16 @@ Every button either works or is visibly disabled with a "Coming soon" label (mas
 - The robot-and-student hero artwork from the reference designs is not in the repo.
 
 Until final artwork is supplied, screens use the icon mark (`pub/icons/favicon.png`) and line icons.
+
+## Reading fonts (Phase 5)
+
+Fonts are self-hosted with `@fontsource`. `<html>` carries `data-ethiopic-font`, `data-arabic-font` and `data-text-size`;
+CSS variables `--font-ethiopic` and `--font-arabic` switch with them. Use the `font-ethiopic` class for Amharic/Siltigna text and `font-arabic` for Arabic.
+
+| Setting | Options |
+|---|---|
+| Amharic / Siltigna | `noto-sans` (default), `noto-serif`, `abyssinica`, `menbere` |
+| Arabic | `noto-sans` (default), `naskh` |
+| Text size | `normal`, `large`, `xlarge` |
+
+Choices are saved on the profile (`ethiopic_font`, `arabic_font`, `text_size`) and applied on every device after sign-in.

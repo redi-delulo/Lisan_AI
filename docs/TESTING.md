@@ -59,3 +59,7 @@ Result: **12/12 passed**.
 
 - Live tests against real AI providers (needs keys; Phase 3).
 - Accessibility audit (axe) and performance budgets (Phase 10).
+
+## Phase 5
+
+`tests/test_school.py` covers upload validation (bad signatures, PDF JavaScript, DOCX macros), chapter proposals, review, the licence gate, publishing, student visibility, lessons review and grounded answers (invented page labels dropped). Test PDFs/DOCX are generated in `tests/files.py`; no real textbook is used.

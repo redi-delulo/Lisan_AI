@@ -7,7 +7,6 @@
  * modules that are not built yet are clearly marked "Coming soon".
  */
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
 import { ReactNode } from "react"
 import {
   ArrowRight, Atom, BarChart3, BookOpen, Calculator, CheckCircle2, ClipboardCheck, Globe2, GraduationCap,
@@ -157,7 +156,7 @@ export function HomeScreen() {
           <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." soon />
           <Feature icon={<Trophy />} title="International Competitions" text="Math, science, English and coding." soon />
           <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
-          <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help." soon />
+          <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help, chapter by chapter." />
           <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." soon />
         </section>
       </div>
@@ -260,31 +259,6 @@ export function LearnScreen() {
           </Card>
         ))}
       </div>
-    </div>
-  )
-}
-
-export function SchoolScreen() {
-  const params = useSearchParams()
-  const grade = Number(params?.get("grade")) || null
-  return (
-    <div>
-      <h1 className="text-3xl font-black text-[var(--navy)]">Ethio School</h1>
-      <p className="mt-1 font-semibold text-[var(--text-secondary)]">Grades 1–12 by subject, textbook, unit and lesson.</p>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {grades.map((g) => (
-          <Link key={g} href={`/school?grade=${g}`} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", g === grade ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
-            Grade {g}
-          </Link>
-        ))}
-      </div>
-      <Card className="mt-5">
-        <EmptyState
-          title={grade ? `Grade ${grade} lessons are being prepared` : "School lessons are being prepared"}
-          text="We only publish textbooks and questions that are licensed and checked by curriculum reviewers. Until then, you can ask the AI tutor to explain a topic."
-          action={<Link href="/ai-tutor" className="btn-primary inline-flex items-center px-6">Ask the AI Tutor</Link>}
-        />
-      </Card>
     </div>
   )
 }

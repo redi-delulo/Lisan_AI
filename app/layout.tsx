@@ -1,12 +1,21 @@
 import type { Metadata, Viewport } from "next"
 
-// Self-hosted fonts (no third-party font requests): Inter for Latin script,
-// Noto Sans Ethiopic for Amharic/Siltigna and Noto Sans Arabic for Arabic.
+// Self-hosted fonts (no third-party font requests). Browsers download a font file
+// only when text actually uses it, so offering several styles costs nothing extra.
+// Latin: Inter (variable). Ethiopic (Amharic, Siltigna): Noto Sans Ethiopic and
+// Noto Serif Ethiopic (variable, all weights 100–900), Abyssinica SIL (traditional
+// book style, by SIL) and Menbere (modern, 100–700). Arabic: Noto Sans Arabic and
+// Noto Naskh Arabic (traditional naskh), both variable.
 import "@fontsource-variable/inter"
-import "@fontsource/noto-sans-ethiopic/400.css"
-import "@fontsource/noto-sans-ethiopic/700.css"
-import "@fontsource/noto-sans-arabic/400.css"
-import "@fontsource/noto-sans-arabic/700.css"
+import "@fontsource-variable/noto-sans-ethiopic"
+import "@fontsource-variable/noto-serif-ethiopic"
+import "@fontsource/abyssinica-sil"
+import "@fontsource/menbere/300.css"
+import "@fontsource/menbere/400.css"
+import "@fontsource/menbere/500.css"
+import "@fontsource/menbere/700.css"
+import "@fontsource-variable/noto-sans-arabic"
+import "@fontsource-variable/noto-naskh-arabic"
 import "./globals.css"
 
 import { AuthProvider } from "@/components/auth-provider"
@@ -26,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
       <body className="antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>

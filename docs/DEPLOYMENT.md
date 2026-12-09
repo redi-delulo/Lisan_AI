@@ -42,3 +42,10 @@ The API refuses to start in production if `DATABASE_URL` is SQLite or the email 
 - Backups: turn on Railway PostgreSQL backups and test a restore (runbook in Phase 10).
 - Email: verify the sending domain in Resend (SPF/DKIM).
 - Run the security checklist in [SECURITY.md](SECURITY.md).
+
+## Textbook uploads (Phase 5)
+
+- `UPLOAD_DIR` — where uploaded files are stored. On Railway, attach a **volume** to the backend service and set `UPLOAD_DIR` to its mount path (for example `/data/uploads`); otherwise files are lost on redeploy.
+- `MAX_UPLOAD_MB` — default 50.
+- `CLAMAV_HOST` / `CLAMAV_PORT` — optional ClamAV daemon (e.g. a `clamav/clamav` service on Railway's private network, port 3310).
+- `REQUIRE_MALWARE_SCAN=true` — reject uploads when no scanner is reachable. Recommended in production once ClamAV is running.

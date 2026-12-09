@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     ai_timeout_seconds: float = 30.0
 
+    # --- File uploads ---------------------------------------------------------
+    # Local directory for uploaded files (mount a Railway volume here in production).
+    upload_dir: str = "./uploads"
+    max_upload_mb: int = 50
+    # ClamAV daemon for malware scanning (clamd INSTREAM). Empty = not configured.
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    # When true, uploads are rejected if no malware scanner is available.
+    require_malware_scan: bool = False
+
     # --- Email -------------------------------------------------------------
     # "console" prints emails to the log and is refused in production.
     email_backend: Literal["console", "resend"] = "console"

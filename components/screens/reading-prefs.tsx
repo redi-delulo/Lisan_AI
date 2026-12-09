@@ -1,0 +1,102 @@
+"use client"
+
+/** Profile card: choose the Amharic/Siltigna font, the Arabic font and the text size, with a live preview. */
+import { useState } from "react"
+import { Type } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { Card, ErrorState, SuccessState } from "@/components/shell"
+import { api, ApiError } from "@/lib/api"
+import { applyReadingPrefs, ARABIC_FONTS, ETHIOPIC_FONTS, ReadingPrefs, TEXT_SIZES } from "@/lib/reading-prefs"
+import { cn } from "@/lib/utils"
+
+const ETHIOPIC_SAMPLE = "ሰላም! ዛሬ አዲስ ቃል እንማራለን። ሀ ሁ ሂ ሃ ሄ ህ ሆ"
+const ARABIC_SAMPLE = "مرحبًا! أنا أتعلم اللغة العربية كل يوم."
+
+export function ReadingPrefsCard() {
+  const { user, setUser } = useAuth()
+  const [prefs, setPrefs] = useState<ReadingPrefs>({
+    ethiopic_font: user?.profile.ethiopic_font ?? "sans",
+    arabic_font: user?.profile.arabic_font ?? "sans",
+    text_size: user?.profile.text_size ?? "normal",
+  })
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  if (!user) return null
+
+  async function choose(next: Partial<ReadingPrefs>) {
+    const updated = { ...prefs, ...next }
+    setPrefs(updated)
+    applyReadingPrefs(updated) // preview immediately
+    setMsg(null)
+    setError(null)
+    try {
+      setUser(await api.updateProfile(next))
+      setMsg("Saved. Your choice applies on all your devices.")
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save. Your choice still applies on this device.")
+    }
+  }
+
+  const option = (on: boolean) => cn("w-full rounded-xl border p-3 text-left", on ? "border-[var(--orange)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")
+
+  return (
+    <Card className="space-y-4">
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Type className="h-5 w-5 text-[var(--orange)]" /> Reading: fonts and text size</h2>
+      {msg && <SuccessState message={msg} />}
+      {error && <ErrorState message={error} />}
+
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-black text-[var(--navy)]">Amharic and Siltigna font</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {ETHIOPIC_FONTS.map((f) => (
+            <button key={f.value} type="button" aria-pressed={prefs.ethiopic_font === f.value} onClick={() => void choose({ ethiopic_font: f.value })} className={option(prefs.ethiopic_font === f.value)}>
+              <span className="block text-sm font-bold text-[var(--navy)]">{f.label}</span>
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">{f.note}</span>
+              <span lang="am" data-font-preview={f.value} className="mt-1 block text-lg text-[var(--navy)]" style={{ fontFamily: previewFamily(f.value) }}>ሰላም፣ እንኳን ደህና መጡ</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-black text-[var(--navy)]">Arabic font</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {ARABIC_FONTS.map((f) => (
+            <button key={f.value} type="button" aria-pressed={prefs.arabic_font === f.value} onClick={() => void choose({ arabic_font: f.value })} className={option(prefs.arabic_font === f.value)}>
+              <span className="block text-sm font-bold text-[var(--navy)]">{f.label}</span>
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">{f.note}</span>
+              <span lang="ar" dir="rtl" className="mt-1 block text-xl text-[var(--navy)]" style={{ fontFamily: f.value === "naskh" ? '"Noto Naskh Arabic Variable", serif' : '"Noto Sans Arabic Variable", sans-serif' }}>بسم الله، مرحبًا</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-black text-[var(--navy)]">Text size</legend>
+        <div className="flex flex-wrap gap-2">
+          {TEXT_SIZES.map((t) => (
+            <button key={t.value} type="button" aria-pressed={prefs.text_size === t.value} onClick={() => void choose({ text_size: t.value })} className={cn("rounded-xl border px-4 py-2 font-bold", prefs.text_size === t.value ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t.label}</button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="space-y-2 rounded-xl bg-[var(--soft-blue)] p-4">
+        <p className="text-xs font-black uppercase text-[var(--text-secondary)]">Preview</p>
+        <p lang="am" className="font-ethiopic text-lg font-normal text-[var(--navy)]">{ETHIOPIC_SAMPLE}</p>
+        <p lang="am" className="font-ethiopic text-lg font-bold text-[var(--navy)]">ደማቅ ጽሑፍ — ስልጥኛ</p>
+        <p lang="ar" dir="rtl" className="font-arabic text-xl text-[var(--navy)]">{ARABIC_SAMPLE}</p>
+        <p className="text-base text-[var(--navy)]">English text stays in Inter.</p>
+      </div>
+    </Card>
+  )
+}
+
+function previewFamily(v: string): string {
+  switch (v) {
+    case "serif": return '"Noto Serif Ethiopic Variable", serif'
+    case "abyssinica": return '"Abyssinica SIL", serif'
+    case "menbere": return '"Menbere", sans-serif'
+    default: return '"Noto Sans Ethiopic Variable", sans-serif'
+  }
+}

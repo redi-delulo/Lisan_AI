@@ -10,6 +10,7 @@ _DB_DIR = tempfile.mkdtemp(prefix="lisan-test-")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_DB_DIR}/test.db"
 os.environ["ENVIRONMENT"] = "test"
 os.environ["EMAIL_BACKEND"] = "console"
+os.environ["UPLOAD_DIR"] = f"{_DB_DIR}/uploads"
 for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"):
     os.environ.pop(key, None)
 
@@ -24,6 +25,7 @@ from app.core.rate_limit import limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.models.ai import AIProviderConfig  # noqa: E402
+from app.models.school import Curriculum, Grade, Subject  # noqa: E402
 from app.models.rbac import Permission, Role, RolePermission  # noqa: E402
 from app.services.mailer import OUTBOX  # noqa: E402
 
@@ -40,9 +42,10 @@ def _migrate():
 
 @pytest.fixture(autouse=True)
 def _clean_db():
-    """Empty every table except seeded catalogues (RBAC, AI providers) between tests."""
+    """Empty every table except seeded catalogues (RBAC, AI providers, curriculum shell) between tests."""
     yield
-    keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__, AIProviderConfig.__tablename__}
+    keep = {Role.__tablename__, Permission.__tablename__, RolePermission.__tablename__, AIProviderConfig.__tablename__,
+            Curriculum.__tablename__, Grade.__tablename__, Subject.__tablename__}
     with SessionLocal() as db:
         for table in reversed(Base.metadata.sorted_tables):
             if table.name not in keep:

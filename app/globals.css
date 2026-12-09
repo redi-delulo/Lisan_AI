@@ -22,6 +22,11 @@
     --error: #E53935;
     --page-bg: #F7FAFF;
 
+    /* Script fonts, switched by <html data-ethiopic-font / data-arabic-font> (Profile → Reading). */
+    --font-latin: "Inter Variable", Inter, system-ui, Arial, sans-serif;
+    --font-ethiopic: "Noto Sans Ethiopic Variable", "Noto Sans Ethiopic", "Abyssinica SIL", "Nyala", sans-serif;
+    --font-arabic: "Noto Sans Arabic Variable", "Noto Sans Arabic", "Segoe UI", sans-serif;
+
     --radius-sm: 6px;
     --radius-md: 12px;
     --radius-lg: 16px;
@@ -46,7 +51,9 @@
     overflow-x: hidden;
     background: var(--white);
     color: var(--text-main);
-    font-family: "Inter Variable", Inter, "Noto Sans Ethiopic", "Noto Sans Arabic", system-ui, Arial, sans-serif;
+    /* Inter has no Ethiopic or Arabic letters, so the browser falls back per character
+       to the chosen Ethiopic or Arabic font — mixed-script text just works. */
+    font-family: "Inter Variable", var(--font-ethiopic), var(--font-arabic), system-ui, Arial, sans-serif;
   }
 
   img,
@@ -126,11 +133,11 @@
 @layer utilities {
   /* Arabic text: right-to-left, with the Arabic font first. Use dir="rtl" on the element too. */
   .font-arabic {
-    font-family: "Noto Sans Arabic", "Inter Variable", sans-serif;
+    font-family: var(--font-arabic), var(--font-latin);
   }
 
   .font-ethiopic {
-    font-family: "Noto Sans Ethiopic", "Inter Variable", sans-serif;
+    font-family: var(--font-ethiopic), var(--font-latin);
   }
 
   .pb-safe {
@@ -145,6 +152,19 @@
     background-color: rgba(255, 255, 255, 0.97);
   }
 }
+
+/* --- Reading preferences ----------------------------------------------------- */
+html[data-ethiopic-font="serif"] { --font-ethiopic: "Noto Serif Ethiopic Variable", "Noto Serif Ethiopic", serif; }
+html[data-ethiopic-font="abyssinica"] { --font-ethiopic: "Abyssinica SIL", "Noto Serif Ethiopic Variable", serif; }
+html[data-ethiopic-font="menbere"] { --font-ethiopic: "Menbere", "Noto Sans Ethiopic Variable", sans-serif; }
+html[data-arabic-font="naskh"] { --font-arabic: "Noto Naskh Arabic Variable", "Noto Naskh Arabic", serif; }
+
+/* Tailwind sizes are in rem, so scaling the root scales the whole interface. */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="xlarge"] { font-size: 125%; }
+
+/* Ethiopic and Arabic glyphs are taller; a little more line height keeps them readable. */
+:lang(am), :lang(ar), .font-ethiopic, .font-arabic { line-height: 1.7; }
 
 @media (max-width: 640px) {
   body {

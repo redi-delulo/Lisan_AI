@@ -39,6 +39,10 @@ class Profile(IdMixin, TimestampMixin, Base):
     proficiency_level: Mapped[str | None] = mapped_column(String(16))
     country: Mapped[str | None] = mapped_column(String(2))
     time_zone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    # Reading preferences: Ethiopic (Amharic/Siltigna) and Arabic font styles, and text size.
+    ethiopic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
+    arabic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
+    text_size: Mapped[str] = mapped_column(String(16), default="normal", server_default="normal", nullable=False)
 
     user: Mapped[User] = relationship(back_populates="profile")
 

@@ -16,7 +16,14 @@ export interface Profile {
   proficiency_level: string | null
   country: string | null
   time_zone: string
+  ethiopic_font: EthiopicFont
+  arabic_font: ArabicFont
+  text_size: TextSize
 }
+
+export type EthiopicFont = "sans" | "serif" | "abyssinica" | "menbere"
+export type ArabicFont = "sans" | "naskh"
+export type TextSize = "normal" | "large" | "xlarge"
 
 export interface Me {
   id: string
@@ -171,6 +178,26 @@ export interface Suggestion {
   created_at: string
 }
 
+// --- School ---
+export interface SchoolSubject { id: string; key: string; name: string; name_am: string }
+export interface CurriculumTree {
+  curricula: Array<{ id: string; key: string; name: string; version_label: string; region: string | null; is_active: boolean
+    grades: Array<{ id: string; number: number; name: string; subjects: Array<{ grade_subject_id: string; subject: SchoolSubject }> }> }>
+  subjects: SchoolSubject[]
+}
+export interface TextbookVersionInfo { id: string; version_number: number; status: string; page_count: number | null; error: string | null; file_name: string; scan_status: string; chapters: number; approved_chapters: number }
+export interface TextbookInfo { id: string; grade_subject_id: string; grade: number; subject: string; title: string; language: string; source_id: string; source_title: string; license_status: string; allow_student_download: boolean; versions: TextbookVersionInfo[] }
+export interface ChapterInfo { id: string; number: number; title: string; start_page: number | null; end_page: number | null; review_status: string; passages: number; preview: string }
+export interface LessonInfo { id: string; chapter_id: string; number: number; title: string; objectives: string; body: string; review_status: string; review_comment: string; version: number; created_by: string | null }
+export interface SchoolChapter {
+  id: string; number: number; title: string; textbook_id: string; textbook_title: string; start_page: number | null; end_page: number | null
+  lessons: Array<{ id: string; number: number; title: string; objectives: string; body: string }>
+  passages: Array<{ page: number | null; text: string }>; total_passages: number
+}
+export interface SchoolBook { id: string; title: string; grade: number; subject: string; language: string; source: string; can_download: boolean
+  chapters: Array<{ id: string; number: number; title: string; start_page: number | null; end_page: number | null; lessons: Array<{ id: string; number: number; title: string }> }> }
+export interface SchoolAnswer { answer: string; from_textbook: Array<{ text: string; source: string; label: string }>; explanation: string | null; follow_up_question: string | null; covered_by_textbook: boolean; conversation_id: string }
+
 export interface AdminUser {
   id: string
   email: string | null
@@ -212,7 +239,8 @@ function readCookie(name: string): string | null {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
-  if (body !== undefined) headers["Content-Type"] = "application/json"
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json"
   if (method !== "GET") {
     const csrf = readCookie("lisan_csrf")
     if (csrf) headers["X-CSRF-Token"] = csrf
@@ -224,7 +252,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, "Cannot reach the server. Please check your internet connection.")
@@ -269,7 +297,7 @@ export const api = {
     request<void>("POST", "/auth/change-password", { current_password, new_password }),
 
   // Account
-  updateProfile: (body: Partial<Omit<Profile, "learning_language">> & { learning_language?: string }) =>
+  updateProfile: (body: Partial<Omit<Profile, "learning_language" | "preferred_language" | "proficiency_level">> & { learning_language?: string; preferred_language?: string; proficiency_level?: string }) =>
     request<Me>("PATCH", "/me/profile", body),
 
   // AI tutor
@@ -326,6 +354,31 @@ export const api = {
   reviewSuggestions: () => request<Suggestion[]>("GET", "/siltigna/review/suggestions"),
   handleSuggestion: (id: string, action: "accept" | "reject", comment = "") =>
     request<{ status: string; entry_id: string | null }>("POST", `/siltigna/review/suggestions/${encodeURIComponent(id)}`, { action, comment }),
+
+  // School (students)
+  schoolGrades: () => request<Array<{ number: number; name: string; subjects: number; textbooks: number }>>("GET", "/school/grades"),
+  schoolGradeSubjects: (n: number) => request<Array<{ subject_key: string; subject: string; subject_am: string; textbooks: Array<{ id: string; title: string; language: string }> }>>("GET", `/school/grades/${n}/subjects`),
+  schoolBook: (id: string) => request<SchoolBook>("GET", `/school/textbooks/${encodeURIComponent(id)}`),
+  schoolChapter: (id: string, offset = 0) => request<SchoolChapter>("GET", `/school/chapters/${encodeURIComponent(id)}?offset=${offset}&limit=10`),
+  schoolAsk: (id: string, question: string, explanation_language: LanguageCode) => request<SchoolAnswer>("POST", `/school/chapters/${encodeURIComponent(id)}/ask`, { question, explanation_language }),
+
+  // Content workspace
+  curriculum: () => request<CurriculumTree>("GET", "/content/curriculum"),
+  assignSubject: (gradeId: string, subject_id: string) => request<{ grade_subject_id: string }>("POST", `/content/grades/${encodeURIComponent(gradeId)}/subjects`, { subject_id }),
+  unassignSubject: (gsId: string) => request<void>("DELETE", `/content/grade-subjects/${encodeURIComponent(gsId)}`),
+  textbooks: () => request<TextbookInfo[]>("GET", "/content/textbooks"),
+  createTextbook: (body: { grade_subject_id: string; title: string; language: string; source: { title: string; author?: string; publisher?: string; year?: number | null }; allow_student_download: boolean }) =>
+    request<TextbookInfo>("POST", "/content/textbooks", body),
+  uploadVersion: (textbookId: string, file: File) => { const f = new FormData(); f.append("file", file); return request<TextbookVersionInfo>("POST", `/content/textbooks/${encodeURIComponent(textbookId)}/versions`, f) },
+  versionDetail: (id: string) => request<{ version: TextbookVersionInfo; textbook: TextbookInfo; chapters: ChapterInfo[] }>("GET", `/content/versions/${encodeURIComponent(id)}`),
+  updateChapter: (id: string, body: Partial<Pick<ChapterInfo, "number" | "title" | "start_page" | "end_page" | "review_status">>) => request<ChapterInfo>("PATCH", `/content/chapters/${encodeURIComponent(id)}`, body),
+  addChapter: (versionId: string, body: { number: number; title: string; start_page?: number | null; end_page?: number | null }) => request<ChapterInfo>("POST", `/content/versions/${encodeURIComponent(versionId)}/chapters`, body),
+  publishVersion: (id: string) => request<TextbookVersionInfo>("POST", `/content/versions/${encodeURIComponent(id)}/publish`),
+  rejectVersion: (id: string, comment: string) => request<TextbookVersionInfo>("POST", `/content/versions/${encodeURIComponent(id)}/reject`, { comment }),
+  chapterLessons: (chapterId: string) => request<LessonInfo[]>("GET", `/content/chapters/${encodeURIComponent(chapterId)}/lessons`),
+  createLesson: (chapterId: string, body: { title: string; objectives: string; body: string }) => request<LessonInfo>("POST", `/content/chapters/${encodeURIComponent(chapterId)}/lessons`, body),
+  submitLesson: (id: string) => request<LessonInfo>("POST", `/content/lessons/${encodeURIComponent(id)}/submit`),
+  reviewLesson: (id: string, action: "approve" | "needs_changes", comment = "") => request<LessonInfo>("POST", `/content/lessons/${encodeURIComponent(id)}/review`, { action, comment }),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

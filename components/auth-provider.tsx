@@ -3,6 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react"
 
 import { api, ApiError, Me } from "@/lib/api"
+import { applyReadingPrefs, loadLocalReadingPrefs } from "@/lib/reading-prefs"
 
 interface AuthState {
   user: Me | null
@@ -36,8 +37,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    applyReadingPrefs(loadLocalReadingPrefs()) // guests and first paint
     void refresh()
   }, [refresh])
+
+  // Signed-in users get their saved reading preferences on every device.
+  useEffect(() => {
+    if (user) applyReadingPrefs(user.profile)
+  }, [user])
 
   const signOut = useCallback(async () => {
     try {

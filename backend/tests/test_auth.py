@@ -123,3 +123,12 @@ def test_unauthenticated_requests_are_rejected(client):
     assert client.get("/api/v1/auth/me").status_code == 401
     assert client.get("/api/v1/me").status_code == 401
     assert client.patch("/api/v1/me/profile", json={}).status_code == 401
+
+
+def test_reading_preferences_saved_and_validated(client):
+    signup(client)
+    me = client.get("/api/v1/auth/me").json()["user"]["profile"]
+    assert (me["ethiopic_font"], me["arabic_font"], me["text_size"]) == ("sans", "sans", "normal")
+    r = client.patch("/api/v1/me/profile", json={"ethiopic_font": "abyssinica", "arabic_font": "naskh", "text_size": "large"}, headers=csrf(client))
+    assert r.status_code == 200 and r.json()["profile"]["ethiopic_font"] == "abyssinica"
+    assert client.patch("/api/v1/me/profile", json={"ethiopic_font": "comic-sans"}, headers=csrf(client)).status_code == 422

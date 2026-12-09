@@ -19,7 +19,9 @@ import { HelpScreen } from "@/components/screens/help"
 import { PracticeScreen } from "@/components/screens/practice"
 import { ReviewScreen } from "@/components/screens/review"
 import { SiltignaScreen } from "@/components/screens/siltigna"
-import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, SchoolScreen, TutorsScreen } from "@/components/screens/home"
+import { ContentScreen } from "@/components/screens/content"
+import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, TutorsScreen } from "@/components/screens/home"
+import { SchoolScreen } from "@/components/screens/school"
 import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
 
 type ScreenDef = { nav: NavKey; bare?: boolean; auth?: boolean; render: () => React.JSX.Element }
@@ -40,6 +42,7 @@ const SCREENS: Record<string, ScreenDef> = {
   practice: { nav: "learn", auth: true, render: () => <PracticeScreen /> },
   siltigna: { nav: "learn", auth: true, render: () => <SiltignaScreen /> },
   review: { nav: "none", auth: true, render: () => <ReviewScreen /> },
+  content: { nav: "none", auth: true, render: () => <ContentScreen /> },
   family: { nav: "profile", auth: true, render: () => <FamilyScreen /> },
   "family-invite": { nav: "none", render: () => <FamilyInviteScreen /> },
   admin: { nav: "none", auth: true, render: () => <AdminScreen /> },

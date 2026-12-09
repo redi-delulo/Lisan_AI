@@ -43,3 +43,11 @@
 | File upload validation (type, signature, size, malware scan) | 5 (with textbook upload) |
 | Data retention jobs (expired sessions and tokens, old usage records) | 10 |
 | Backup and restore runbook | 10 |
+
+## File uploads (Phase 5)
+
+- Type is checked by file signature, not the name. Only PDF, DOCX and plain text are accepted.
+- PDFs containing `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile` or `/OpenAction` with script are rejected. DOCX with `vbaProject.bin` (macros) is rejected.
+- Optional ClamAV scan (`CLAMAV_HOST`); `REQUIRE_MALWARE_SCAN` makes it mandatory. Unscanned files are marked `not_scanned` in the workspace.
+- Stored under random keys outside the web root; display names are sanitised. Students download only via an authorised endpoint and only when the licence allows it.
+- Unlicensed or unpublished textbooks are never shown to students or used by the AI.

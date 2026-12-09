@@ -5,6 +5,7 @@ from app.models.rbac import Permission, Role, RolePermission, UserRole
 from app.models.audit import AuditLog
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIProviderConfig, AIUsageRecord
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
+from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
 __all__ = [
@@ -30,4 +31,14 @@ __all__ = [
     "SiltignaEntry",
     "SiltignaReviewRecord",
     "SiltignaSuggestion",
+    "Curriculum",
+    "Grade",
+    "Subject",
+    "GradeSubject",
+    "StoredFile",
+    "Textbook",
+    "TextbookVersion",
+    "Chapter",
+    "Lesson",
+    "DocumentChunk",
 ]

@@ -39,3 +39,8 @@ Managed by Alembic (`backend/alembic/versions`). All timestamps are UTC. Primary
 Deleting a user cascades to their profile, sessions, tokens, roles and conversations. Audit and usage rows keep the record with `user_id` set to NULL.
 
 Tables for the later modules (parent links, curricula, questions, bookings, payments and so on) will be added in their phases. They are listed in master prompt §23.
+
+## Migration 0006 — school
+
+`curricula`, `grades`, `subjects`, `grade_subjects`, `stored_files`, `textbooks`, `textbook_versions`, `chapters`, `lessons`, `document_chunks`;
+profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian general-education curriculum, Grades 1–12 and 13 subjects (no grade–subject links). See CURRICULUM_MANAGEMENT.md.

@@ -172,12 +172,12 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "What is ready and what is coming",
     summary: "Some parts of the app are still being built.",
     blocks: [
-      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, read-aloud, and the Siltigna page (checked words and proverbs appear there as reviewers approve them)." },
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, read-aloud, the Siltigna page, and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter. Books and words appear as soon as they are licensed and checked." },
+      { type: "p", text: "In Ethio School, the AI shows what comes from your textbook (with the page number) separately from its own explanation. Always check with your teacher if something is unclear." },
       { type: "p", text: "Coming soon:" },
       {
         type: "list",
         items: [
-          "Ethiopian school lessons, Grades 1–12, from checked and licensed textbooks",
           "Practice questions and exam preparation",
           "Speaking practice with the microphone, and listening lessons",
           "Live lessons with verified human tutors",
@@ -201,6 +201,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
           { q: "Can the tutor speak or listen?", a: "It can read corrections and words aloud (tap 🔊 Listen). Speaking to it with your microphone is coming soon." },
           { q: "Can I write in Amharic or Arabic?", a: "Yes. You can write in English, Arabic or Amharic." },
+          { q: "Can I change the Amharic or Arabic font, or make text bigger?", a: "Yes. Open Profile → Reading. Choose an Amharic font (Noto Sans, Noto Serif, Abyssinica SIL or Menbere), an Arabic font (modern or traditional naskh) and the text size." },
           { q: "Who can see my conversations?", a: "You can. If you are under 18, your linked parent or guardian can also read them. Lisan staff do not read them. To create answers, your messages are sent to the AI service we use, so never write private information." },
           { q: "Why does the tutor say my parent turned it off, or that it is closed now?", a: "Your parent or guardian has set limits for your account, for example a daily message limit or learning hours. Talk to them if you think the limits should change." },
           { q: "I am a parent. How do I add my child?", a: "Create a Parent account, verify your email, then open Profile → My Family → Add a child. You choose your child's username and password." },

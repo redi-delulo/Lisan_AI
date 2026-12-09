@@ -45,6 +45,7 @@ PERMISSIONS: dict[str, str] = {
     "content:publish": "Publish approved educational content",
     "content:license": "Record licences and permissions for content sources",
     "content:suggest": "Suggest corrections or new entries (native speakers)",
+    "curriculum:manage": "Manage curricula, grades, subjects and which subjects each grade has",
     # Finance (Phase 8)
     "finance:read": "View financial records",
     "finance:manage": "Process refunds and payouts",
@@ -71,7 +72,7 @@ ROLES: dict[str, RoleDef] = {
     "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat"}),
     "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage", "content:suggest"}),
     "teacher": RoleDef("Teacher / Freelancer", "Marketplace tutor", _BASE_LEARNER),
-    "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER),
+    "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER | {"content:create"}),
     "content_contributor": RoleDef("Content Contributor", "Creates draft content", _BASE_ACCOUNT | {"content:create", "content:suggest"}),
     "curriculum_reviewer": RoleDef(
         "Curriculum Reviewer", "Reviews assigned content; no financial or private student data",
@@ -84,13 +85,13 @@ ROLES: dict[str, RoleDef] = {
         "Finance Administrator", "Financial records only; no student conversations",
         _BASE_ACCOUNT | {"finance:read", "finance:manage"}, True,
     ),
-    "school_admin": RoleDef("School Administrator", "Manages a school organization", _BASE_ACCOUNT, True),
+    "school_admin": RoleDef("School Administrator", "Manages a school organization", _BASE_ACCOUNT | {"content:create"}, True),
     "platform_admin": RoleDef(
         "Platform Administrator", "Operates the platform",
         _BASE_ACCOUNT | {
             "users:read", "users:update", "roles:assign", "audit:read",
             "ai_providers:read", "ai_providers:manage",
-            "content:create", "content:review", "content:publish", "content:license",
+            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage",
         },
         True,
     ),
@@ -103,7 +104,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 # Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
     "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
-    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license",
+    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage",
     "finance:read", "finance:manage", "support:read_accounts",
 })
 

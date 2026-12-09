@@ -9,6 +9,7 @@ import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { AIProvidersPanel, AIUsagePanel } from "@/components/screens/admin-ai"
+import { ReadingPrefsCard } from "@/components/screens/reading-prefs"
 import { SecurityCard } from "@/components/screens/security"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
@@ -85,10 +86,13 @@ export function ProfileScreen() {
         </form>
       </Card>
 
+      <ReadingPrefsCard />
+
       <SecurityCard />
 
       <Card className="space-y-3">
         {user.permissions.includes("family:manage") && <Link href="/family" className="btn-primary flex items-center justify-center gap-2"><Users className="h-5 w-5" /> My Family — children and controls</Link>}
+        {["content:create", "content:review", "curriculum:manage"].some((p) => user.permissions.includes(p)) && <Link href="/content" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> School content (textbooks & lessons)</Link>}
         {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Siltigna content review</Link>}
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>
         <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>

@@ -58,8 +58,16 @@ class ChangePasswordIn(StrictModel):
     new_password: str = Field(min_length=1, max_length=256)
 
 
+EthiopicFont = Literal["sans", "serif", "abyssinica", "menbere"]
+ArabicFont = Literal["sans", "naskh"]
+TextSize = Literal["normal", "large", "xlarge"]
+
+
 class ProfileOut(BaseModel):
     full_name: str
+    ethiopic_font: str = "sans"
+    arabic_font: str = "sans"
+    text_size: str = "normal"
     preferred_language: str
     learning_language: str | None
     proficiency_level: str | None
@@ -96,6 +104,9 @@ class ProfileUpdateIn(StrictModel):
     proficiency_level: Level | None = None
     country: str | None = Field(default=None, min_length=2, max_length=2)
     time_zone: str | None = Field(default=None, max_length=64)
+    ethiopic_font: EthiopicFont | None = None
+    arabic_font: ArabicFont | None = None
+    text_size: TextSize | None = None
 
     @field_validator("country")
     @classmethod
