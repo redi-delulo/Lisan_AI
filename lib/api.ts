@@ -20,8 +20,13 @@ export interface Profile {
 
 export interface Me {
   id: string
-  email: string
+  email: string | null
+  username: string | null
   email_verified: boolean
+  is_minor: boolean
+  guardian_status: "none" | "pending" | "active"
+  mfa_enabled: boolean
+  mfa_pending: boolean
   roles: string[]
   permissions: string[]
   profile: Profile
@@ -59,9 +64,32 @@ export interface ChatMessage {
   created_at: string
 }
 
+export interface ParentControls {
+  ai_chat_enabled: boolean
+  daily_ai_messages: number
+  allowed_start: string | null
+  allowed_end: string | null
+  require_tutor_approval: boolean
+  require_booking_approval: boolean
+}
+
+export interface Child {
+  id: string
+  full_name: string
+  username: string | null
+  email: string | null
+  age: number
+  grade_level: number | null
+  link_status: string
+  consent_method: "parent_created" | "guardian_invite"
+  controls: ParentControls
+  ai_messages_last_7_days: number
+  conversations: number
+}
+
 export interface AdminUser {
   id: string
-  email: string
+  email: string | null
   full_name: string
   is_active: boolean
   email_verified: boolean
@@ -85,7 +113,7 @@ export interface Page<T> {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public reauthRequired = false, public mfaSetupRequired = false) {
     super(message)
   }
 }
@@ -122,7 +150,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = data && typeof data.detail === "string" ? data.detail : "Something went wrong. Please try again."
-    throw new ApiError(response.status, detail)
+    throw new ApiError(response.status, detail, response.headers.get("x-reauth-required") === "1", response.headers.get("x-mfa-setup-required") === "1")
   }
   return data as T
 }
@@ -135,11 +163,19 @@ export const api = {
     email: string
     password: string
     role: "student" | "parent"
+    date_of_birth: string
+    guardian_email?: string | null
+    grade_level?: number | null
     preferred_language: LanguageCode
     learning_language: LanguageCode | null
     time_zone: string
   }) => request<SessionResponse>("POST", "/auth/signup", body),
-  login: (email: string, password: string) => request<SessionResponse>("POST", "/auth/login", { email, password, client: "web" }),
+  login: (login: string, password: string) => request<SessionResponse>("POST", "/auth/login", { login, password, client: "web" }),
+  reauth: (password: string) => request<void>("POST", "/auth/reauth", { password }),
+  mfaSetup: () => request<{ secret: string; otpauth_uri: string; qr_svg_data_uri: string }>("POST", "/auth/mfa/setup"),
+  mfaEnable: (code: string) => request<{ recovery_codes: string[] }>("POST", "/auth/mfa/enable", { code }),
+  mfaVerify: (code: string) => request<SessionResponse>("POST", "/auth/mfa/verify", { code }),
+  mfaDisable: (password: string, code: string) => request<void>("POST", "/auth/mfa/disable", { password, code }),
   logout: () => request<void>("POST", "/auth/logout"),
   verifyEmail: (token: string) => request<void>("POST", "/auth/verify-email", { token }),
   resendVerification: () => request<void>("POST", "/auth/resend-verification"),
@@ -160,6 +196,21 @@ export const api = {
   messages: (conversationId: string) => request<ChatMessage[]>("GET", `/ai/conversations/${encodeURIComponent(conversationId)}/messages`),
   sendMessage: (conversationId: string, content: string) =>
     request<ChatMessage[]>("POST", `/ai/conversations/${encodeURIComponent(conversationId)}/messages`, { content }),
+
+  // Family
+  children: () => request<Child[]>("GET", "/family/children"),
+  createChild: (body: { full_name: string; username: string; password: string; date_of_birth: string; grade_level: number | null; preferred_language: LanguageCode; learning_language: LanguageCode }) =>
+    request<Child>("POST", "/family/children", body),
+  acceptInvite: (token: string) => request<Child>("POST", "/family/invites/accept", { token }),
+  updateControls: (childId: string, body: Partial<ParentControls> & { clear_hours?: boolean }) =>
+    request<ParentControls>("PATCH", `/family/children/${encodeURIComponent(childId)}/controls`, body),
+  resetChildPassword: (childId: string, new_password: string) =>
+    request<void>("POST", `/family/children/${encodeURIComponent(childId)}/password`, { new_password }),
+  unlinkChild: (childId: string) => request<void>("POST", `/family/children/${encodeURIComponent(childId)}/unlink`),
+  childConversations: (childId: string) => request<Conversation[]>("GET", `/family/children/${encodeURIComponent(childId)}/conversations`),
+  childMessages: (childId: string, convId: string) =>
+    request<ChatMessage[]>("GET", `/family/children/${encodeURIComponent(childId)}/conversations/${encodeURIComponent(convId)}/messages`),
+  sendGuardianInvite: (guardian_email: string) => request<{ message: string }>("POST", "/family/guardian-invite", { guardian_email }),
 
   // Admin
   adminUsers: (q: string, offset: number) =>

@@ -48,7 +48,7 @@ def list_users(
     stmt = select(User).join(Profile)
     if q:
         like = f"%{q.lower()}%"
-        stmt = stmt.where(or_(func.lower(User.email).like(like), func.lower(Profile.full_name).like(like)))
+        stmt = stmt.where(or_(func.lower(User.email).like(like), func.lower(User.username).like(like), func.lower(Profile.full_name).like(like)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     users = db.scalars(stmt.order_by(User.created_at.desc()).limit(limit).offset(offset)).all()
     return Page(total=total, items=[_user_out(db, u) for u in users])

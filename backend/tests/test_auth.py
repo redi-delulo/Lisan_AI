@@ -13,30 +13,30 @@ def test_signup_sets_secure_session_and_student_role(client):
 
 
 def test_session_cookie_is_httponly(client):
-    r = client.post("/api/v1/auth/signup", json={"full_name": "A B", "email": "a@example.com", "password": PASSWORD})
+    r = client.post("/api/v1/auth/signup", json={"full_name": "A B", "email": "a@example.com", "password": PASSWORD, "date_of_birth": "1990-01-01"})
     cookies = r.headers.get_list("set-cookie")
     session_cookie = next(c for c in cookies if c.startswith("lisan_session="))
     assert "HttpOnly" in session_cookie and "SameSite=lax" in session_cookie
 
 
 def test_signup_rejects_privileged_role(client):
-    r = client.post("/api/v1/auth/signup", json={"full_name": "Eve", "email": "eve@example.com", "password": PASSWORD, "role": "super_admin"})
+    r = client.post("/api/v1/auth/signup", json={"full_name": "Eve", "email": "eve@example.com", "password": PASSWORD, "role": "super_admin", "date_of_birth": "1990-01-01"})
     assert r.status_code == 422
 
 
 def test_signup_rejects_weak_password_and_duplicate_email(client):
-    r = client.post("/api/v1/auth/signup", json={"full_name": "Weak", "email": "w@example.com", "password": "short"})
+    r = client.post("/api/v1/auth/signup", json={"full_name": "Weak", "email": "w@example.com", "password": "short", "date_of_birth": "1990-01-01"})
     assert r.status_code == 422
     signup(client, "dup@example.com")
-    r = make_client().post("/api/v1/auth/signup", json={"full_name": "Dup", "email": "DUP@example.com", "password": PASSWORD})
+    r = make_client().post("/api/v1/auth/signup", json={"full_name": "Dup", "email": "DUP@example.com", "password": PASSWORD, "date_of_birth": "1990-01-01"})
     assert r.status_code == 409
 
 
 def test_login_logout_flow(client):
     signup(client)
     c = make_client()
-    assert c.post("/api/v1/auth/login", json={"email": "selam@example.com", "password": "wrong-password-1"}).status_code == 401
-    r = c.post("/api/v1/auth/login", json={"email": "SELAM@example.com", "password": PASSWORD})
+    assert c.post("/api/v1/auth/login", json={"login": "selam@example.com", "password": "wrong-password-1"}).status_code == 401
+    r = c.post("/api/v1/auth/login", json={"login": "SELAM@example.com", "password": PASSWORD})
     assert r.status_code == 200
     assert c.get("/api/v1/auth/me").status_code == 200
     assert c.post("/api/v1/auth/logout", headers=csrf(c)).status_code == 204
@@ -45,15 +45,15 @@ def test_login_logout_flow(client):
 
 def test_login_error_is_same_for_unknown_email(client):
     signup(client)
-    a = client.post("/api/v1/auth/login", json={"email": "selam@example.com", "password": "wrong-password-1"})
-    b = client.post("/api/v1/auth/login", json={"email": "nobody@example.com", "password": "wrong-password-1"})
+    a = client.post("/api/v1/auth/login", json={"login": "selam@example.com", "password": "wrong-password-1"})
+    b = client.post("/api/v1/auth/login", json={"login": "nobody@example.com", "password": "wrong-password-1"})
     assert a.status_code == b.status_code == 401
     assert a.json() == b.json()
 
 
 def test_login_is_rate_limited(client):
     signup(client)
-    codes = [client.post("/api/v1/auth/login", json={"email": "selam@example.com", "password": "nope-nope-1"}).status_code for _ in range(12)]
+    codes = [client.post("/api/v1/auth/login", json={"login": "selam@example.com", "password": "nope-nope-1"}).status_code for _ in range(12)]
     assert 429 in codes
 
 
@@ -67,7 +67,7 @@ def test_csrf_required_for_cookie_mutations(client):
 def test_mobile_bearer_login_skips_cookies(client):
     signup(client)
     c = make_client()
-    r = c.post("/api/v1/auth/login", json={"email": "selam@example.com", "password": PASSWORD, "client": "mobile"})
+    r = c.post("/api/v1/auth/login", json={"login": "selam@example.com", "password": PASSWORD, "client": "mobile"})
     token = r.json()["access_token"]
     assert token and not c.cookies.get("lisan_session")
     fresh = make_client()
@@ -95,7 +95,7 @@ def test_password_reset_revokes_sessions_and_does_not_enumerate(client):
     assert r.status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401  # old session revoked
     c = make_client()
-    assert c.post("/api/v1/auth/login", json={"email": "selam@example.com", "password": "brand-new-pass-7"}).status_code == 200
+    assert c.post("/api/v1/auth/login", json={"login": "selam@example.com", "password": "brand-new-pass-7"}).status_code == 200
     assert make_client().post("/api/v1/auth/reset-password", json={"token": token, "new_password": "another-pass-8"}).status_code == 400
 
 

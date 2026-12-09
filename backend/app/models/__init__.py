@@ -4,6 +4,7 @@ from app.models.user import AuthToken, Profile, User, UserSession
 from app.models.rbac import Permission, Role, RolePermission, UserRole
 from app.models.audit import AuditLog
 from app.models.ai import AIConversation, AIMessage, AIUsageRecord
+from app.models.family import ParentChildLink, ParentControls, StudentProfile
 
 __all__ = [
     "Base",
@@ -19,4 +20,7 @@ __all__ = [
     "AIConversation",
     "AIMessage",
     "AIUsageRecord",
+    "StudentProfile",
+    "ParentChildLink",
+    "ParentControls",
 ]

@@ -8,9 +8,11 @@ The tests build a fresh SQLite database with the real Alembic migrations. AI pro
 | --- | --- |
 | `tests/test_auth.py` | Signup, HTTP-only cookie, privileged-role rejection, weak and duplicate passwords, login/logout, identical errors for unknown email and wrong password, login rate limit, CSRF enforcement, mobile bearer tokens, single-use verification, password reset (no enumeration, sessions revoked, token reuse), change password, own-profile updates, unauthenticated rejection |
 | `tests/test_rbac.py` | Deny-by-default matrix, all roles present, reviewer/finance separation, student blocked from admin, platform admin vs admin-role limits, no self-escalation, deactivation revokes sessions, no passwords in the audit log |
+| `tests/test_family.py` | Age rules (under 13, teen needs guardian email, minor can't be a parent), teen blocked until consent, invite single-use and email-matched, parent-created child with username login, parent activity view (audited), other parents get 404, students blocked from family routes, re-auth required, AI off, daily limit and allowed hours enforced, child can't change controls, password reset revokes child sessions, unlink rules, invite resend supersedes old link |
+| `tests/test_mfa.py` | Secret and recovery codes not stored in plain text, sign-in needs a code, pending session limited, recovery code single-use, staff need 2-step for admin and can't turn it off, students can turn it off with password and code |
 | `tests/test_ai.py` | Unverified users blocked, structured feedback saved, history sent, provider fallback with usage records, honest 503 when every provider fails or none is configured, cross-user conversation isolation (404), Siltigna blocked, per-minute rate limit, oversized input |
 
-Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 31/31 passed.
+Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result: 54/54 passed on SQLite and on PostgreSQL 16.
 
 ## Web — `npm run typecheck && npm run build`
 
@@ -28,6 +30,10 @@ Ran Playwright against the real web app and API, with no AI keys configured. Res
 - After sign-out, the profile page asks you to sign in.
 
 Turning this into a committed Playwright suite in CI is planned for Phase 10.
+
+## End-to-end, Phase 2 (manual)
+
+Parent signs up and verifies, adds a child, saves controls, turns on 2-step (recovery codes shown). The child signs in with a username and reaches the AI tutor. A 15-year-old signs up and sees "waiting for guardian". A 10-year-old is told to ask a parent. The parent signs in again with a 2-step code, approves the invite, and the teen is unlocked. No mobile overflow on `/family` and `/help`. Result: **12/12 passed**. The Phase 1 smoke test was re-run: **14/14 passed**.
 
 ## Not yet covered
 

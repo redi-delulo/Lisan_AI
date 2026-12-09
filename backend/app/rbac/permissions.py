@@ -28,6 +28,8 @@ PERMISSIONS: dict[str, str] = {
     "profile:update_own": "Update own profile",
     # AI tutor
     "ai:chat": "Use the AI tutor",
+    # Family (resource-level: only children with an ACTIVE link to this guardian)
+    "family:manage": "Create and link child accounts, set parental controls, view linked children's learning activity",
     # Users & roles (administration)
     "users:read": "List and view user accounts",
     "users:update": "Activate/deactivate user accounts",
@@ -65,7 +67,7 @@ _BASE_ACCOUNT = frozenset({"profile:read_own", "profile:update_own"})
 ROLES: dict[str, RoleDef] = {
     "student": RoleDef("Student", "Learner account", _BASE_LEARNER),
     "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_LEARNER),
-    "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat"}),
+    "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage"}),
     "teacher": RoleDef("Teacher / Freelancer", "Marketplace tutor", _BASE_LEARNER),
     "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER),
     "content_contributor": RoleDef("Content Contributor", "Creates draft content", _BASE_ACCOUNT | {"content:create"}),
@@ -95,6 +97,13 @@ ROLES: dict[str, RoleDef] = {
 
 # Roles a person may pick for themselves at sign-up. Everything else is granted by staff.
 SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
+
+# Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
+STAFF_PERMISSIONS: frozenset[str] = frozenset({
+    "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
+    "ai_providers:read", "ai_providers:manage", "content:publish",
+    "finance:read", "finance:manage", "support:read_accounts",
+})
 
 for _key, _role in ROLES.items():
     _unknown = _role.permissions - PERMISSIONS.keys()

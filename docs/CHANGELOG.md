@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 — Phase 2: Students, guardians and 2-step verification (2026-12-09)
+
+### Added
+- **Age-aware sign-up**: date of birth required; under 13 → a parent must create the account; 13–17 → guardian email required, `child_student` role, AI tutor locked until the guardian approves; parents must be 18+.
+- **Guardian consent by email**: one-time, 7-day invite link; the guardian's verified email must match; the student can resend (the old link stops working).
+- **Parent-created child accounts** that sign in with a **username** (no email needed).
+- **My Family portal** (`/family`): children list with 7-day activity, add a child, controls, read AI conversations (audited), reset a child's password, remove an invited teen.
+- **Parental controls enforced on the backend**: AI on/off, daily AI message limit, allowed hours (child's time zone, can cross midnight), tutor and booking approval flags (used from Phases 7 and 8).
+- **Re-authentication** (`/auth/reauth`) for sensitive parent changes.
+- **2-step verification (TOTP)** with QR setup and recovery codes; sign-in asks for the code; **required for all staff permissions**.
+- `student_profiles`, `parent_child_links`, `parent_controls` tables (migration `0003`).
+- `docs/PARENTAL_CONTROLS.md`; Help Center updated for under-18s, parents and 2-step verification.
+
+### Changed
+- Login accepts email **or** username (`login` field instead of `email`).
+- `SECRET_KEY` is now required in production.
+- Tests: 31 → 54 (SQLite and PostgreSQL).
+
 ## 0.2.1 — Student Help Center (2026-12-09)
 
 ### Added

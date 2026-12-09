@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -13,11 +13,18 @@ class User(IdMixin, TimestampMixin, Base):
 
     __tablename__ = "users"
 
-    email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
+    # Email is optional only for child accounts created by a parent (they sign in with a username).
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)
+    username: Mapped[str | None] = mapped_column(String(32), unique=True, index=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 2-step verification (TOTP). The secret is encrypted with SECRET_KEY.
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(255))
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # SHA-256 hashes of unused one-time recovery codes.
+    mfa_recovery_hashes: Mapped[list[str] | None] = mapped_column(JSON)
 
     profile: Mapped[Profile] = relationship(back_populates="user", uselist=False, cascade="all, delete-orphan")
 
@@ -48,6 +55,10 @@ class UserSession(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # True until the 2-step code is entered; such a session can do nothing else.
+    mfa_pending: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Last time the password was re-entered (for sensitive settings).
+    reauth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ip_address: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(255))
 

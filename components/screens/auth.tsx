@@ -7,12 +7,21 @@ import { FormEvent, InputHTMLAttributes, ReactNode, useEffect, useRef, useState 
 import { Loader2, Lock, Mail, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { MfaCodeForm } from "@/components/mfa-code-form"
 import { AppLogo, Card, ErrorState, SuccessState } from "@/components/shell"
 import { api, ApiError, LanguageCode } from "@/lib/api"
 
 function safeNext(value: string | null): string {
   // Only allow same-site relative paths (prevents open redirects).
   return value && value.startsWith("/") && !value.startsWith("//") ? value : "/home"
+}
+
+export function ageFrom(isoDate: string): number {
+  const dob = new Date(isoDate + "T00:00:00")
+  const now = new Date()
+  let age = now.getFullYear() - dob.getFullYear()
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) age -= 1
+  return age
 }
 
 function errorText(error: unknown) {
@@ -80,6 +89,8 @@ export function SignInScreen() {
   const { setUser } = useAuth()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(false)
+  const next = safeNext(params?.get("next") ?? null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -87,9 +98,13 @@ export function SignInScreen() {
     setBusy(true)
     setError(null)
     try {
-      const session = await api.login(String(form.get("email")), String(form.get("password")))
+      const session = await api.login(String(form.get("login")), String(form.get("password")))
       setUser(session.user)
-      router.push(safeNext(params?.get("next") ?? null))
+      if (session.user.mfa_pending) {
+        setNeedsCode(true)
+        return
+      }
+      router.push(next)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -99,13 +114,15 @@ export function SignInScreen() {
 
   return (
     <AuthShell title="Sign In" subtitle="Learn Smarter. Practice More. Achieve More.">
+      {needsCode ? <MfaCodeForm onDone={() => router.push(next)} /> : (
       <form onSubmit={submit} className="space-y-4" noValidate={false}>
         {error && <ErrorState message={error} />}
-        <Field label="Email address" name="email" type="email" autoComplete="email" placeholder="you@example.com" icon={Mail} required />
+        <Field label="Email or username" name="login" autoComplete="username" placeholder="you@example.com" icon={Mail} required minLength={3} hint="Children whose parent made their account use their username." />
         <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Your password" icon={Lock} required />
         <div className="text-right"><Link href="/forgot-password" className="text-sm font-bold text-[var(--orange-dark)]">Forgot password?</Link></div>
         <SubmitButton busy={busy}>Sign In</SubmitButton>
       </form>
+      )}
       <p className="mt-6 text-center text-sm font-semibold text-[var(--text-secondary)]">
         No account yet? <Link href="/signup" className="font-black text-[var(--orange-dark)]">Create account</Link>
       </p>
@@ -121,6 +138,12 @@ export function SignUpScreen() {
   const [role, setRole] = useState("student")
   const [nativeLang, setNativeLang] = useState("am")
   const [targetLang, setTargetLang] = useState("en")
+  const [dob, setDob] = useState("")
+  const [grade, setGrade] = useState("")
+  const age = dob ? ageFrom(dob) : null
+  const minorStudent = role === "student" && age !== null && age < 18
+  const tooYoung = role === "student" && age !== null && age < 13
+  const tooYoungParent = role === "parent" && age !== null && age < 18
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -133,6 +156,9 @@ export function SignUpScreen() {
         email: String(form.get("email")),
         password: String(form.get("password")),
         role: role as "student" | "parent",
+        date_of_birth: dob,
+        guardian_email: minorStudent ? String(form.get("guardian_email") || "") || null : null,
+        grade_level: role === "student" && grade ? Number(grade) : null,
         preferred_language: nativeLang as LanguageCode,
         learning_language: targetLang as LanguageCode,
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -154,14 +180,25 @@ export function SignUpScreen() {
         <Field label="Email address" name="email" type="email" autoComplete="email" placeholder="you@example.com" icon={Mail} required />
         <Field label="Password" name="password" type="password" autoComplete="new-password" placeholder="At least 10 characters" icon={Lock} required minLength={10} hint="Use 10+ characters with letters and numbers." />
         <SelectField label="I am a" name="role" value={role} onChange={setRole} options={[["student", "Student"], ["parent", "Parent / Guardian"]]} />
+        <Field label="Date of birth" name="date_of_birth" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} hint="We use this to keep younger students safe." />
+        {tooYoung && (
+          <div className="rounded-xl border border-orange-200 bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">
+            Students under 13 need a parent to create their account. Ask your parent to sign up as a Parent and add you from their Family page.
+          </div>
+        )}
+        {tooYoungParent && <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">Parent accounts are for adults (18 or older).</div>}
+        {minorStudent && !tooYoung && (
+          <Field label="Parent or guardian's email" name="guardian_email" type="email" required icon={Mail} hint="We will ask them to approve your account. You can use the AI tutor after they approve." />
+        )}
+        {role === "student" && (
+          <SelectField label="Grade (optional)" name="grade_level" value={grade} onChange={setGrade} options={[["", "Not in school / prefer not to say"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `Grade ${i + 1}`] as [string, string])]} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="I speak" name="preferred_language" value={nativeLang} onChange={setNativeLang} options={[["am", "Amharic"], ["ar", "Arabic"], ["en", "English"]]} />
           <SelectField label="I want to learn" name="learning_language" value={targetLang} onChange={setTargetLang} options={[["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]} />
         </div>
-        <p className="text-xs font-semibold text-[var(--text-secondary)]">
-          Under 18? Ask your parent or guardian to create a parent account first. Teachers can apply when the tutor marketplace opens.
-        </p>
-        <SubmitButton busy={busy}>Create Account</SubmitButton>
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">Teachers can apply when the tutor marketplace opens.</p>
+        <SubmitButton busy={busy || tooYoung || tooYoungParent}>Create Account</SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm font-semibold text-[var(--text-secondary)]">
         Already have an account? <Link href="/signin" className="font-black text-[var(--orange-dark)]">Sign in</Link>
@@ -215,9 +252,42 @@ export function VerifyEmailScreen() {
             <button type="button" onClick={resend} className="btn-secondary w-full">Send a new link</button>
           </>
         )}
+        {user?.is_minor && user.guardian_status !== "active" && <GuardianPending />}
         <Link href="/home" className="btn-primary flex items-center justify-center">Continue</Link>
       </div>
     </AuthShell>
+  )
+}
+
+/** Shown to under-18 students whose guardian has not approved yet; lets them resend the invitation. */
+export function GuardianPending() {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setMsg(null)
+    setError(null)
+    try {
+      setMsg((await api.sendGuardianInvite(String(new FormData(event.currentTarget).get("guardian_email")))).message)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-orange-200 bg-[var(--warning-bg)] p-4">
+      <p className="font-black text-[var(--orange-dark)]">Waiting for your parent or guardian</p>
+      <p className="text-sm font-semibold text-[var(--navy)]">We emailed them a link to approve your account. You can use the AI tutor after they approve. Did they not get it? Send it again:</p>
+      {msg && <SuccessState message={msg} />}
+      {error && <ErrorState message={error} />}
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <input name="guardian_email" type="email" required placeholder="parent@example.com" aria-label="Parent or guardian's email" className="h-11 flex-1 rounded-xl border border-[var(--border)] bg-white px-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
+        <button type="submit" disabled={busy} className="btn-primary min-h-0 px-4 py-2">Send</button>
+      </form>
+    </div>
   )
 }
 

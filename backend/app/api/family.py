@@ -1,0 +1,267 @@
+"""Parent / guardian portal: child accounts, consent, controls and learning activity.
+
+Every route needs `family:manage` AND an active link to the child in question
+(resource-level authorisation). Sensitive changes also need a recent password
+check (`require_recent_password`). All changes are audited.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.ai import _conv_out, _msg_out
+from app.api.auth import send_guardian_invite
+from app.api.schemas import (
+    ChildCreateIn, ChildOut, ChildPasswordIn, ControlsOut, ControlsUpdateIn, ConversationOut,
+    GuardianInviteIn, InviteAcceptIn, MessageOut,
+)
+from app.core.config import get_settings
+from app.core.db import get_db
+from app.core.rate_limit import limiter
+from app.core.security import hash_password, hash_token, validate_password_strength
+from app.models.ai import AIConversation, AIMessage
+from app.models.base import as_utc, utcnow
+from app.models.family import ParentChildLink, ParentControls, StudentProfile
+from app.models.rbac import Role, UserRole
+from app.models.user import Profile, User, UserSession
+from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
+from app.services import audit, family
+
+router = APIRouter(prefix="/family", tags=["family"])
+
+
+def _controls_out(c: ParentControls) -> ControlsOut:
+    return ControlsOut(
+        ai_chat_enabled=c.ai_chat_enabled, daily_ai_messages=c.daily_ai_messages,
+        allowed_start=c.allowed_start, allowed_end=c.allowed_end,
+        require_tutor_approval=c.require_tutor_approval, require_booking_approval=c.require_booking_approval,
+    )
+
+
+def _child_out(db: Session, link: ParentChildLink) -> ChildOut:
+    child = db.get(User, link.child_user_id)
+    assert child is not None
+    sp = db.scalar(select(StudentProfile).where(StudentProfile.user_id == child.id))
+    week_ago = utcnow() - timedelta(days=7)
+    msgs = db.scalar(
+        select(func.count(AIMessage.id)).join(AIConversation, AIConversation.id == AIMessage.conversation_id)
+        .where(AIConversation.user_id == child.id, AIMessage.role == "user", AIMessage.created_at >= week_ago)
+    ) or 0
+    convs = db.scalar(select(func.count(AIConversation.id)).where(AIConversation.user_id == child.id)) or 0
+    return ChildOut(
+        id=child.id,
+        full_name=child.profile.full_name,
+        username=child.username,
+        email=child.email,
+        age=family.age_of(sp.date_of_birth) if sp else 0,
+        grade_level=sp.grade_level if sp else None,
+        link_status=link.status,
+        consent_method=link.consent_method,
+        controls=_controls_out(family.controls_for(db, child.id)),
+        ai_messages_last_7_days=msgs,
+        conversations=convs,
+    )
+
+
+def _parent(ctx: AuthContext = Depends(require_permission("family:manage"))) -> AuthContext:
+    if ctx.user.email_verified_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email before managing child accounts.")
+    return ctx
+
+
+@router.get("/children", response_model=list[ChildOut])
+def list_children(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list[ChildOut]:
+    links = db.scalars(
+        select(ParentChildLink).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.status == "active")
+        .order_by(ParentChildLink.created_at)
+    )
+    out = [_child_out(db, link) for link in links]
+    db.commit()  # controls_for may have created default rows
+    return out
+
+
+@router.post("/children", response_model=ChildOut, status_code=status.HTTP_201_CREATED)
+def create_child(body: ChildCreateIn, request: Request, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> ChildOut:
+    """A guardian creates their child's account. Creating it is the guardian's consent."""
+    if not limiter.hit(f"child-create:{ctx.user.id}", 10, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many accounts created. Please wait and try again.")
+    age = family.age_of(body.date_of_birth)
+    if age < 3 or age >= get_settings().adult_age:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Child accounts are for children aged 3 to 17.")
+    problem = validate_password_strength(body.password)
+    if problem:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+    if db.scalar(select(User.id).where(User.username == body.username)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This username is taken. Please choose another one.")
+
+    now = utcnow()
+    child = User(username=body.username, password_hash=hash_password(body.password), email_verified_at=None)
+    child.profile = Profile(
+        full_name=body.full_name, preferred_language=body.preferred_language,
+        learning_language=body.learning_language, time_zone=ctx.user.profile.time_zone,
+    )
+    db.add(child)
+    db.flush()
+    db.add(StudentProfile(user_id=child.id, date_of_birth=body.date_of_birth, grade_level=body.grade_level))
+    role = db.scalar(select(Role).where(Role.key == "child_student"))
+    assert role is not None
+    db.add(UserRole(user_id=child.id, role_id=role.id, granted_by=ctx.user.id))
+    link = ParentChildLink(parent_user_id=ctx.user.id, child_user_id=child.id, status="active", consent_method="parent_created", consented_at=now)
+    db.add(link)
+    db.add(ParentControls(child_user_id=child.id, updated_by=ctx.user.id))
+    db.flush()
+    audit.record(db, "family.child_created", actor_user_id=ctx.user.id, target_type="user", target_id=child.id, request=request)
+    out = _child_out(db, link)
+    db.commit()
+    return out
+
+
+@router.post("/invites/accept", response_model=ChildOut)
+def accept_invite(body: InviteAcceptIn, request: Request, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> ChildOut:
+    """A guardian approves a teen's self-created account from the emailed link.
+
+    The signed-in parent's verified email must match the address the invite was sent to.
+    """
+    link = db.scalar(select(ParentChildLink).where(ParentChildLink.invite_token_hash == hash_token(body.token)))
+    if link is None or link.status != "pending" or link.invite_expires_at is None or as_utc(link.invite_expires_at) <= utcnow():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This invitation is invalid or has expired. Ask the student to send a new one.")
+    if (ctx.user.email or "").lower() != (link.invite_email or ""):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This invitation was sent to a different email address. Sign in with that address.")
+    existing = db.scalar(select(ParentChildLink).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.child_user_id == link.child_user_id))
+    if existing is not None and existing.id != link.id:
+        existing.status, existing.consented_at, existing.revoked_at = "active", utcnow(), None
+        link.status, link.invite_token_hash = "revoked", None
+        link = existing
+    else:
+        link.parent_user_id = ctx.user.id
+        link.status = "active"
+        link.consented_at = utcnow()
+        link.invite_token_hash = None
+    family.controls_for(db, link.child_user_id)
+    audit.record(db, "family.guardian_consent_given", actor_user_id=ctx.user.id, target_type="user", target_id=link.child_user_id, request=request)
+    db.flush()
+    out = _child_out(db, link)
+    db.commit()
+    return out
+
+
+@router.get("/children/{child_id}", response_model=ChildOut)
+def get_child(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> ChildOut:
+    link = family.active_link(db, ctx.user.id, child_id)
+    out = _child_out(db, link)
+    db.commit()
+    return out
+
+
+@router.patch("/children/{child_id}/controls", response_model=ControlsOut)
+def update_controls(
+    child_id: str,
+    body: ControlsUpdateIn,
+    request: Request,
+    ctx: AuthContext = Depends(_parent),
+    _recent: AuthContext = Depends(require_recent_password),
+    db: Session = Depends(get_db),
+) -> ControlsOut:
+    family.active_link(db, ctx.user.id, child_id)
+    controls = family.controls_for(db, child_id)
+    changes = body.model_dump(exclude_unset=True, exclude={"clear_hours"})
+    if (changes.get("allowed_start") is None) != (changes.get("allowed_end") is None) and ("allowed_start" in changes or "allowed_end" in changes):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Set both a start time and an end time.")
+    for key, value in changes.items():
+        if value is not None:
+            setattr(controls, key, value)
+    if body.clear_hours:
+        controls.allowed_start = controls.allowed_end = None
+    controls.updated_by = ctx.user.id
+    audit.record(db, "family.controls_updated", actor_user_id=ctx.user.id, target_type="user", target_id=child_id, request=request,
+                 details={"fields": sorted(changes) + (["allowed_hours_cleared"] if body.clear_hours else [])})
+    db.commit()
+    return _controls_out(controls)
+
+
+@router.post("/children/{child_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_child_password(
+    child_id: str,
+    body: ChildPasswordIn,
+    request: Request,
+    ctx: AuthContext = Depends(_parent),
+    _recent: AuthContext = Depends(require_recent_password),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Only for accounts the guardian created (those children usually have no email to reset with)."""
+    link = family.active_link(db, ctx.user.id, child_id)
+    if link.consent_method != "parent_created":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This student manages their own password. They can use Forgot password.")
+    problem = validate_password_strength(body.new_password)
+    if problem:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+    child = db.get(User, child_id)
+    assert child is not None
+    child.password_hash = hash_password(body.new_password)
+    for s in db.scalars(select(UserSession).where(UserSession.user_id == child_id, UserSession.revoked_at.is_(None))):
+        s.revoked_at = utcnow()
+    audit.record(db, "family.child_password_reset", actor_user_id=ctx.user.id, target_type="user", target_id=child_id, request=request)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/children/{child_id}/unlink", status_code=status.HTTP_204_NO_CONTENT)
+def unlink_child(
+    child_id: str,
+    request: Request,
+    ctx: AuthContext = Depends(_parent),
+    _recent: AuthContext = Depends(require_recent_password),
+    db: Session = Depends(get_db),
+) -> Response:
+    link = family.active_link(db, ctx.user.id, child_id)
+    if link.consent_method == "parent_created":
+        others = db.scalar(select(func.count(ParentChildLink.id)).where(
+            ParentChildLink.child_user_id == child_id, ParentChildLink.status == "active", ParentChildLink.id != link.id))
+        if not others:
+            raise HTTPException(status.HTTP_409_CONFLICT, "You created this account and are its only guardian, so it cannot be unlinked. Contact support to close it.")
+    link.status, link.revoked_at = "revoked", utcnow()
+    audit.record(db, "family.child_unlinked", actor_user_id=ctx.user.id, target_type="user", target_id=child_id, request=request)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/children/{child_id}/conversations", response_model=list[ConversationOut])
+def child_conversations(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list[ConversationOut]:
+    family.active_link(db, ctx.user.id, child_id)
+    rows = db.scalars(select(AIConversation).where(AIConversation.user_id == child_id).order_by(AIConversation.updated_at.desc()).limit(50))
+    return [_conv_out(c) for c in rows]
+
+
+@router.get("/children/{child_id}/conversations/{conversation_id}/messages", response_model=list[MessageOut])
+def child_messages(child_id: str, conversation_id: str, request: Request, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list[MessageOut]:
+    family.active_link(db, ctx.user.id, child_id)
+    conv = db.get(AIConversation, conversation_id)
+    if conv is None or conv.user_id != child_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
+    audit.record(db, "family.child_conversation_viewed", actor_user_id=ctx.user.id, target_type="ai_conversation", target_id=conv.id, request=request)
+    db.commit()
+    rows = db.scalars(select(AIMessage).where(AIMessage.conversation_id == conv.id).order_by(AIMessage.created_at, AIMessage.id))
+    return [_msg_out(m) for m in rows]
+
+
+# --- Student side ------------------------------------------------------------------
+@router.post("/guardian-invite", status_code=status.HTTP_202_ACCEPTED)
+def resend_guardian_invite(body: GuardianInviteIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict[str, str]:
+    """An under-18 student (re)sends the consent request to a guardian."""
+    if not family.is_minor(db, ctx.user.id):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only students under 18 need a guardian.")
+    if family.guardian_status(db, ctx.user.id) == "active":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Your guardian has already approved your account.")
+    if (ctx.user.email or "").lower() == body.guardian_email.lower():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please use your parent or guardian's own email address.")
+    if not limiter.hit(f"guardian-invite:{ctx.user.id}", 3, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Please wait an hour before sending another invitation.")
+    user = db.get(User, ctx.user.id)
+    assert user is not None
+    send_guardian_invite(db, user, body.guardian_email)
+    audit.record(db, "family.guardian_invite_sent", actor_user_id=user.id, target_type="user", target_id=user.id, request=request)
+    db.commit()
+    return {"message": "We sent the invitation. Ask your parent or guardian to check their email."}

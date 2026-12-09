@@ -21,6 +21,8 @@
 | Error leakage | Generic 500 message; validation errors never echo submitted values | `main.py` |
 | Unsafe production config | Startup fails if production uses SQLite or the console mailer | `Settings.validate_for_production` |
 | Vulnerable dependencies | `npm audit` = 0 vulnerabilities at release; CI fails on high or critical | `.github/workflows/ci.yml` |
+| Weak admin accounts | TOTP 2-step verification, required for every staff permission; staff can't turn it off; secret encrypted at rest; one-time recovery codes | `services/mfa.py`, `rbac/deps.py` |
+| Child safety | Age rules, guardian consent, backend-enforced controls, re-auth for sensitive changes, link-scoped parent access | `services/family.py`, `api/family.py` — see PARENTAL_CONTROLS.md |
 | Accountability | Audit log for signup, login, failed login, logout, password events, profile changes, role changes and account enable/disable | `services/audit.py` |
 
 ## Deployment requirements
@@ -28,13 +30,12 @@
 - Keep the FastAPI service on Railway's **private network**. Only the web service should reach it.
 - Set `FORWARDED_ALLOW_IPS` to the private network range (e.g. `fd12::/16`) so rate limits see real client IPs and the IP can't be spoofed.
 - `ENVIRONMENT=production` turns on Secure cookies and hides `/api/docs`.
+- Set `SECRET_KEY` to a long random value. The API won't start in production without one. Changing it makes existing 2-step secrets unreadable, so affected users would need to set up 2-step again.
 
 ## Known gaps (planned)
 
 | Gap | Phase |
 | --- | --- |
-| MFA for administrative accounts (master prompt §5.10) | 2 |
-| Minor/guardian consent flow and child protections | 2 |
 | Rate-limit store in Redis for multi-instance deployments | 10 |
 | Content-Security-Policy header with nonces | 10 |
 | File upload validation (type, signature, size, malware scan) | 5 (with textbook upload) |

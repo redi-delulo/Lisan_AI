@@ -1,7 +1,7 @@
 """Request/response schemas. Inputs are strictly validated; extra fields are rejected."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -15,19 +15,27 @@ class StrictModel(BaseModel):
 
 
 # --- Auth -----------------------------------------------------------------
+Username = Field(pattern=r"^[a-z0-9][a-z0-9._]{2,31}$", description="3–32 lower-case letters, digits, dot or underscore")
+
+
 class SignupIn(StrictModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
     # Only self-service roles are accepted; the server re-checks this.
     role: Literal["student", "parent"] = "student"
+    date_of_birth: date
+    # Required when a student is under 18: we email this guardian for consent.
+    guardian_email: EmailStr | None = None
+    grade_level: int | None = Field(default=None, ge=1, le=12)
     preferred_language: LanguageCode = "en"
     learning_language: LanguageCode | None = None
     time_zone: str = Field(default="UTC", max_length=64)
 
 
 class LoginIn(StrictModel):
-    email: EmailStr
+    # Email address, or username for child accounts created by a parent.
+    login: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
     client: Literal["web", "mobile"] = "web"
 
@@ -61,11 +69,17 @@ class ProfileOut(BaseModel):
 
 class MeOut(BaseModel):
     id: str
-    email: str
+    email: str | None
+    username: str | None
     email_verified: bool
     roles: list[str]
     permissions: list[str]
     profile: ProfileOut
+    is_minor: bool = False
+    # none | pending | active — for under-18 students
+    guardian_status: str = "none"
+    mfa_enabled: bool = False
+    mfa_pending: bool = False
 
 
 class SessionOut(BaseModel):
@@ -92,7 +106,7 @@ class ProfileUpdateIn(StrictModel):
 # --- Admin ----------------------------------------------------------------
 class AdminUserOut(BaseModel):
     id: str
-    email: str
+    email: str | None
     full_name: str
     is_active: bool
     email_verified: bool
@@ -151,3 +165,87 @@ class MessageOut(BaseModel):
     content: str
     feedback: dict | None
     created_at: datetime
+
+
+# --- 2-step verification & re-authentication -------------------------------
+class ReauthIn(StrictModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class MfaCodeIn(StrictModel):
+    # 6-digit app code, or a recovery code like "a1b2-c3d4-e5f6"
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+    qr_svg_data_uri: str
+
+
+class MfaEnabledOut(BaseModel):
+    recovery_codes: list[str]
+
+
+class MfaDisableIn(StrictModel):
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=6, max_length=20)
+
+
+# --- Family ------------------------------------------------------------------
+class ChildCreateIn(StrictModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    username: str = Username
+    password: str = Field(min_length=1, max_length=256)
+    date_of_birth: date
+    grade_level: int | None = Field(default=None, ge=1, le=12)
+    preferred_language: LanguageCode = "am"
+    learning_language: LanguageCode = "en"
+
+
+class GuardianInviteIn(StrictModel):
+    guardian_email: EmailStr
+
+
+class InviteAcceptIn(StrictModel):
+    token: str = Field(min_length=10, max_length=128)
+
+
+class ControlsOut(BaseModel):
+    ai_chat_enabled: bool
+    daily_ai_messages: int
+    allowed_start: str | None
+    allowed_end: str | None
+    require_tutor_approval: bool
+    require_booking_approval: bool
+
+
+HHMM = Field(default=None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
+class ControlsUpdateIn(StrictModel):
+    ai_chat_enabled: bool | None = None
+    daily_ai_messages: int | None = Field(default=None, ge=0, le=200)
+    allowed_start: str | None = HHMM
+    allowed_end: str | None = HHMM
+    require_tutor_approval: bool | None = None
+    require_booking_approval: bool | None = None
+    clear_hours: bool = False
+
+
+class ChildOut(BaseModel):
+    id: str
+    full_name: str
+    username: str | None
+    email: str | None
+    age: int
+    grade_level: int | None
+    link_status: str
+    consent_method: str
+    controls: ControlsOut
+    ai_messages_last_7_days: int
+    conversations: int
+
+
+class ChildPasswordIn(StrictModel):
+    new_password: str = Field(min_length=1, max_length=256)

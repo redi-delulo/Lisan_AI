@@ -4,10 +4,11 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck } from "lucide-react"
+import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { SecurityCard } from "@/components/screens/security"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -58,9 +59,9 @@ export function ProfileScreen() {
         <Avatar name={user.profile.full_name} size="lg" />
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-black text-[var(--navy)]">{user.profile.full_name}</h1>
-          <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email}</p>
+          <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email ?? (user.username ? `@${user.username}` : "")}</p>
           <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{roleLabel(user.roles)}{user.email_verified ? " · Email verified" : ""}</p>
-          {!user.email_verified && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">Verify your email</Link>}
+          {!user.email_verified && user.email && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">Verify your email</Link>}
         </div>
       </Card>
 
@@ -83,7 +84,10 @@ export function ProfileScreen() {
         </form>
       </Card>
 
+      <SecurityCard />
+
       <Card className="space-y-3">
+        {user.permissions.includes("family:manage") && <Link href="/family" className="btn-primary flex items-center justify-center gap-2"><Users className="h-5 w-5" /> My Family — children and controls</Link>}
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>
         <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>
         {user.permissions.includes("users:read") && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Admin portal</Link>}
@@ -130,7 +134,7 @@ function UsersPanel() {
     try {
       setData(await api.adminUsers(query, off))
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not load users.")
+      setError(e instanceof ApiError ? (e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page to use admin tools." : e.message) : "Could not load users.")
     }
   }, [])
 

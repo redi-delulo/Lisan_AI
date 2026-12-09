@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     # Cookies are always Secure outside development.
     cookie_secure: bool | None = None
 
+    # --- Secrets ------------------------------------------------------------
+    # Used to encrypt 2-step verification secrets at rest. Required in production.
+    # Generate with: python -c "import secrets; print(secrets.token_urlsafe(48))"
+    secret_key: SecretStr = SecretStr("dev-only-insecure-secret-key-change-me")
+
+    # --- Security policy ----------------------------------------------------
+    require_staff_mfa: bool = True          # administrative permissions need 2-step verification
+    reauth_window_minutes: int = 10         # sensitive parent settings need a recent password check
+    min_self_signup_age: int = 13           # younger children are created by a parent
+    adult_age: int = 18
+
     # --- Rate limits -------------------------------------------------------
     login_attempts_per_15min: int = 10
     signup_per_hour_per_ip: int = 20
@@ -86,6 +97,8 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must point to PostgreSQL in production")
         if self.email_backend == "console":
             problems.append("EMAIL_BACKEND=console is not allowed in production")
+        if self.secret_key.get_secret_value().startswith("dev-only") or len(self.secret_key.get_secret_value()) < 32:
+            problems.append("SECRET_KEY must be set to a long random value in production")
         if self.email_backend == "resend" and not self.resend_api_key:
             problems.append("RESEND_API_KEY is required when EMAIL_BACKEND=resend")
         if problems:

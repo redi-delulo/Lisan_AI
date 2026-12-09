@@ -16,6 +16,7 @@ from app.core.rate_limit import limiter
 from app.models.ai import AIConversation, AIMessage
 from app.models.base import utcnow
 from app.rbac.deps import AuthContext, require_permission
+from app.services.family import enforce_child_ai_access
 
 router = APIRouter(prefix="/ai", tags=["ai-tutor"])
 HISTORY_TURNS = 20
@@ -27,8 +28,9 @@ def get_providers() -> list[Provider]:
 
 
 def _verified_chat_user(ctx: AuthContext = Depends(require_permission("ai:chat"))) -> AuthContext:
-    # Verified email protects provider budgets from throwaway accounts.
-    if ctx.user.email_verified_at is None:
+    # Verified email protects provider budgets from throwaway accounts. Children
+    # created by a guardian have no email; the guardian's consent covers them.
+    if ctx.user.email_verified_at is None and ctx.user.email is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email to use the AI tutor.")
     return ctx
 
@@ -63,6 +65,7 @@ def create_conversation(body: ConversationCreateIn, ctx: AuthContext = Depends(_
                 status.HTTP_409_CONFLICT,
                 "Siltigna tutoring is not available yet. It will open after the Siltigna dictionary is licensed and reviewed.",
             )
+    enforce_child_ai_access(db, ctx.user, sending=False)
     conv = AIConversation(
         user_id=ctx.user.id,
         title=body.title or "New conversation",
@@ -105,6 +108,7 @@ def send_message(
 ) -> list[MessageOut]:
     settings = get_settings()
     conv = _own_conversation(db, conversation_id, ctx.user.id)
+    enforce_child_ai_access(db, ctx.user, sending=True)
     content = body.content.strip()
     if len(content) > settings.ai_max_input_chars:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Please keep messages under {settings.ai_max_input_chars} characters.")

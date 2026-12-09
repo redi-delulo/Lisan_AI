@@ -132,6 +132,17 @@ export function HomeScreen() {
           </Card>
         </section>
 
+        {user?.permissions.includes("family:manage") && (
+          <Link href="/family" className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 shadow-[var(--shadow-card)]">
+            <Users className="h-8 w-8 shrink-0 text-[var(--orange)]" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-black text-[var(--navy)]">My Family</span>
+              <span className="block text-sm font-semibold text-[var(--text-secondary)]">Add children, set learning limits and see their practice.</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-[var(--orange)]" />
+          </Link>
+        )}
+
         <Link href="/help" className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-green-200 bg-[var(--success-bg)] p-4">
           <ShieldCheck className="h-8 w-8 shrink-0 text-[var(--green-dark)]" />
           <span className="min-w-0 flex-1">
@@ -145,7 +156,7 @@ export function HomeScreen() {
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." soon />
           <Feature icon={<Trophy />} title="International Competitions" text="Math, science, English and coding." soon />
-          <Feature icon={<Users />} title="Parent Control" text="Monitor progress, set limits, approve tutors." soon />
+          <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
           <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help." soon />
           <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." soon />
         </section>

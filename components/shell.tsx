@@ -10,6 +10,7 @@ import { ReactNode } from "react"
 import { AlertCircle, ArrowLeft, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { MfaCodeForm } from "@/components/mfa-code-form"
 import { cn } from "@/lib/utils"
 
 /**
@@ -276,6 +277,7 @@ export function RequireSignIn({ children, next }: { children: ReactNode; next: s
       />
     )
   }
+  if (user.mfa_pending) return <MfaCodeForm />
   return <>{children}</>
 }
 

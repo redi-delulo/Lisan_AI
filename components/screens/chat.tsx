@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, Mic, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { GuardianPending } from "@/components/screens/auth"
 import { CHAT_TIPS } from "@/components/screens/help"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
 import { api, ApiError, ChatMessage, Conversation, LanguageCode, Level } from "@/lib/api"
@@ -54,9 +55,11 @@ export function ChatScreen() {
     }
   }, [])
 
+  // Guardian-created child accounts have no email; their guardian's consent stands in for verification.
+  const canChat = Boolean(user && (user.email_verified || !user.email) && !(user.is_minor && user.guardian_status !== "active"))
   useEffect(() => {
-    if (user?.email_verified) void loadConversations()
-  }, [user?.email_verified, loadConversations])
+    if (canChat) void loadConversations()
+  }, [canChat, loadConversations])
 
   useEffect(() => {
     if (!active) return
@@ -69,13 +72,22 @@ export function ChatScreen() {
   }, [messages, sending])
 
   if (!user) return null
-  if (!user.email_verified) {
+  if (!user.email_verified && user.email) {
     return (
       <EmptyState
         title="Verify your email first"
         text="To keep the AI tutor safe and fair for everyone, please verify your email address."
         action={<Link href="/verify-email" className="btn-primary inline-flex items-center px-6">Verify email</Link>}
       />
+    )
+  }
+
+  if (user.is_minor && user.guardian_status !== "active") {
+    return (
+      <div className="mx-auto max-w-xl space-y-4">
+        <EmptyState title="Almost ready!" text="Because you are under 18, your parent or guardian needs to approve your account first." />
+        <GuardianPending />
+      </div>
     )
   }
 

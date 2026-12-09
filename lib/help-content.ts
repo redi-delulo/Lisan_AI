@@ -37,7 +37,15 @@ export const HELP_SECTIONS: HelpSection[] = [
           "Write your first sentence and tap Send.",
         ],
       },
-      { type: "note", tone: "info", text: "Under 18? Please ask your parent or guardian to help you set up your account." },
+      { type: "p", text: "If you are under 18:" },
+      {
+        type: "list",
+        items: [
+          "Under 13: ask your parent or guardian to create your account from their Family page. You will sign in with a username they choose.",
+          "13 to 17: you can create your account yourself, but you must give your parent or guardian's email. They get an email and must approve your account before you can use the AI tutor.",
+          "Your parent or guardian can set limits (for example, how many AI messages per day and which hours) and can read your AI tutor conversations.",
+        ],
+      },
     ],
   },
   {
@@ -192,7 +200,10 @@ export const HELP_SECTIONS: HelpSection[] = [
           { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
           { q: "Can the tutor speak or listen?", a: "Not yet. Voice practice is coming soon. For now, write your messages." },
           { q: "Can I write in Amharic or Arabic?", a: "Yes. You can write in English, Arabic or Amharic." },
-          { q: "Who can see my conversations?", a: "Only you can see them in the app. To create answers, your messages are sent to the AI service we use. Never write private information." },
+          { q: "Who can see my conversations?", a: "You can. If you are under 18, your linked parent or guardian can also read them. Lisan staff do not read them. To create answers, your messages are sent to the AI service we use, so never write private information." },
+          { q: "Why does the tutor say my parent turned it off, or that it is closed now?", a: "Your parent or guardian has set limits for your account, for example a daily message limit or learning hours. Talk to them if you think the limits should change." },
+          { q: "I am a parent. How do I add my child?", a: "Create a Parent account, verify your email, then open Profile → My Family → Add a child. You choose your child's username and password." },
+          { q: "What is 2-step verification?", a: "An extra lock for your account: after your password, you also type a code from an app on your phone. Parents should turn it on in Profile. Staff accounts must use it." },
         ],
       },
     ],

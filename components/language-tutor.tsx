@@ -14,6 +14,7 @@ import {
   ChangePasswordScreen, ForgotPasswordScreen, ResetPasswordScreen, SignInScreen, SignUpScreen, VerifyEmailScreen,
 } from "@/components/screens/auth"
 import { ChatScreen } from "@/components/screens/chat"
+import { FamilyInviteScreen, FamilyScreen } from "@/components/screens/family"
 import { HelpScreen } from "@/components/screens/help"
 import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, SchoolScreen, TutorsScreen } from "@/components/screens/home"
 import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
@@ -33,6 +34,8 @@ const SCREENS: Record<string, ScreenDef> = {
   about: { nav: "about", render: () => <AboutScreen /> },
   profile: { nav: "profile", auth: true, render: () => <ProfileScreen /> },
   help: { nav: "help", render: () => <HelpScreen /> },
+  family: { nav: "profile", auth: true, render: () => <FamilyScreen /> },
+  "family-invite": { nav: "none", render: () => <FamilyInviteScreen /> },
   admin: { nav: "none", auth: true, render: () => <AdminScreen /> },
   signin: { nav: "none", bare: true, render: () => <SignInScreen /> },
   signup: { nav: "none", bare: true, render: () => <SignUpScreen /> },

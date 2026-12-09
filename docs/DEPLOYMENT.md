@@ -13,6 +13,7 @@ One Railway project with three services:
 | Variable | Value |
 | --- | --- |
 | `ENVIRONMENT` | `production` |
+| `SECRET_KEY` | 48+ random characters (`python -c "import secrets; print(secrets.token_urlsafe(48))"`) |
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `WEB_BASE_URL` | `https://<your web domain>` (used in email links) |
 | `EMAIL_BACKEND` / `RESEND_API_KEY` / `EMAIL_FROM` | `resend` / key / verified sender |
@@ -33,7 +34,7 @@ The API refuses to start in production if `DATABASE_URL` is SQLite or the email 
 
 1. Create the services and set the variables above.
 2. Deploy the backend. Migrations run automatically.
-3. Create the first super admin from a Railway shell on the backend service: `python -m app.cli create-superadmin --email … --name "…"`.
+3. Create the first super admin from a Railway shell on the backend service: `python -m app.cli create-superadmin --email … --name "…"`. Then sign in and turn on 2-step verification on the Profile page; admin tools stay locked until you do.
 4. Deploy the web service and open the public domain.
 
 ## Before going live

@@ -63,8 +63,12 @@ def make_client() -> TestClient:
 PASSWORD = "learn-arabic-2026"
 
 
-def signup(client: TestClient, email: str = "selam@example.com", role: str = "student", name: str = "Selam Ahmed") -> dict:
-    r = client.post("/api/v1/auth/signup", json={"full_name": name, "email": email, "password": PASSWORD, "role": role})
+ADULT_DOB = "1995-05-01"
+
+
+def signup(client: TestClient, email: str = "selam@example.com", role: str = "student", name: str = "Selam Ahmed", dob: str = ADULT_DOB, **extra) -> dict:
+    body = {"full_name": name, "email": email, "password": PASSWORD, "role": role, "date_of_birth": dob, **extra}
+    r = client.post("/api/v1/auth/signup", json=body)
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -73,11 +77,12 @@ def csrf(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies.get("lisan_csrf")}
 
 
-def last_email_token() -> str:
-    text = OUTBOX[-1]["text"]
-    return text.split("token=")[1].split()[0]
+def last_email_token(kind: str | None = None) -> str:
+    """Token from the newest email (optionally the newest whose link path contains `kind`)."""
+    mails = [m for m in OUTBOX if kind is None or f"/{kind}?token=" in m["text"]]
+    return mails[-1]["text"].split("token=")[1].split()[0]
 
 
 def verify(client: TestClient) -> None:
-    r = client.post("/api/v1/auth/verify-email", json={"token": last_email_token()})
+    r = client.post("/api/v1/auth/verify-email", json={"token": last_email_token("verify-email")})
     assert r.status_code == 204, r.text

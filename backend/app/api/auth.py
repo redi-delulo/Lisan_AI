@@ -12,7 +12,12 @@ from app.api.schemas import (
     EmailIn,
     LoginIn,
     MeOut,
+    MfaCodeIn,
+    MfaDisableIn,
+    MfaEnabledOut,
+    MfaSetupOut,
     ProfileOut,
+    ReauthIn,
     ResetPasswordIn,
     SessionOut,
     SignupIn,
@@ -31,10 +36,11 @@ from app.core.security import (
 )
 from app.models.base import as_utc, utcnow
 from app.models.rbac import Role, UserRole
+from app.models.family import StudentProfile
 from app.models.user import AuthToken, Profile, User, UserSession
-from app.rbac.deps import AuthContext, current_auth, role_keys_for
-from app.rbac.permissions import SELF_SERVICE_ROLES, permissions_for_roles
-from app.services import audit
+from app.rbac.deps import AuthContext, current_auth, role_keys_for, session_auth
+from app.rbac.permissions import ROLES, SELF_SERVICE_ROLES, permissions_for_roles
+from app.services import audit, family, mfa
 from app.services.mailer import send_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -48,12 +54,18 @@ def _too_many() -> HTTPException:
     return HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Please wait a few minutes and try again.")
 
 
-def build_me(db: Session, user: User, roles: set[str] | None = None) -> MeOut:
+def build_me(db: Session, user: User, roles: set[str] | None = None, *, mfa_pending: bool = False) -> MeOut:
     roles = roles if roles is not None else role_keys_for(db, user.id)
     p = user.profile
+    minor = family.is_minor(db, user.id)
     return MeOut(
         id=user.id,
         email=user.email,
+        username=user.username,
+        is_minor=minor,
+        guardian_status=family.guardian_status(db, user.id) if minor else "none",
+        mfa_enabled=user.mfa_enabled_at is not None,
+        mfa_pending=mfa_pending,
         email_verified=user.email_verified_at is not None,
         roles=sorted(roles),
         permissions=sorted(permissions_for_roles(roles)),
@@ -89,6 +101,37 @@ def _consume_auth_token(db: Session, raw: str, purpose: str) -> AuthToken:
     return token
 
 
+def send_guardian_invite(db: Session, child: User, guardian_email: str) -> None:
+    """Create a pending link and email the guardian a one-time consent link (7 days)."""
+    from app.models.family import ParentChildLink
+
+    for old in db.scalars(select(ParentChildLink).where(ParentChildLink.child_user_id == child.id, ParentChildLink.status == "pending")):
+        old.status = "revoked"
+        old.revoked_at = utcnow()
+        old.invite_token_hash = None
+    raw = new_token()
+    db.add(
+        ParentChildLink(
+            child_user_id=child.id,
+            status="pending",
+            consent_method="guardian_invite",
+            invite_email=guardian_email.lower(),
+            invite_token_hash=hash_token(raw),
+            invite_expires_at=utcnow() + timedelta(days=7),
+        )
+    )
+    db.flush()  # autoflush is off; make the pending link visible to build_me()
+    link = f"{get_settings().web_base_url}/family-invite?token={raw}"
+    send_email(
+        guardian_email,
+        f"{child.profile.full_name} wants to learn on Lisan AI Tutor",
+        f"Hello,\n\n{child.profile.full_name} created a student account on Lisan AI Tutor and gave your email as their parent or guardian.\n"
+        f"Because they are under 18, they need your approval before they can use the AI tutor.\n\n"
+        f"To review and approve, open this link and sign in (or create a free parent account) with this email address:\n{link}\n\n"
+        f"The link expires in 7 days. If you do not know this student, you can ignore this email.",
+    )
+
+
 def _send_verification(db: Session, user: User) -> None:
     raw = _issue_auth_token(db, user, "verify_email", VERIFY_TTL)
     link = f"{get_settings().web_base_url}/verify-email?token={raw}"
@@ -100,6 +143,7 @@ def _start_session(db: Session, user: User, request: Request, response: Response
     raw = new_token()
     csrf = new_token()
     now = utcnow()
+    pending = user.mfa_enabled_at is not None
     db.add(
         UserSession(
             user_id=user.id,
@@ -109,10 +153,13 @@ def _start_session(db: Session, user: User, request: Request, response: Response
             expires_at=now + timedelta(hours=settings.session_ttl_hours),
             ip_address=audit.client_ip(request),
             user_agent=(request.headers.get("user-agent") or "")[:255],
+            mfa_pending=pending,
+            # Signing in counts as entering the password just now.
+            reauth_at=None if pending else now,
         )
     )
     user.last_login_at = now
-    me = build_me(db, user)
+    me = build_me(db, user, mfa_pending=pending)
     if client == "mobile":
         return SessionOut(user=me, csrf_token=csrf, access_token=raw)
 
@@ -146,7 +193,23 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
     if problem:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
 
+    age = family.age_of(body.date_of_birth)
+    if age < 0 or age > 120:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please check your date of birth.")
+    if body.role == "parent" and age < settings.adult_age:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Parent and guardian accounts are for adults (18 or older).")
+    minor = body.role == "student" and age < settings.adult_age
+    if minor and age < settings.min_self_signup_age:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Children under {settings.min_self_signup_age} need a parent to create their account. Ask your parent to sign up as a parent and add you.",
+        )
+    if minor and not body.guardian_email:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Students under 18 must give a parent or guardian's email address.")
+
     email = body.email.lower()
+    if minor and body.guardian_email and body.guardian_email.lower() == email:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please use your parent or guardian's own email address.")
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Please sign in.")
 
@@ -159,13 +222,19 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
     )
     db.add(user)
     db.flush()
-    role = db.scalar(select(Role).where(Role.key == body.role))
+    if body.role == "student":
+        db.add(StudentProfile(user_id=user.id, date_of_birth=body.date_of_birth, grade_level=body.grade_level))
+    role_key = "child_student" if minor else body.role
+    role = db.scalar(select(Role).where(Role.key == role_key))
     if role is None:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Roles are not set up. Run database migrations.")
     db.add(UserRole(user_id=user.id, role_id=role.id))
     db.flush()  # autoflush is off; make the role visible to build_me()
-    audit.record(db, "auth.signup", actor_user_id=user.id, target_type="user", target_id=user.id, request=request, details={"role": body.role})
+    audit.record(db, "auth.signup", actor_user_id=user.id, target_type="user", target_id=user.id, request=request, details={"role": role_key})
     _send_verification(db, user)
+    if minor and body.guardian_email:
+        send_guardian_invite(db, user, body.guardian_email)
+        audit.record(db, "family.guardian_invite_sent", actor_user_id=user.id, target_type="user", target_id=user.id, request=request)
     result = _start_session(db, user, request, response, "web")
     db.commit()
     return result
@@ -174,15 +243,16 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
 @router.post("/login", response_model=SessionOut)
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)) -> SessionOut:
     settings = get_settings()
-    email = body.email.lower()
+    login_id = body.login.strip().lower()
     ip = audit.client_ip(request)
     if not (
         limiter.hit(f"login:ip:{ip}", settings.login_attempts_per_15min * 5, 900)
-        and limiter.hit(f"login:email:{email}", settings.login_attempts_per_15min, 900)
+        and limiter.hit(f"login:id:{login_id}", settings.login_attempts_per_15min, 900)
     ):
         raise _too_many()
 
-    user = db.scalar(select(User).where(User.email == email))
+    column = User.email if "@" in login_id else User.username
+    user = db.scalar(select(User).where(column == login_id))
     ok = verify_password(body.password, user.password_hash if user else None)
     if not user or not ok:
         audit.record(db, "auth.login_failed", target_type="user", target_id=user.id if user else None, request=request)
@@ -200,7 +270,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request, response: Response, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> Response:
+def logout(request: Request, response: Response, ctx: AuthContext = Depends(session_auth), db: Session = Depends(get_db)) -> Response:
     session = db.get(UserSession, ctx.session.id)
     if session:
         session.revoked_at = utcnow()
@@ -212,8 +282,8 @@ def logout(request: Request, response: Response, ctx: AuthContext = Depends(curr
 
 
 @router.get("/me", response_model=SessionOut)
-def me(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> SessionOut:
-    return SessionOut(user=build_me(db, ctx.user, ctx.roles), csrf_token=ctx.session.csrf_token)
+def me(ctx: AuthContext = Depends(session_auth), db: Session = Depends(get_db)) -> SessionOut:
+    return SessionOut(user=build_me(db, ctx.user, ctx.roles, mfa_pending=ctx.mfa_pending), csrf_token=ctx.session.csrf_token)
 
 
 @router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)
@@ -231,7 +301,7 @@ def verify_email(body: TokenIn, request: Request, db: Session = Depends(get_db))
 def resend_verification(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> Response:
     if not limiter.hit(f"verify:{ctx.user.id}", 3, 3600):
         raise _too_many()
-    if ctx.user.email_verified_at is None:
+    if ctx.user.email_verified_at is None and ctx.user.email:
         user = db.get(User, ctx.user.id)
         assert user is not None
         _send_verification(db, user)
@@ -295,5 +365,111 @@ def change_password(body: ChangePasswordIn, request: Request, ctx: AuthContext =
     user.password_hash = hash_password(body.new_password)
     _revoke_all_sessions(db, user.id, except_session_id=ctx.session.id)
     audit.record(db, "auth.password_changed", actor_user_id=user.id, request=request)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Re-authentication ----------------------------------------------------------
+@router.post("/reauth", status_code=status.HTTP_204_NO_CONTENT)
+def reauth(body: ReauthIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> Response:
+    """Confirm the password before a sensitive change (valid for REAUTH_WINDOW_MINUTES)."""
+    if not limiter.hit(f"reauth:{ctx.user.id}", 5, 900):
+        raise _too_many()
+    if not verify_password(body.password, ctx.user.password_hash):
+        audit.record(db, "auth.reauth_failed", actor_user_id=ctx.user.id, request=request)
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is not correct.")
+    session = db.get(UserSession, ctx.session.id)
+    assert session is not None
+    session.reauth_at = utcnow()
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- 2-step verification ---------------------------------------------------------
+def _is_staff(roles: set[str]) -> bool:
+    return any(ROLES[r].administrative for r in roles if r in ROLES)
+
+
+@router.post("/mfa/setup", response_model=MfaSetupOut)
+def mfa_setup(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> MfaSetupOut:
+    """Start setup: returns a QR code for an authenticator app. Not active until /mfa/enable."""
+    if ctx.user.mfa_enabled_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "2-step verification is already on.")
+    user = db.get(User, ctx.user.id)
+    assert user is not None
+    secret = mfa.new_secret()
+    user.mfa_secret_encrypted = mfa.encrypt_secret(secret)
+    db.commit()
+    uri, svg = mfa.provisioning(secret, user.email or user.username or user.id)
+    return MfaSetupOut(secret=secret, otpauth_uri=uri, qr_svg_data_uri=svg)
+
+
+@router.post("/mfa/enable", response_model=MfaEnabledOut)
+def mfa_enable(body: MfaCodeIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> MfaEnabledOut:
+    if not limiter.hit(f"mfa:{ctx.user.id}", 10, 900):
+        raise _too_many()
+    user = db.get(User, ctx.user.id)
+    assert user is not None
+    secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
+    if user.mfa_enabled_at is not None or secret is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Start 2-step setup first.")
+    if not mfa.verify_code(secret, body.code):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code is not correct. Check the time on your phone and try again.")
+    plain, hashes = mfa.new_recovery_codes()
+    user.mfa_enabled_at = utcnow()
+    user.mfa_recovery_hashes = hashes
+    audit.record(db, "auth.mfa_enabled", actor_user_id=user.id, request=request)
+    db.commit()
+    return MfaEnabledOut(recovery_codes=plain)
+
+
+@router.post("/mfa/verify", response_model=SessionOut)
+def mfa_verify(body: MfaCodeIn, request: Request, ctx: AuthContext = Depends(session_auth), db: Session = Depends(get_db)) -> SessionOut:
+    """Second sign-in step: accepts an app code or a one-time recovery code."""
+    if not ctx.mfa_pending:
+        return SessionOut(user=build_me(db, ctx.user, ctx.roles), csrf_token=ctx.session.csrf_token)
+    if not limiter.hit(f"mfa:{ctx.user.id}", 10, 900):
+        raise _too_many()
+    user = db.get(User, ctx.user.id)
+    assert user is not None
+    secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
+    ok = secret is not None and mfa.verify_code(secret, body.code)
+    used_recovery = False
+    if not ok:
+        remaining = mfa.use_recovery_code(user.mfa_recovery_hashes, body.code)
+        if remaining is not None:
+            user.mfa_recovery_hashes = remaining
+            ok = used_recovery = True
+    if not ok:
+        audit.record(db, "auth.mfa_failed", actor_user_id=user.id, request=request)
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code is not correct.")
+    session = db.get(UserSession, ctx.session.id)
+    assert session is not None
+    session.mfa_pending = False
+    session.reauth_at = utcnow()
+    audit.record(db, "auth.mfa_verified", actor_user_id=user.id, request=request, details={"recovery_code": used_recovery})
+    db.commit()
+    return SessionOut(user=build_me(db, user, ctx.roles), csrf_token=session.csrf_token)
+
+
+@router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
+def mfa_disable(body: MfaDisableIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> Response:
+    if get_settings().require_staff_mfa and _is_staff(ctx.roles):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Staff accounts must keep 2-step verification on.")
+    if not limiter.hit(f"mfa:{ctx.user.id}", 10, 900):
+        raise _too_many()
+    user = db.get(User, ctx.user.id)
+    assert user is not None
+    secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
+    if user.mfa_enabled_at is None or secret is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "2-step verification is not on.")
+    if not verify_password(body.password, user.password_hash) or not mfa.verify_code(secret, body.code):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password or code is not correct.")
+    user.mfa_enabled_at = None
+    user.mfa_secret_encrypted = None
+    user.mfa_recovery_hashes = None
+    audit.record(db, "auth.mfa_disabled", actor_user_id=user.id, request=request)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

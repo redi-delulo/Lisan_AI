@@ -1,0 +1,472 @@
+"use client"
+
+/**
+ * Parent / guardian portal: add children, approve teen accounts, set parental
+ * controls and review learning activity. All rules are enforced by the API;
+ * this screen only presents them.
+ */
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
+import { ArrowLeft, Clock, KeyRound, Lock, MessageCircle, Plus, ShieldCheck, Unlink, User, Users } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { api, ApiError, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+function errorText(e: unknown) {
+  return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
+}
+
+/**
+ * Runs a sensitive action; if the API asks for the password again, shows a
+ * password prompt and retries once after it is confirmed.
+ */
+function useReauth() {
+  const [pending, setPending] = useState<null | (() => Promise<void>)>(null)
+  const run = useCallback(async (action: () => Promise<void>) => {
+    try {
+      await action()
+    } catch (e) {
+      if (e instanceof ApiError && e.reauthRequired) {
+        setPending(() => action)
+        return
+      }
+      throw e
+    }
+  }, [])
+  const prompt = pending ? <ReauthDialog onCancel={() => setPending(null)} onConfirmed={async () => { const a = pending; setPending(null); await a() }} /> : null
+  return { run, prompt }
+}
+
+function ReauthDialog({ onCancel, onConfirmed }: { onCancel: () => void; onConfirmed: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await api.reauth(String(new FormData(event.currentTarget).get("password")))
+      await onConfirmed()
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="reauth-title" className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[var(--radius-lg)] bg-white p-6 shadow-2xl">
+        <h2 id="reauth-title" className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Lock className="h-5 w-5" /> Confirm your password</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">For your child's safety, we ask for your password before changing these settings.</p>
+        {error && <ErrorState message={error} />}
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
+        <div className="flex gap-2">
+          <SubmitButton busy={busy}>Confirm</SubmitButton>
+          <button type="button" onClick={onCancel} className="btn-secondary px-5">Cancel</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export function FamilyScreen() {
+  const { user, can } = useAuth()
+  const [children, setChildren] = useState<Child[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      setChildren(await api.children())
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }, [])
+
+  useEffect(() => {
+    if (user && can("family:manage") && user.email_verified) void load()
+  }, [user, can, load])
+
+  if (!user) return null
+  if (!can("family:manage")) {
+    return <EmptyState title="For parents and guardians" text="The family page is for parent and guardian accounts. Students can ask a parent to sign up as a Parent." />
+  }
+  if (!user.email_verified) {
+    return <EmptyState title="Verify your email first" text="To protect children, please verify your email before adding or managing child accounts." action={<Link href="/verify-email" className="btn-primary inline-flex items-center px-6">Verify email</Link>} />
+  }
+
+  const child = children?.find((c) => c.id === selected)
+  if (child) {
+    return <ChildDetail child={child} onBack={() => setSelected(null)} onChanged={(c) => setChildren((list) => list?.map((x) => (x.id === c.id ? c : x)) ?? list)} onRemoved={() => { setSelected(null); void load() }} />
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-black text-[var(--navy)]">My Family</h1>
+          <p className="font-semibold text-[var(--text-secondary)]">Add your children, set safe limits and follow their learning.</p>
+        </div>
+        <button type="button" onClick={() => setAdding((v) => !v)} className="btn-primary inline-flex items-center gap-2 px-5"><Plus className="h-5 w-5" /> Add a child</button>
+      </header>
+
+      {adding && <AddChild onCreated={(c) => { setChildren((list) => [...(list ?? []), c]); setAdding(false) }} onCancel={() => setAdding(false)} />}
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
+      {children === null && !error && <LoadingState />}
+      {children?.length === 0 && !adding && (
+        <Card>
+          <EmptyState title="No children yet" text="Add a child account, or approve your teenager's account from the email we sent you." />
+        </Card>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {children?.map((c) => (
+          <Card key={c.id} className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[var(--navy)] text-white"><User className="h-6 w-6" /></span>
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-black text-[var(--navy)]">{c.full_name}</h2>
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">
+                  Age {c.age}{c.grade_level ? ` · Grade ${c.grade_level}` : ""}{c.username ? ` · @${c.username}` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-center text-sm">
+              <div className="rounded-xl bg-[var(--soft-blue)] p-2"><strong className="block text-xl text-[var(--navy)]">{c.ai_messages_last_7_days}</strong>AI messages (7 days)</div>
+              <div className="rounded-xl bg-[var(--soft-blue)] p-2"><strong className="block text-xl text-[var(--navy)]">{c.conversations}</strong>Conversations</div>
+            </div>
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">
+              AI tutor: <strong className={c.controls.ai_chat_enabled ? "text-[var(--green-dark)]" : "text-[var(--error)]"}>{c.controls.ai_chat_enabled ? "On" : "Off"}</strong>
+              {" · "}{c.controls.daily_ai_messages} messages/day
+              {c.controls.allowed_start && ` · ${c.controls.allowed_start}–${c.controls.allowed_end}`}
+            </p>
+            <button type="button" onClick={() => setSelected(c.id)} className="btn-secondary">Manage</button>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function AddChild({ onCreated, onCancel }: { onCreated: (c: Child) => void; onCancel: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [grade, setGrade] = useState("")
+  const [speaks, setSpeaks] = useState("am")
+  const [learns, setLearns] = useState("en")
+  const [dob, setDob] = useState("")
+  const age = dob ? ageFrom(dob) : null
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setError(null)
+    try {
+      onCreated(await api.createChild({
+        full_name: String(form.get("full_name")),
+        username: String(form.get("username")).trim().toLowerCase(),
+        password: String(form.get("password")),
+        date_of_birth: dob,
+        grade_level: grade ? Number(grade) : null,
+        preferred_language: speaks as LanguageCode,
+        learning_language: learns as LanguageCode,
+      }))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={submit} className="space-y-4">
+        <h2 className="text-lg font-black text-[var(--navy)]">Add a child account</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">Your child will sign in with the username and password you choose. No email is needed.</p>
+        {error && <ErrorState message={error} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Child's name" name="full_name" required minLength={2} maxLength={120} />
+          <Field label="Date of birth" name="date_of_birth" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} hint={age !== null ? `Age ${age}` : undefined} />
+          <Field label="Username" name="username" required pattern="[a-z0-9][a-z0-9._]{2,31}" autoCapitalize="none" hint="3–32 small letters, numbers, dot or _ (e.g. abel.k)" />
+          <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} hint="10+ characters with letters and numbers" />
+          <SelectField label="Grade" name="grade" value={grade} onChange={setGrade} options={[["", "Not in school yet"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `Grade ${i + 1}`] as [string, string])]} />
+          <SelectField label="Speaks" name="speaks" value={speaks} onChange={setSpeaks} options={[["am", "Amharic"], ["ar", "Arabic"], ["en", "English"]]} />
+          <SelectField label="Wants to learn" name="learns" value={learns} onChange={setLearns} options={[["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]} />
+        </div>
+        <div className="flex gap-2">
+          <SubmitButton busy={busy || (age !== null && (age < 3 || age >= 18))}>Create child account</SubmitButton>
+          <button type="button" onClick={onCancel} className="btn-secondary px-5">Cancel</button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; onBack: () => void; onChanged: (c: Child) => void; onRemoved: () => void }) {
+  const [tab, setTab] = useState<"controls" | "activity" | "account">("controls")
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All children</button>
+      <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {([["controls", "Controls", ShieldCheck], ["activity", "Activity", MessageCircle], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", tab === key ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
+            <Icon className="h-4 w-4" /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
+      {tab === "activity" && <ActivityPanel child={child} />}
+      {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}
+    </div>
+  )
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[var(--border)] p-3">
+      <span>
+        <span className="block font-bold text-[var(--navy)]">{label}</span>
+        {hint && <span className="block text-xs font-semibold text-[var(--text-secondary)]">{hint}</span>}
+      </span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-5 w-5 accent-[var(--orange)]" />
+    </label>
+  )
+}
+
+function ControlsPanel({ child, onSaved }: { child: Child; onSaved: (c: ParentControls) => void }) {
+  const [c, setC] = useState<ParentControls>(child.controls)
+  const [limitHours, setLimitHours] = useState(Boolean(child.controls.allowed_start))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const { run, prompt } = useReauth()
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    try {
+      await run(async () => {
+        const updated = await api.updateControls(child.id, {
+          ai_chat_enabled: c.ai_chat_enabled,
+          daily_ai_messages: c.daily_ai_messages,
+          require_tutor_approval: c.require_tutor_approval,
+          require_booking_approval: c.require_booking_approval,
+          ...(limitHours ? { allowed_start: c.allowed_start ?? "15:00", allowed_end: c.allowed_end ?? "19:00" } : { clear_hours: true }),
+        })
+        setC(updated)
+        onSaved(updated)
+        setSaved(true)
+      })
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      {prompt}
+      <form onSubmit={save} className="space-y-4">
+        {error && <ErrorState message={error} />}
+        {saved && <SuccessState message="Settings saved. They apply straight away." />}
+        <Toggle label="Allow the AI tutor" hint="Turn off to pause AI practice." checked={c.ai_chat_enabled} onChange={(v) => setC({ ...c, ai_chat_enabled: v })} />
+        <label className="block rounded-xl border border-[var(--border)] p-3">
+          <span className="block font-bold text-[var(--navy)]">AI messages per day</span>
+          <span className="block text-xs font-semibold text-[var(--text-secondary)]">About 2–3 minutes of practice per message.</span>
+          <input type="number" min={0} max={200} value={c.daily_ai_messages} onChange={(e) => setC({ ...c, daily_ai_messages: Math.max(0, Math.min(200, Number(e.target.value))) })} className="mt-2 h-11 w-32 rounded-xl border border-[var(--border)] px-3 font-bold" />
+        </label>
+        <div className="rounded-xl border border-[var(--border)] p-3">
+          <label className="flex cursor-pointer items-center justify-between gap-4">
+            <span className="flex items-center gap-2 font-bold text-[var(--navy)]"><Clock className="h-5 w-5" /> Only allow learning between set hours</span>
+            <input type="checkbox" checked={limitHours} onChange={(e) => setLimitHours(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" />
+          </label>
+          {limitHours && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 font-semibold text-[var(--navy)]">
+              From <input type="time" value={c.allowed_start ?? "15:00"} onChange={(e) => setC({ ...c, allowed_start: e.target.value })} className="h-11 rounded-xl border border-[var(--border)] px-2" />
+              to <input type="time" value={c.allowed_end ?? "19:00"} onChange={(e) => setC({ ...c, allowed_end: e.target.value })} className="h-11 rounded-xl border border-[var(--border)] px-2" />
+              <span className="text-xs text-[var(--text-secondary)]">(your child's time zone)</span>
+            </div>
+          )}
+        </div>
+        <Toggle label="I must approve human tutors" hint="Used when the tutor marketplace opens." checked={c.require_tutor_approval} onChange={(v) => setC({ ...c, require_tutor_approval: v })} />
+        <Toggle label="I must approve paid bookings" hint="Used when payments open." checked={c.require_booking_approval} onChange={(v) => setC({ ...c, require_booking_approval: v })} />
+        <SubmitButton busy={busy}>Save settings</SubmitButton>
+      </form>
+    </Card>
+  )
+}
+
+function ActivityPanel({ child }: { child: Child }) {
+  const [convs, setConvs] = useState<Conversation[] | null>(null)
+  const [open, setOpen] = useState<Conversation | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.childConversations(child.id).then(setConvs).catch((e) => setError(errorText(e)))
+  }, [child.id])
+
+  useEffect(() => {
+    if (!open) return
+    setMessages(null)
+    api.childMessages(child.id, open.id).then(setMessages).catch((e) => setError(errorText(e)))
+  }, [child.id, open])
+
+  if (error) return <ErrorState message={error} />
+  if (!convs) return <LoadingState />
+  if (convs.length === 0) return <Card><EmptyState title="No AI practice yet" text={`${child.full_name}'s AI tutor conversations will appear here.`} /></Card>
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="space-y-2">
+        {convs.map((cv) => (
+          <button key={cv.id} type="button" onClick={() => setOpen(cv)} className={cn("w-full rounded-xl border p-3 text-left", open?.id === cv.id ? "border-[var(--orange)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")}>
+            <span className="block truncate text-sm font-bold text-[var(--navy)]">{cv.title}</span>
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">{new Date(cv.updated_at).toLocaleString()}</span>
+          </button>
+        ))}
+      </div>
+      <Card>
+        {!open && <p className="font-semibold text-[var(--text-secondary)]">Choose a conversation to read it. Your child is told in the Help Center that guardians can see their conversations.</p>}
+        {open && !messages && <LoadingState />}
+        {open && messages && (
+          <div className="space-y-3">
+            {messages.map((m) => (
+              <div key={m.id} className={cn("rounded-xl p-3 text-sm", m.role === "user" ? "ml-8 bg-[var(--success-bg)]" : "mr-8 border border-[var(--border)]")}>
+                <span className="block text-xs font-black uppercase text-[var(--text-secondary)]">{m.role === "user" ? child.full_name : "AI tutor"} · {new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+                <p className="whitespace-pre-wrap break-words font-semibold text-[var(--navy)]" dir="auto">{m.content}</p>
+                {m.feedback?.correction && <p className="mt-1 font-bold text-[var(--green-dark)]" dir="auto">✓ {m.feedback.correction}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+function AccountPanel({ child, onRemoved }: { child: Child; onRemoved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { run, prompt } = useReauth()
+  const formRef = useRef<HTMLFormElement>(null)
+
+  async function resetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const pw = String(new FormData(event.currentTarget).get("new_password"))
+    setBusy(true)
+    setMsg(null)
+    setError(null)
+    try {
+      await run(async () => {
+        await api.resetChildPassword(child.id, pw)
+        setMsg("Password changed. Your child is signed out on all devices.")
+        formRef.current?.reset()
+      })
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unlink() {
+    if (!window.confirm(`Remove ${child.full_name} from your family? You will no longer see their activity or control their settings.`)) return
+    setError(null)
+    try {
+      await run(async () => { await api.unlinkChild(child.id); onRemoved() })
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Card className="space-y-5">
+      {prompt}
+      {msg && <SuccessState message={msg} />}
+      {error && <ErrorState message={error} />}
+      <div>
+        <h2 className="font-black text-[var(--navy)]">Sign-in details</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">{child.username ? <>Username: <strong>@{child.username}</strong></> : <>Email: <strong>{child.email}</strong></>}</p>
+      </div>
+      {child.consent_method === "parent_created" ? (
+        <form ref={formRef} onSubmit={resetPassword} className="space-y-3">
+          <h2 className="font-black text-[var(--navy)]">Set a new password</h2>
+          <Field label="New password" name="new_password" type="password" autoComplete="new-password" required minLength={10} />
+          <SubmitButton busy={busy}>Change password</SubmitButton>
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">Your teenager manages their own password (they can use Forgot password).</p>
+          <button type="button" onClick={unlink} className="btn-secondary inline-flex items-center gap-2 px-5 text-[var(--error)]"><Unlink className="h-5 w-5" /> Remove from my family</button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/** Landing page for the guardian-consent link emailed to parents of 13–17-year-olds. */
+export function FamilyInviteScreen() {
+  const params = useSearchParams()
+  const router = useRouter()
+  const token = params?.get("token") ?? null
+  const { user, loading, can } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(token ? null : "This link is missing its code. Please open the link from the email again.")
+  const [done, setDone] = useState<Child | null>(null)
+  const here = token ? `/family-invite?token=${encodeURIComponent(token)}` : "/family-invite"
+
+  async function accept() {
+    if (!token) return
+    setBusy(true)
+    setError(null)
+    try {
+      setDone(await api.acceptInvite(token))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading) return <LoadingState />
+  return (
+    <Card className="mx-auto max-w-lg space-y-4">
+      <h1 className="flex items-center gap-2 text-2xl font-black text-[var(--navy)]"><Users className="h-7 w-7 text-[var(--orange)]" /> Approve your child's account</h1>
+      {done ? (
+        <>
+          <SuccessState message={`Thank you. ${done.full_name}'s account is approved and linked to your family.`} />
+          <button type="button" onClick={() => router.push("/family")} className="btn-primary w-full">Set parental controls</button>
+        </>
+      ) : !user ? (
+        <>
+          <p className="font-semibold text-[var(--text-secondary)]">A student asked you to approve their Lisan AI Tutor account. Please sign in, or create a free <strong>Parent</strong> account, using the email address this message was sent to.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/signin?next=${encodeURIComponent(here)}`} className="btn-primary inline-flex items-center px-6">Sign In</Link>
+            <Link href="/signup" className="btn-secondary inline-flex items-center px-6">Create Parent account</Link>
+          </div>
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">After creating your account, verify your email, then open the link in the email again.</p>
+        </>
+      ) : !can("family:manage") ? (
+        <ErrorState message="You are signed in with a student account. Please sign out and sign in with a parent or guardian account." />
+      ) : (
+        <>
+          <p className="font-semibold text-[var(--text-secondary)]">By approving, you confirm you are this student's parent or legal guardian and allow them to use Lisan AI Tutor. You can set limits and see their AI conversations from your Family page.</p>
+          {error && <ErrorState message={error} />}
+          <button type="button" disabled={busy || !token} onClick={accept} className="btn-primary w-full">I am the parent or guardian — approve</button>
+        </>
+      )}
+      {!done && !user && error && <ErrorState message={error} />}
+    </Card>
+  )
+}

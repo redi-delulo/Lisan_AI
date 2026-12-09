@@ -6,14 +6,18 @@ Managed by Alembic (`backend/alembic/versions`). All timestamps are UTC. Primary
 | --- | --- |
 | `0001` | Tables below |
 | `0002` | Seeds roles, permissions and role_permissions from `app/rbac/permissions.py` |
+| `0003` | Family tables; `users.username`, nullable `users.email`, 2-step columns; `user_sessions.mfa_pending` and `reauth_at`; re-syncs RBAC |
 
 ## Tables
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `users` | `email` (unique), `password_hash`, `is_active`, `email_verified_at`, `last_login_at` | Argon2id hash; email stored lower-case |
+| `users` | `email` (unique, nullable), `username` (unique, nullable), `password_hash`, `is_active`, `email_verified_at`, `last_login_at`, `mfa_secret_encrypted`, `mfa_enabled_at`, `mfa_recovery_hashes` | Email can be empty only for parent-created child accounts |
+| `student_profiles` | `user_id` (unique), `date_of_birth`, `grade_level` | Used for age rules |
+| `parent_child_links` | `parent_user_id`, `child_user_id`, `status` (pending/active/revoked), `consent_method`, `invite_email`, `invite_token_hash`, `invite_expires_at`, `consented_at`, `revoked_at` | Unique per (parent, child) |
+| `parent_controls` | `child_user_id` (unique), `ai_chat_enabled`, `daily_ai_messages`, `allowed_start`, `allowed_end`, `require_tutor_approval`, `require_booking_approval`, `updated_by` | |
 | `profiles` | `user_id` (unique FK), `full_name`, `preferred_language`, `learning_language`, `proficiency_level`, `country`, `time_zone` | 1:1 with users |
-| `user_sessions` | `user_id`, `token_hash` (unique), `csrf_token`, `expires_at`, `revoked_at`, `ip_address`, `user_agent` | Only the SHA-256 of the session token is stored |
+| `user_sessions` | `user_id`, `token_hash` (unique), `csrf_token`, `expires_at`, `revoked_at`, `mfa_pending`, `reauth_at`, `ip_address`, `user_agent` | Only the SHA-256 of the session token is stored |
 | `auth_tokens` | `user_id`, `purpose` (`verify_email` / `reset_password`), `token_hash`, `expires_at`, `used_at` | Single-use; issuing a new one voids older ones |
 | `roles` | `key` (unique), `name`, `description` | 12 roles |
 | `permissions` | `key` (unique), `description` | |

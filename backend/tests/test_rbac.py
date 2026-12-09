@@ -5,16 +5,20 @@ from sqlalchemy import select
 from app.core.db import SessionLocal
 from app.models.audit import AuditLog
 from app.models.rbac import Role, UserRole
+from app.models.base import utcnow
 from app.models.user import User
 from app.rbac.permissions import PERMISSIONS, ROLES, permissions_for_roles
 from tests.conftest import csrf, make_client, signup
 
 
-def grant(email: str, role_key: str) -> None:
+def grant(email: str, role_key: str, mfa: bool = True) -> None:
+    """Give a role directly in the database. Staff get 2-step verification marked as on."""
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == email))
         role = db.scalar(select(Role).where(Role.key == role_key))
         db.add(UserRole(user_id=user.id, role_id=role.id))
+        if mfa:
+            user.mfa_enabled_at = utcnow()
         db.commit()
 
 
@@ -92,3 +96,10 @@ def test_audit_log_never_stores_passwords(client):
     with SessionLocal() as db:
         for row in db.scalars(select(AuditLog)):
             assert "password" not in str(row.details).lower()
+
+
+def test_staff_without_2_step_verification_cannot_use_admin_tools(client):
+    signup(client, "admin@example.com")
+    grant("admin@example.com", "platform_admin", mfa=False)
+    r = client.get("/api/v1/admin/users")
+    assert r.status_code == 403 and "2-step" in r.json()["detail"]

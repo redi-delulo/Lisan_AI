@@ -12,8 +12,8 @@ Base path: `/api/v1`. In development, interactive docs are at `http://127.0.0.1:
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/signup` | `full_name, email, password, role (student\|parent), preferred_language, learning_language, time_zone` | 201. Starts a session and sends a verification email. Limited per IP. |
-| POST | `/auth/login` | `email, password, client (web\|mobile)` | Same error for wrong email or wrong password. Limited per email and per IP. |
+| POST | `/auth/signup` | `full_name, email, password, role (student\|parent), date_of_birth, guardian_email?, grade_level?, preferred_language, learning_language, time_zone` | 201. Under 13 → 422. 13–17 → `child_student` and a guardian invite is sent. Parents must be 18+. |
+| POST | `/auth/login` | `login` (email or username), `password, client (web\|mobile)` | Same error for an unknown account or wrong password. If 2-step is on, the session is `mfa_pending` until `/auth/mfa/verify`. |
 | POST | `/auth/logout` | — | Revokes the current session |
 | GET | `/auth/me` | — | `{user, csrf_token}` |
 | POST | `/auth/verify-email` | `token` | Single use, 48 h |
@@ -21,6 +21,30 @@ Base path: `/api/v1`. In development, interactive docs are at `http://127.0.0.1:
 | POST | `/auth/forgot-password` | `email` | Always 202 with the same message |
 | POST | `/auth/reset-password` | `token, new_password` | Single use, 1 h. Revokes all sessions. |
 | POST | `/auth/change-password` | `current_password, new_password` | Revokes your other sessions |
+| POST | `/auth/reauth` | `password` | Confirms the password for sensitive changes (valid 10 min) |
+| POST | `/auth/mfa/setup` | — | Returns `secret`, `otpauth_uri`, `qr_svg_data_uri` |
+| POST | `/auth/mfa/enable` | `code` | Returns 8 one-time `recovery_codes` (shown once) |
+| POST | `/auth/mfa/verify` | `code` (app code or recovery code) | Completes a `mfa_pending` sign-in |
+| POST | `/auth/mfa/disable` | `password, code` | Not allowed for staff |
+
+A 403 with header `X-Reauth-Required: 1` means "call `/auth/reauth`, then retry". A 403 with `X-MFA-Setup-Required: 1` means "turn on 2-step verification".
+
+## Family
+
+Needs `family:manage` (parents), a verified email, and an **active link** to the child; anything else returns 404. 🔒 = also needs a recent `/auth/reauth`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/family/children` | Linked children with controls and 7-day activity |
+| POST | `/family/children` | `full_name, username, password, date_of_birth (age 3–17), grade_level?, preferred_language, learning_language` |
+| POST | `/family/invites/accept` | `token`. The parent's verified email must match the invited address. |
+| GET | `/family/children/{id}` | |
+| PATCH | `/family/children/{id}/controls` 🔒 | `ai_chat_enabled, daily_ai_messages (0–200), allowed_start, allowed_end (HH:MM, both or neither), require_tutor_approval, require_booking_approval, clear_hours` |
+| POST | `/family/children/{id}/password` 🔒 | Parent-created accounts only; revokes the child's sessions |
+| POST | `/family/children/{id}/unlink` 🔒 | Not allowed if you are the only guardian of an account you created |
+| GET | `/family/children/{id}/conversations` | |
+| GET | `/family/children/{id}/conversations/{cid}/messages` | Audited |
+| POST | `/family/guardian-invite` | Student side: `guardian_email`. For under-18 students without an active guardian; 3 per hour. |
 
 ## Account
 

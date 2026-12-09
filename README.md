@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a multilingual learning platform. Students practise English, Arabic and Amharic with an AI tutor. Over the coming phases they will also study Ethiopian school subjects (Grades 1–12), prepare for exams, learn Siltigna, and book verified human tutors.
 
-> **Status: Phase 1 (foundation) is done.** Accounts, sign-in, permissions, audit logging and the AI tutor with saved conversations work end to end.
+> **Status: Phases 1–2 are done.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts and parental controls work end to end.
 > Screens for later modules are marked **"Coming soon"** and show no invented data. See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md).
 
 ## What works today
@@ -14,6 +14,8 @@ Lisan AI Tutor is a multilingual learning platform. Students practise English, A
 | Sign up / sign in / sign out | Argon2id passwords, server-side sessions in HTTP-only cookies, CSRF protection |
 | Email verification and password reset | Single-use, expiring links; signing in again revokes old sessions |
 | Roles and permissions (RBAC) | 12 roles, deny by default, all checks on the backend ([matrix](docs/RBAC_PERMISSION_MATRIX.md)) |
+| Students and guardians | Age rules at sign-up, guardian consent by email, parent-created child accounts (username sign-in), My Family portal, parental controls enforced on the server ([details](docs/PARENTAL_CONTROLS.md)) |
+| 2-step verification | Authenticator-app codes and recovery codes; required for staff |
 | Admin portal | Search users, grant or remove roles, enable or disable accounts, read the audit log |
 | AI tutor | English, Arabic and Amharic practice with explanations in English, Amharic or Arabic. Gives structured feedback (correction, explanation, tip, follow-up question), saves history, falls back between Gemini, Groq, OpenRouter and OpenAI, and enforces rate and daily limits |
 | Responsive web app | Desktop navbar and mobile bottom navigation, matching `docs/design/` |
@@ -68,4 +70,4 @@ npm run typecheck && npm run build    # web app
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/DEVELOPMENT_SETUP.md) · [API reference](docs/API_REFERENCE.md) · [RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) · [Security](docs/SECURITY.md) · [AI providers](docs/AI_PROVIDER_INTEGRATION.md) · [Siltigna data](docs/SILTIGNA_DATA_INTEGRATION.md) · [UI design system](docs/UI_DESIGN_SYSTEM.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Changelog](docs/CHANGELOG.md)
+[Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/DEVELOPMENT_SETUP.md) · [API reference](docs/API_REFERENCE.md) · [RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) · [Parental controls](docs/PARENTAL_CONTROLS.md) · [Security](docs/SECURITY.md) · [AI providers](docs/AI_PROVIDER_INTEGRATION.md) · [Siltigna data](docs/SILTIGNA_DATA_INTEGRATION.md) · [UI design system](docs/UI_DESIGN_SYSTEM.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Changelog](docs/CHANGELOG.md)
