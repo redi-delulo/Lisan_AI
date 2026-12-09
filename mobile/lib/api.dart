@@ -1,0 +1,105 @@
+// Lisan API client for the mobile app.
+//
+// - Signs in with {"client": "mobile"}; the server returns an opaque access token.
+// - The token is kept only in secure storage (Keychain / Android Keystore), never in plain preferences.
+// - Every request sends `Authorization: Bearer <token>`; mobile clients need no CSRF header.
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+/// Set at build time: flutter build apk --dart-define=API_BASE_URL=https://api.example.com
+const String apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
+
+class ApiError implements Exception {
+  ApiError(this.status, this.message);
+  final int status;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class Api {
+  Api({http.Client? client, FlutterSecureStorage? storage})
+      : _client = client ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
+
+  final http.Client _client;
+  final FlutterSecureStorage _storage;
+  static const _tokenKey = 'lisan_access_token';
+  String? _token;
+
+  Future<void> loadToken() async => _token = await _storage.read(key: _tokenKey);
+  bool get hasToken => _token != null;
+
+  Future<void> _saveToken(String? token) async {
+    _token = token;
+    if (token == null) {
+      await _storage.delete(key: _tokenKey);
+    } else {
+      await _storage.write(key: _tokenKey, value: token);
+    }
+  }
+
+  Uri _uri(String path) => Uri.parse('$apiBaseUrl/api/v1$path');
+
+  Future<dynamic> request(String method, String path, [Object? body]) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (body != null) headers['Content-Type'] = 'application/json';
+    if (_token != null) headers['Authorization'] = 'Bearer $_token';
+    final req = http.Request(method, _uri(path))..headers.addAll(headers);
+    if (body != null) req.body = jsonEncode(body);
+    late http.Response res;
+    try {
+      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 60)));
+    } catch (_) {
+      throw ApiError(0, 'Could not reach Lisan. Check your internet connection and try again.');
+    }
+    final text = utf8.decode(res.bodyBytes);
+    final data = text.isEmpty ? null : jsonDecode(text);
+    if (res.statusCode >= 400) {
+      if (res.statusCode == 401 && _token != null) await _saveToken(null);
+      final detail = data is Map && data['detail'] is String ? data['detail'] as String : 'Something went wrong (${res.statusCode}).';
+      throw ApiError(res.statusCode, detail);
+    }
+    return data;
+  }
+
+  Future<dynamic> get(String path) => request('GET', path);
+  Future<dynamic> post(String path, [Object? body]) => request('POST', path, body ?? <String, dynamic>{});
+  Future<dynamic> put(String path, Object body) => request('PUT', path, body);
+  Future<dynamic> patch(String path, Object body) => request('PATCH', path, body);
+
+  // --- Auth ---
+  Future<Map<String, dynamic>> login(String login, String password) async {
+    final data = await post('/auth/login', {'login': login, 'password': password, 'client': 'mobile'}) as Map<String, dynamic>;
+    await _saveToken(data['access_token'] as String?);
+    return data['user'] as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> signup(Map<String, dynamic> body) async {
+    await post('/auth/signup', body);
+    // Signup starts a web-style session; sign in again to get a mobile token.
+    return login(body['email'] as String, body['password'] as String);
+  }
+
+  Future<Map<String, dynamic>?> me() async {
+    if (_token == null) return null;
+    try {
+      final data = await get('/auth/me') as Map<String, dynamic>;
+      return data['user'] as Map<String, dynamic>;
+    } on ApiError catch (e) {
+      if (e.status == 401) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await post('/auth/logout');
+    } catch (_) {
+      // Signing out locally still matters if the network is down.
+    }
+    await _saveToken(null);
+  }
+}

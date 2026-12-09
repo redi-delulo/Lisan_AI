@@ -4,7 +4,7 @@
   "deploy": {
     "preDeployCommand": ["alembic upgrade head"],
     "startCommand": "uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers",
-    "healthcheckPath": "/api/v1/health",
+    "healthcheckPath": "/api/v1/health/ready",
     "restartPolicyType": "ON_FAILURE"
   }
 }

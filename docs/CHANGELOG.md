@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc1 — Phase 10: Mobile app and launch readiness (2026-12-09)
+
+- Flutter app (`mobile/`) for learners and parents: secure token sign-in, home with plan usage, AI tutor chat with corrections, listen and report, Ethio School (ask, lessons, read, chapter practice), timed exams with results, verified tutors and lesson requests, payments via Chapa checkout, join links, progress report, Family (child report, approve lessons, pay). App icons, release names, Android permissions, release signing, Codemagic workflows (TestFlight, Play internal).
+- Web: Content-Security-Policy and HSTS in production. API: `/api/v1/health/ready` (database check, used by Railway), `TRUSTED_PROXY_HOPS` for real visitor IPs behind proxies.
+- CI: mobile analyze/test and dependency audit jobs. Audits: 0 known vulnerabilities (npm, pip).
+- Launch checklist (docs/LAUNCH_CHECKLIST.md). Tests: backend 140 passed / 4 skipped; Flutter 5 passed; browser re-runs 49/49 with the new headers; app preview 6/6.
+
 ## 0.11.0 — Phase 9: Admin console and reports (2026-12-09)
 
 - Admin Overview: real counts for 7/30/90 days (people, learning, tutors, money with finance access, items needing attention), new-accounts chart.

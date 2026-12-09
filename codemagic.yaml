@@ -1,0 +1,94 @@
+# Codemagic builds for the Lisan AI Tutor Flutter app (mobile/).
+# Before the first build, in Codemagic:
+#  1. Teams → Integrations → App Store Connect: connect the MeliQ Tech Apple developer team
+#     (an API key). Put its name below in `app_store_connect` (currently a placeholder).
+#  2. Create the iOS app in App Store Connect with bundle ID com.meliqtech.lisanAi.
+#  3. Environment group "lisan_production" with:
+#       API_BASE_URL  = https://<your-api-domain>      (no trailing slash)
+#       WEB_BASE_URL  = https://<your-web-domain>
+#  4. Android: environment group "lisan_android_signing" with the upload keystore
+#     (CM_KEYSTORE base64, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, CM_KEY_PASSWORD), and a Google Play
+#     service account (GCLOUD_SERVICE_ACCOUNT_CREDENTIALS) if you want automatic Play uploads.
+workflows:
+  ios-release:
+    name: iOS → TestFlight
+    max_build_duration: 60
+    working_directory: mobile
+    integrations:
+      app_store_connect: MeliQ Tech App Store Connect   # placeholder: use your integration's name
+    environment:
+      flutter: stable
+      xcode: latest
+      groups:
+        - lisan_production
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.meliqtech.lisanAi
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "mobile-v*"
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze and test
+        script: |
+          flutter analyze
+          flutter test
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --build-number=$PROJECT_BUILD_NUMBER \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define=WEB_BASE_URL=$WEB_BASE_URL \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-release:
+    name: Android → Play internal testing
+    max_build_duration: 60
+    working_directory: mobile
+    environment:
+      flutter: stable
+      groups:
+        - lisan_production
+        - lisan_android_signing
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "mobile-v*"
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze and test
+        script: |
+          flutter analyze
+          flutter test
+      - name: Keystore
+        script: |
+          echo $CM_KEYSTORE | base64 --decode > $CM_BUILD_DIR/mobile/android/app/upload.jks
+          cat > $CM_BUILD_DIR/mobile/android/key.properties <<PROPS
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=upload.jks
+          PROPS
+      - name: Build app bundle
+        script: |
+          flutter build appbundle --release \
+            --build-number=$PROJECT_BUILD_NUMBER \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define=WEB_BASE_URL=$WEB_BASE_URL
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal

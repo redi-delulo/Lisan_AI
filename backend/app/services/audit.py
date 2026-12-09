@@ -6,15 +6,25 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+
 from app.models.audit import AuditLog
 
 _FORBIDDEN_KEYS = {"password", "token", "api_key", "secret", "content"}
 
 
 def client_ip(request: Request | None) -> str | None:
-    if request is None or request.client is None:
+    """The visitor's address. Behind proxies, read X-Forwarded-For from the right, skipping only the
+    number of hops we trust (entries further left can be forged by the client)."""
+    if request is None:
         return None
-    return request.client.host
+    hops = get_settings().trusted_proxy_hops
+    xff = request.headers.get("x-forwarded-for")
+    if hops and xff:
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-hops] if len(parts) >= hops else parts[0]
+    return request.client.host if request.client else None
 
 
 def record(

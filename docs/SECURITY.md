@@ -66,3 +66,10 @@
 - Return links and callbacks are never trusted on their own.
 - Payout account numbers are encrypted at rest, masked everywhere, revealed only to finance (audit-logged); changes need the password and trigger an email.
 - Finance actions need `finance:manage` + staff 2-step verification; nobody processes their own payout; every money action is audit-logged.
+
+## Launch hardening (Phase 10)
+
+- Web: Content-Security-Policy (self only; no third-party scripts, frames or connections), HSTS in production, `X-Frame-Options: DENY`, `nosniff`, strict referrer policy.
+- API: `TRUSTED_PROXY_HOPS` decides how many X-Forwarded-For entries to trust; entries further left (which a client can forge) are ignored.
+- Mobile: token only in Keychain/Keystore, removed on 401 and sign-out; no secrets in the app; payments happen on Chapa's own page.
+- Rate limits are in memory: run one backend replica until a shared store (e.g. Redis) is added.

@@ -67,5 +67,20 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/api/v1/health/ready", tags=["health"])
+def ready() -> JSONResponse:
+    """Readiness for the load balancer: the database must answer. Reveals no details."""
+    from sqlalchemy import text
+
+    from app.core.db import SessionLocal
+
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return JSONResponse({"status": "ready"})
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"status": "database unavailable"}, status_code=503)
+
+
 for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, marketplace.router, payments.router, membership.router, reports.router):
     app.include_router(router, prefix="/api/v1")

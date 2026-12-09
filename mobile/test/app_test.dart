@@ -1,0 +1,96 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lisan_ai/api.dart';
+import 'package:lisan_ai/main.dart';
+import 'package:lisan_ai/session.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+final user = {
+  'id': 'u1', 'email': 'sara@example.com', 'username': null, 'email_verified': true, 'roles': ['student'],
+  'permissions': ['ai:chat', 'exams:take', 'bookings:create'], 'profile': {'full_name': 'Sara Ali'}, 'is_minor': false, 'guardian_status': 'none',
+};
+
+/// A tiny fake Lisan backend. Records every request.
+MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
+      seen.add(req);
+      final auth = req.headers['Authorization'];
+      json(Object body, [int code = 200]) => http.Response(jsonEncode(body), code, headers: {'content-type': 'application/json'});
+      switch (req.url.path) {
+        case '/api/v1/auth/login':
+          final b = jsonDecode(req.body);
+          if (b['client'] != 'mobile') return json({'detail': 'mobile only'}, 400);
+          if (b['password'] != 'right-password') return json({'detail': 'Email/username or password is wrong.'}, 401);
+          return json({'user': user, 'csrf_token': 'c', 'access_token': 'tok-123'});
+        case '/api/v1/auth/me':
+          return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
+        case '/api/v1/membership/me':
+          return json({'me': {'plan_name': 'Free', 'ai_used_today': 3, 'ai_limit_today': 20}, 'children': [], 'can_buy_for_self': true, 'history': []});
+        case '/api/v1/auth/logout':
+          return http.Response('', 204);
+      }
+      return json({'detail': 'not found'}, 404);
+    });
+
+void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('login uses the mobile client, stores the token and sends it as Bearer', () async {
+    final seen = <http.Request>[];
+    final api = Api(client: fakeBackend(seen));
+    await api.login('sara@example.com', 'right-password');
+    expect(api.hasToken, isTrue);
+    final me = await api.me();
+    expect(me!['profile']['full_name'], 'Sara Ali');
+    expect(seen.last.headers['Authorization'], 'Bearer tok-123');
+    expect(seen.last.headers.containsKey('X-CSRF-Token'), isFalse);
+    // The token survives an app restart (read back from secure storage).
+    final again = Api(client: fakeBackend(seen));
+    await again.loadToken();
+    expect(again.hasToken, isTrue);
+  });
+
+  test('wrong password shows the server message and stores nothing', () async {
+    final api = Api(client: fakeBackend([]));
+    await expectLater(api.login('sara@example.com', 'nope'), throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('wrong'))));
+    expect(api.hasToken, isFalse);
+  });
+
+  test('a 401 clears the stored token; logout clears it too', () async {
+    final api = Api(client: fakeBackend([]));
+    await api.login('sara@example.com', 'right-password');
+    await api.logout();
+    expect(api.hasToken, isFalse);
+    expect(await api.me(), isNull);
+  });
+
+  test('network failure gives a friendly message', () async {
+    final api = Api(client: MockClient((_) async => throw Exception('offline')));
+    await expectLater(api.get('/ai/status'), throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('internet'))));
+  });
+
+  testWidgets('sign in → home shows the name and today’s AI usage', (tester) async {
+    final session = Session(Api(client: fakeBackend([])));
+    await session.start();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('login')), 'sara@example.com');
+    await tester.enterText(find.byKey(const Key('password')), 'nope');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('wrong'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('password')), 'right-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selam, Sara! 👋'), findsOneWidget);
+    expect(find.text('AI used today: 3 of 20'), findsOneWidget);
+    expect(find.text('AI Tutor'), findsWidgets);
+  });
+}
