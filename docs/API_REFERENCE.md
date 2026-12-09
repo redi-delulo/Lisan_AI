@@ -154,3 +154,11 @@ Content team:
 - `POST /api/v1/content/chapters/{id}/draft-questions` `{count, kinds, difficulty}` (content:create)
 - `GET/POST /api/v1/content/assessments`, `PATCH /content/assessments/{id}`, `PUT /content/assessments/{id}/questions` `[{question_id, points}]` (content:create)
 - `POST /content/assessments/{id}/publish` and `/archive` (content:publish)
+
+## Phase 7 — Marketplace
+
+Tutor (self): `GET/PUT /api/v1/tutors/me`, `POST /tutors/me/documents` (multipart `kind`, `file`), `PUT /tutors/me/availability`, `POST /tutors/me/submit`.
+Browse (sign-in optional): `GET /api/v1/tutors?subject&language&grade&max_rate`, `GET /tutors/{id}`, `GET /tutors/{id}/open-times?duration&days`.
+Bookings: `POST /api/v1/bookings`, `GET /bookings` (as student and as tutor), `POST /bookings/{id}/accept|decline|complete` (tutor:teach), `PATCH /bookings/{id}/meeting`, `POST /bookings/{id}/cancel` (student), `POST /bookings/{id}/review`.
+Guardian: `GET /api/v1/family/children/{id}/bookings`, `POST /family/bookings/{id}/approve|decline`.
+Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tutors/documents/{id}/file`, `POST /admin/tutors/documents/{id}` `{status}`, `POST /admin/tutors/{id}/review` `{decision, comment, minors_cleared}`, `POST /admin/tutors/reviews/{id}/hide`.

@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content
+from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace
 from app.core.config import get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -67,5 +67,5 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router):
+for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, marketplace.router):
     app.include_router(router, prefix="/api/v1")

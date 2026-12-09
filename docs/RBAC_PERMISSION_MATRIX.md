@@ -64,3 +64,10 @@ Teacher → assigned student and reviewer → assigned content rules arrive with
 ## Phase 6
 
 `exams:take` — student, child_student, teacher, school_teacher (all learner roles). Question and exam authoring reuse `content:create`, review uses `content:review`, publishing exams uses `content:publish`.
+
+## Phase 7
+
+- `tutor:apply` — student, parent, teacher, school_teacher (service also checks 18+ and verified email).
+- `tutor:teach` — teacher (granted automatically when a verifier approves the profile).
+- `bookings:create` — student, child_student, parent, teacher, school_teacher.
+- `tutors:verify` — platform_admin, super_admin (staff permission: needs 2-step verification).

@@ -67,3 +67,7 @@ Result: **12/12 passed**.
 ## Phase 6
 
 `tests/test_exams.py` (15 tests): invalid questions, review by someone else, publish gate, answers hidden until submit, server marking incl. normalised short answers, other users get 404, server time limit, locking/retiring, AI drafts with invented pages rejected, chapter practice, progress, parent view, UTC timestamps.
+
+## Phase 7
+
+`tests/test_marketplace.py` (8 tests): application rules (18+, time zone, languages, documents, availability, background check for minors, children blocked), private documents and audit, approve/self-verify, listing privacy, booking life-cycle (clashes, notice, subject, self-booking, meeting links, completion, reviews), availability in the tutor's time zone, cancel and request caps, child + guardian approval flow, suspension.

@@ -18,7 +18,7 @@ class UploadRejected(Exception):
 
 @dataclass
 class CheckedFile:
-    kind: str           # pdf | docx | txt
+    kind: str           # pdf | docx | txt | jpeg | png
     content_type: str
     suffix: str
     scan_status: str    # clean | not_scanned
@@ -35,7 +35,11 @@ def safe_display_name(name: str) -> str:
     return base[:120]
 
 
-def detect(data: bytes) -> CheckedFile:
+def detect(data: bytes, *, allow_images: bool = False, allow_text: bool = True) -> CheckedFile:
+    if data.startswith(b"\xff\xd8\xff") or data.startswith(b"\x89PNG\r\n\x1a\n"):
+        if not allow_images:
+            raise UploadRejected("Unsupported file type. Please upload a PDF, Word (.docx) or UTF-8 text file.")
+        return CheckedFile("jpeg", "image/jpeg", ".jpg", "not_scanned") if data[:1] == b"\xff" else CheckedFile("png", "image/png", ".png", "not_scanned")
     if data.startswith(b"%PDF-"):
         return CheckedFile("pdf", "application/pdf", ".pdf", "not_scanned")
     if data.startswith(b"PK\x03\x04"):
@@ -51,6 +55,8 @@ def detect(data: bytes) -> CheckedFile:
         except zipfile.BadZipFile:
             raise UploadRejected("The file is damaged.") from None
         return CheckedFile("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx", "not_scanned")
+    if not allow_text:
+        raise UploadRejected("Unsupported file type. Please upload a PDF, JPG or PNG file.")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -90,13 +96,14 @@ def clamav_scan(data: bytes) -> str | None:
     raise OSError(f"unexpected clamd reply: {reply[:80]}")
 
 
-def validate_upload(data: bytes) -> CheckedFile:
+def validate_upload(data: bytes, *, allow_images: bool = False, allow_text: bool = True, max_mb: int | None = None) -> CheckedFile:
     settings = get_settings()
     if not data:
         raise UploadRejected("The file is empty.")
-    if len(data) > settings.max_upload_mb * 1024 * 1024:
-        raise UploadRejected(f"The file is larger than {settings.max_upload_mb} MB.")
-    checked = detect(data)
+    limit = max_mb or settings.max_upload_mb
+    if len(data) > limit * 1024 * 1024:
+        raise UploadRejected(f"The file is larger than {limit} MB.")
+    checked = detect(data, allow_images=allow_images, allow_text=allow_text)
     if checked.kind == "pdf":
         check_pdf_active_content(data)
     if settings.clamav_host:

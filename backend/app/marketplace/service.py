@@ -1,0 +1,95 @@
+"""Booking rules: availability windows in the tutor's time zone, clashes, notice, expiry."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.models.base import as_utc, utcnow
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilitySlot, Booking, TutorProfile
+
+DURATIONS = (30, 60, 90, 120)
+STEP_MINUTES = 30
+
+
+def zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("UTC")
+
+
+def valid_zone(name: str) -> bool:
+    try:
+        ZoneInfo(name)
+        return True
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+
+
+def slots_of(db: Session, tutor: TutorProfile) -> list[AvailabilitySlot]:
+    return list(db.scalars(select(AvailabilitySlot).where(AvailabilitySlot.tutor_profile_id == tutor.id)))
+
+
+def inside_availability(slots: list[AvailabilitySlot], tz: ZoneInfo, start: datetime, end: datetime) -> bool:
+    """The whole lesson must sit inside one weekly window, on one local day."""
+    ls, le = start.astimezone(tz), end.astimezone(tz)
+    if ls.date() != le.date() and not (le.hour == 0 and le.minute == 0 and le.date() == ls.date() + timedelta(days=1)):
+        return False
+    s_min = ls.hour * 60 + ls.minute
+    e_min = s_min + int((end - start).total_seconds() // 60)
+    return any(sl.weekday == ls.weekday() and sl.start_minute <= s_min and e_min <= sl.end_minute for sl in slots)
+
+
+def clashes(db: Session, *, tutor_id: str | None = None, student_id: str | None = None, start: datetime, end: datetime, ignore: str | None = None) -> bool:
+    cond = [Booking.status.in_(OPEN_BOOKING_STATUSES), Booking.start_at < end, Booking.end_at > start]
+    if tutor_id:
+        cond.append(Booking.tutor_profile_id == tutor_id)
+    if student_id:
+        cond.append(Booking.student_user_id == student_id)
+    if ignore:
+        cond.append(Booking.id != ignore)
+    return db.scalar(select(Booking.id).where(and_(*cond)).limit(1)) is not None
+
+
+def notice_window() -> tuple[datetime, datetime]:
+    s = get_settings()
+    now = utcnow()
+    return now + timedelta(hours=s.booking_min_notice_hours), now + timedelta(days=s.booking_max_days_ahead)
+
+
+def open_times(db: Session, tutor: TutorProfile, duration: int, days: int = 14) -> list[datetime]:
+    """Start times (UTC) the student could request, every 30 minutes, inside availability, without clashes."""
+    tz = zone(tutor.time_zone)
+    slots = slots_of(db, tutor)
+    earliest, latest = notice_window()
+    horizon = min(latest, utcnow() + timedelta(days=days))
+    busy = [(as_utc(b.start_at), as_utc(b.end_at)) for b in db.scalars(
+        select(Booking).where(Booking.tutor_profile_id == tutor.id, Booking.status.in_(OPEN_BOOKING_STATUSES), Booking.end_at > earliest))]
+    out: list[datetime] = []
+    day = earliest.astimezone(tz).date()
+    while datetime.combine(day, datetime.min.time(), tz) < horizon:
+        for sl in (s for s in slots if s.weekday == day.weekday()):
+            m = sl.start_minute
+            while m + duration <= sl.end_minute:
+                start = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=m)
+                start_utc = start.astimezone(timezone.utc)
+                end_utc = start_utc + timedelta(minutes=duration)
+                if earliest <= start_utc <= horizon and not any(s < end_utc and e > start_utc for s, e in busy):
+                    out.append(start_utc)
+                m += STEP_MINUTES
+        day += timedelta(days=1)
+    return sorted(set(out))
+
+
+def price_for(tutor: TutorProfile, duration: int) -> int:
+    return round(tutor.hourly_rate * duration / 60)
+
+
+def expire_stale(db: Session, booking: Booking) -> None:
+    """Requests nobody answered before the lesson time can't happen any more."""
+    if booking.status in ("pending_guardian", "requested") and as_utc(booking.start_at) <= utcnow():
+        booking.status, booking.status_reason = "expired", "No answer before the lesson time."

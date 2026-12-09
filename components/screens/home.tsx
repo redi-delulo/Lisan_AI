@@ -153,7 +153,7 @@ export function HomeScreen() {
 
         {/* Feature strip */}
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." soon />
+          <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." />
           <Feature icon={<Trophy />} title="International Competitions" text="Math, science, English and coding." soon />
           <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
           <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help, chapter by chapter." />
@@ -259,27 +259,6 @@ export function LearnScreen() {
           </Card>
         ))}
       </div>
-    </div>
-  )
-}
-
-export function TutorsScreen() {
-  return (
-    <div>
-      <h1 className="text-3xl font-black text-[var(--navy)]">Find Tutors</h1>
-      <p className="mt-1 font-semibold text-[var(--text-secondary)]">1-on-1 lessons with verified, qualified teachers.</p>
-      <Card className="mt-5">
-        <EmptyState
-          title="The tutor marketplace is opening soon"
-          text="Every tutor will be identity- and qualification-checked before they appear here. Lessons for children will need parent approval."
-          action={
-            <div className="flex flex-wrap justify-center gap-3">
-              <Link href="/ai-tutor" className="btn-primary inline-flex items-center px-6">Practise with AI now</Link>
-              <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Safety first</span>
-            </div>
-          }
-        />
-      </Card>
     </div>
   )
 }

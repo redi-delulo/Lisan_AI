@@ -51,3 +51,10 @@
 - Optional ClamAV scan (`CLAMAV_HOST`); `REQUIRE_MALWARE_SCAN` makes it mandatory. Unscanned files are marked `not_scanned` in the workspace.
 - Stored under random keys outside the web root; display names are sanitised. Students download only via an authorised endpoint and only when the licence allows it.
 - Unlicensed or unpublished textbooks are never shown to students or used by the AI.
+
+## Marketplace (Phase 7)
+
+- Tutor documents are private: served only to verifiers (`tutors:verify`, which needs staff 2-step verification), with `Cache-Control: no-store`, a sandboxing CSP and `nosniff`; every view is audit-logged.
+- Only approved tutors are listed; children only see tutors cleared after an accepted background check; a child's request is hidden from the tutor until a guardian approves.
+- Tutors see a student's first name only. Meeting links must be `https://` and open with `noopener noreferrer nofollow`.
+- Booking abuse limits: 5 pending requests per student, 10 per hour; no double-booking.

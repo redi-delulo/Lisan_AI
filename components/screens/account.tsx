@@ -93,6 +93,9 @@ export function ProfileScreen() {
       <Card className="space-y-3">
         {user.permissions.includes("family:manage") && <Link href="/family" className="btn-primary flex items-center justify-center gap-2"><Users className="h-5 w-5" /> My Family — children and controls</Link>}
         {["content:create", "content:review", "curriculum:manage"].some((p) => user.permissions.includes(p)) && <Link href="/content" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> School content (textbooks & lessons)</Link>}
+        {user.permissions.includes("bookings:create") && <Link href="/bookings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My lessons with tutors</Link>}
+        {(user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach")) && <Link href="/teach" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Teach on Lisan</Link>}
+        {user.permissions.includes("tutors:verify") && <Link href="/tutor-verification" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Tutor verification</Link>}
         {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Siltigna content review</Link>}
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>
         <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>

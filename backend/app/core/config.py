@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # --- Security policy ----------------------------------------------------
     require_staff_mfa: bool = True          # administrative permissions need 2-step verification
     reauth_window_minutes: int = 10         # sensitive parent settings need a recent password check
+    booking_min_notice_hours: int = 2
+    booking_max_days_ahead: int = 60
     min_self_signup_age: int = 13           # younger children are created by a parent
     adult_age: int = 18
 

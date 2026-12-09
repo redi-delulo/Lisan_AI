@@ -28,6 +28,10 @@ PERMISSIONS: dict[str, str] = {
     "profile:update_own": "Update own profile",
     # AI tutor
     "ai:chat": "Use the AI tutor",
+    "tutor:apply": "Apply to teach on the marketplace (adults only, checked by the service)",
+    "tutor:teach": "Manage own tutor availability and answer booking requests (verified tutors)",
+    "tutors:verify": "Check tutor documents and approve, reject or suspend tutors",
+    "bookings:create": "Request lessons with verified tutors",
     "exams:take": "Take published quizzes, mock exams and chapter practice; see own results",
     # Family (resource-level: only children with an ACTIVE link to this guardian)
     "family:manage": "Create and link child accounts, set parental controls, view linked children's learning activity",
@@ -66,13 +70,13 @@ class RoleDef:
 
 
 _BASE_ACCOUNT = frozenset({"profile:read_own", "profile:update_own"})
-_BASE_LEARNER = _BASE_ACCOUNT | {"ai:chat", "content:suggest", "exams:take"}
+_BASE_LEARNER = _BASE_ACCOUNT | {"ai:chat", "content:suggest", "exams:take", "bookings:create", "tutor:apply"}
 
 ROLES: dict[str, RoleDef] = {
     "student": RoleDef("Student", "Learner account", _BASE_LEARNER),
-    "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat", "exams:take"}),
-    "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage", "content:suggest"}),
-    "teacher": RoleDef("Teacher / Freelancer", "Marketplace tutor", _BASE_LEARNER),
+    "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat", "exams:take", "bookings:create"}),
+    "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage", "content:suggest", "bookings:create", "tutor:apply"}),
+    "teacher": RoleDef("Teacher / Freelancer", "Verified marketplace tutor (granted when a verifier approves the profile)", _BASE_LEARNER | {"tutor:teach"}),
     "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER | {"content:create"}),
     "content_contributor": RoleDef("Content Contributor", "Creates draft content", _BASE_ACCOUNT | {"content:create", "content:suggest"}),
     "curriculum_reviewer": RoleDef(
@@ -92,7 +96,7 @@ ROLES: dict[str, RoleDef] = {
         _BASE_ACCOUNT | {
             "users:read", "users:update", "roles:assign", "audit:read",
             "ai_providers:read", "ai_providers:manage",
-            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage",
+            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify",
         },
         True,
     ),
@@ -105,7 +109,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 # Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
     "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
-    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage",
+    "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify",
     "finance:read", "finance:manage", "support:read_accounts",
 })
 

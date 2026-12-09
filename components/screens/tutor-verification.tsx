@@ -1,0 +1,92 @@
+"use client"
+
+/** Tutor verification for staff (tutors:verify): check documents, approve, reject or suspend. */
+import { useCallback, useEffect, useState } from "react"
+import { ExternalLink } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { LANG_NAMES, money } from "@/components/screens/tutors"
+import { AdminTutor, api, ApiError } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+function errorText(e: unknown) {
+  if (e instanceof ApiError) return e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page to do this." : e.message
+  return "Something went wrong."
+}
+
+const KIND: Record<string, string> = { id_document: "Identity document", qualification: "Qualification", background_check: "Background check" }
+
+export function TutorVerificationScreen() {
+  const { can } = useAuth()
+  const [status, setStatus] = useState("submitted")
+  const [list, setList] = useState<AdminTutor[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const load = useCallback(() => { setList(null); api.adminTutors(status || undefined).then(setList).catch((e) => setError(errorText(e))) }, [status])
+  useEffect(load, [load])
+  if (!can("tutors:verify")) return <EmptyState title="Not available" text="This page is for the tutor verification team." />
+
+  async function act(fn: () => Promise<unknown>, done: string) {
+    setError(null)
+    setMsg(null)
+    try { await fn(); setMsg(done); load() } catch (e) { setError(errorText(e)) }
+  }
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-3xl font-black text-[var(--navy)]">Tutor verification</h1>
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"]].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={status === k} onClick={() => setStatus(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", status === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
+        ))}
+      </div>
+      {error && <ErrorState message={error} />}
+      {msg && <SuccessState message={msg} />}
+      {!list ? <LoadingState /> : list.length === 0 ? <Card><EmptyState title="Nothing here" text="No tutor profiles with this status." /></Card> : list.map((t) => <TutorReviewCard key={t.id} t={t} act={act} />)}
+    </div>
+  )
+}
+
+function TutorReviewCard({ t, act }: { t: AdminTutor; act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
+  const [minors, setMinors] = useState(t.minors_cleared)
+  const [comment, setComment] = useState("")
+  const bgOk = t.documents.some((d) => d.kind === "background_check" && d.status === "accepted")
+  const idOk = t.documents.some((d) => d.kind === "id_document" && d.status === "accepted")
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-black text-[var(--navy)]">{t.name}</h2>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t.email} · born {t.date_of_birth ?? "—"} · {t.time_zone} · {money(t.hourly_rate, t.currency)}/h</p>
+        </div>
+        {t.submitted_at && <span className="text-xs font-bold text-[var(--text-secondary)]">Sent {new Date(t.submitted_at).toLocaleString()}</span>}
+      </div>
+      <p className="font-bold text-[var(--navy)]" dir="auto">{t.headline}</p>
+      <p className="whitespace-pre-wrap text-sm text-[var(--navy)]" dir="auto">{t.bio}</p>
+      <p className="text-xs font-bold text-[var(--text-secondary)]">{t.subjects.join(", ")} · {t.languages.map((l) => LANG_NAMES[l] ?? l).join(", ")}{t.grades.length > 0 && ` · Grades ${t.grades.join(", ")}`} · {t.availability.length} weekly time windows{t.wants_to_teach_minors && " · wants to teach under-18s"}</p>
+      <div className="space-y-2">
+        {t.documents.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)]">No documents uploaded.</p>}
+        {t.documents.map((d) => (
+          <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] p-2 text-sm">
+            <span className="font-bold text-[var(--navy)]">{KIND[d.kind]}</span>
+            <a href={api.tutorDocumentUrl(d.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--orange-dark)] underline">{d.file_name} <ExternalLink className="h-3.5 w-3.5" /></a>
+            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", d.status === "accepted" ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : d.status === "rejected" ? "bg-red-50 text-[var(--error)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>{d.status}</span>
+            <span className="ml-auto flex gap-1">
+              <button type="button" onClick={() => void act(() => api.decideTutorDocument(d.id, "accepted"), "Document accepted.")} className="btn-secondary min-h-0 px-2 py-1 text-xs">Accept</button>
+              <button type="button" onClick={() => void act(() => api.decideTutorDocument(d.id, "rejected"), "Document rejected.")} className="btn-secondary min-h-0 px-2 py-1 text-xs text-[var(--error)]">Reject</button>
+            </span>
+          </div>
+        ))}
+        <p className="text-xs font-semibold text-[var(--text-muted)]">Opening a document is recorded in the audit log.</p>
+      </div>
+      <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]"><input type="checkbox" checked={minors} disabled={!bgOk} onChange={(e) => setMinors(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" /> Cleared to teach students under 18 {!bgOk && <span className="font-semibold text-[var(--text-muted)]">(accept a background check first)</span>}</label>
+      <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={2000} placeholder="Message to the tutor (required to reject or suspend)" aria-label="Message to the tutor" className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
+      <div className="flex flex-wrap gap-2">
+        {t.status === "submitted" && <button type="button" disabled={!idOk} onClick={() => void act(() => api.reviewTutorApplication(t.id, { decision: "approve", comment, minors_cleared: minors }), `${t.name} is now live.`)} className="btn-primary min-h-0 px-4 py-2 text-sm">Approve</button>}
+        {(t.status === "submitted" || t.status === "draft") && <button type="button" disabled={!comment.trim()} onClick={() => void act(() => api.reviewTutorApplication(t.id, { decision: "reject", comment, minors_cleared: false }), "Sent back for changes.")} className="btn-secondary min-h-0 px-4 py-2 text-sm">Needs changes</button>}
+        {t.status === "approved" && <button type="button" disabled={!comment.trim()} onClick={() => { if (window.confirm("Suspend this tutor? Their open lessons will be cancelled.")) void act(() => api.reviewTutorApplication(t.id, { decision: "suspend", comment, minors_cleared: false }), "Suspended.") }} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">Suspend</button>}
+      </div>
+    </Card>
+  )
+}

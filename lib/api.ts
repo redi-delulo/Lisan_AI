@@ -250,6 +250,16 @@ export type QuestionInput = { grade_subject_id: string; chapter_id?: string | nu
 export type AssessmentInfo = { id: string; grade_subject_id: string; grade_subject: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean; status: "draft" | "published" | "archived"; created_by: string | null; published_at: string | null; items: Array<{ question_id: string; points: number; stem: string; kind: string; review_status: string }>; max_score: number }
 export type AssessmentInput = { grade_subject_id: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean }
 
+// --- Marketplace (Phase 7) ---
+export type Slot = { weekday: number; start_minute: number; end_minute: number }
+export type TutorDocument = { id: string; kind: "id_document" | "qualification" | "background_check"; file_name: string; status: "pending" | "accepted" | "rejected"; created_at: string }
+export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[] }
+export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
+export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number }
+export type TutorDetail = TutorCard & { recent_reviews: Array<{ rating: number; comment: string; student: string; created_at: string }> }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: string; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null }
+export type AdminTutor = MyTutor & { user_id: string; name: string; email: string | null; submitted_at: string | null }
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   const isForm = typeof FormData !== "undefined" && body instanceof FormData
@@ -423,6 +433,33 @@ export const api = {
   setAssessmentQuestions: (id: string, items: Array<{ question_id: string; points: number }>) => request<AssessmentInfo>("PUT", `/content/assessments/${encodeURIComponent(id)}/questions`, items),
   publishAssessment: (id: string) => request<AssessmentInfo>("POST", `/content/assessments/${encodeURIComponent(id)}/publish`),
   archiveAssessment: (id: string) => request<AssessmentInfo>("POST", `/content/assessments/${encodeURIComponent(id)}/archive`),
+
+  // Marketplace
+  tutors: (f: { subject?: string; language?: string; grade?: number; max_rate?: number } = {}) => {
+    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== 0).map(([k, v]) => [k, String(v)])).toString()
+    return request<TutorCard[]>("GET", `/tutors${q ? `?${q}` : ""}`)
+  },
+  tutor: (id: string) => request<TutorDetail>("GET", `/tutors/${encodeURIComponent(id)}`),
+  tutorOpenTimes: (id: string, duration: number) => request<string[]>("GET", `/tutors/${encodeURIComponent(id)}/open-times?duration=${duration}&days=14`),
+  myTutor: () => request<MyTutor | null>("GET", "/tutors/me"),
+  saveMyTutor: (body: TutorInput) => request<MyTutor>("PUT", "/tutors/me", body),
+  uploadTutorDocument: (kind: TutorDocument["kind"], file: File) => { const f = new FormData(); f.append("kind", kind); f.append("file", file); return request<TutorDocument>("POST", "/tutors/me/documents", f) },
+  setAvailability: (slots: Slot[]) => request<MyTutor>("PUT", "/tutors/me/availability", slots),
+  submitTutor: () => request<MyTutor>("POST", "/tutors/me/submit"),
+  bookings: () => request<Booking[]>("GET", "/bookings"),
+  createBooking: (body: { tutor_id: string; start_at: string; duration_minutes: number; subject: string; note: string }) => request<Booking>("POST", "/bookings", body),
+  acceptBooking: (id: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/accept`),
+  declineBooking: (id: string, reason: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/decline`, { reason }),
+  cancelBooking: (id: string, reason: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/cancel`, { reason }),
+  completeBooking: (id: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/complete`),
+  setMeeting: (id: string, meeting_url: string) => request<Booking>("PATCH", `/bookings/${encodeURIComponent(id)}/meeting`, { meeting_url }),
+  reviewTutor: (id: string, rating: number, comment: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/review`, { rating, comment }),
+  childBookings: (childId: string) => request<Booking[]>("GET", `/family/children/${encodeURIComponent(childId)}/bookings`),
+  decideChildBooking: (id: string, decision: "approve" | "decline", reason = "") => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/${decision}`, { reason }),
+  adminTutors: (status?: string) => request<AdminTutor[]>("GET", `/admin/tutors${status ? `?status=${status}` : ""}`),
+  decideTutorDocument: (id: string, status: "accepted" | "rejected") => request<TutorDocument>("POST", `/admin/tutors/documents/${encodeURIComponent(id)}`, { status }),
+  reviewTutorApplication: (id: string, body: { decision: "approve" | "reject" | "suspend"; comment: string; minors_cleared: boolean }) => request<AdminTutor>("POST", `/admin/tutors/${encodeURIComponent(id)}/review`, body),
+  tutorDocumentUrl: (id: string) => `${BASE}/admin/tutors/documents/${encodeURIComponent(id)}/file`,
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

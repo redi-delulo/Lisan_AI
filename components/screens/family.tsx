@@ -12,9 +12,10 @@ import { ArrowLeft, ClipboardCheck, Clock, KeyRound, Lock, MessageCircle, Plus, 
 
 import { useAuth } from "@/components/auth-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { BookingSummary } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
-import { api, ApiError, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
+import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 function errorText(e: unknown) {
@@ -209,13 +210,13 @@ function AddChild({ onCreated, onCancel }: { onCreated: (c: Child) => void; onCa
 }
 
 function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; onBack: () => void; onChanged: (c: Child) => void; onRemoved: () => void }) {
-  const [tab, setTab] = useState<"controls" | "activity" | "exams" | "account">("controls")
+  const [tab, setTab] = useState<"controls" | "activity" | "exams" | "lessons" | "account">("controls")
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All children</button>
       <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["exams", "Exam results", ClipboardCheck], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
+        {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["exams", "Exam results", ClipboardCheck], ["lessons", "Tutor lessons", Users], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", tab === key ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
             <Icon className="h-4 w-4" /> {label}
           </button>
@@ -224,6 +225,7 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
       {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
       {tab === "activity" && <ActivityPanel child={child} />}
       {tab === "exams" && <ChildExams child={child} />}
+      {tab === "lessons" && <ChildLessons child={child} />}
       {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}
     </div>
   )
@@ -299,11 +301,43 @@ function ControlsPanel({ child, onSaved }: { child: Child; onSaved: (c: ParentCo
             </div>
           )}
         </div>
-        <Toggle label="I must approve human tutors" hint="Used when the tutor marketplace opens." checked={c.require_tutor_approval} onChange={(v) => setC({ ...c, require_tutor_approval: v })} />
-        <Toggle label="I must approve paid bookings" hint="Used when payments open." checked={c.require_booking_approval} onChange={(v) => setC({ ...c, require_booking_approval: v })} />
+        <Toggle label="I must approve human tutors" hint="Your child's lesson requests wait for your approval before the tutor sees them." checked={c.require_tutor_approval} onChange={(v) => setC({ ...c, require_tutor_approval: v })} />
+        <Toggle label="I must approve paid bookings" hint="Applies to every booking (payments open soon)." checked={c.require_booking_approval} onChange={(v) => setC({ ...c, require_booking_approval: v })} />
         <SubmitButton busy={busy}>Save settings</SubmitButton>
       </form>
     </Card>
+  )
+}
+
+function ChildLessons({ child }: { child: Child }) {
+  const [list, setList] = useState<Booking[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const load = useCallback(() => { api.childBookings(child.id).then(setList).catch((e) => setError(errorText(e))) }, [child.id])
+  useEffect(load, [load])
+  async function decide(b: Booking, decision: "approve" | "decline") {
+    const reason = decision === "decline" ? window.prompt("Reason (optional, shown to your child)") : ""
+    if (reason === null) return
+    setError(null)
+    try { await api.decideChildBooking(b.id, decision, reason); setMsg(decision === "approve" ? "Approved. The tutor can now accept the lesson." : "Declined."); load() } catch (e) { setError(errorText(e)) }
+  }
+  if (!list) return error ? <ErrorState message={error} /> : <LoadingState />
+  return (
+    <div className="space-y-3">
+      {error && <ErrorState message={error} />}
+      {msg && <SuccessState message={msg} />}
+      {list.length === 0 && <Card><EmptyState title="No tutor lessons" text={`When ${child.full_name} requests a lesson with a tutor, you approve it here first (you can change this in Controls).`} /></Card>}
+      {list.map((b) => (
+        <BookingSummary key={b.id} b={b}>
+          {b.needs_guardian && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void decide(b, "approve")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">Approve</button>
+              <button type="button" onClick={() => void decide(b, "decline")} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">Decline</button>
+            </div>
+          )}
+        </BookingSummary>
+      ))}
+    </div>
   )
 }
 

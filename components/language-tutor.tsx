@@ -21,7 +21,11 @@ import { ReviewScreen } from "@/components/screens/review"
 import { SiltignaScreen } from "@/components/screens/siltigna"
 import { ContentScreen } from "@/components/screens/content"
 import { ExamsScreen } from "@/components/screens/exams"
-import { AboutScreen, HomeScreen, LearnScreen, PricingScreen, TutorsScreen } from "@/components/screens/home"
+import { AboutScreen, HomeScreen, LearnScreen, PricingScreen } from "@/components/screens/home"
+import { BookingsScreen } from "@/components/screens/bookings"
+import { TeachScreen } from "@/components/screens/teach"
+import { TutorVerificationScreen } from "@/components/screens/tutor-verification"
+import { TutorsScreen } from "@/components/screens/tutors"
 import { SchoolScreen } from "@/components/screens/school"
 import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
 
@@ -34,6 +38,9 @@ const SCREENS: Record<string, ScreenDef> = {
   learn: { nav: "learn", render: () => <LearnScreen /> },
   school: { nav: "school", render: () => <SchoolScreen /> },
   exams: { nav: "school", auth: true, render: () => <ExamsScreen /> },
+  bookings: { nav: "tutors", auth: true, render: () => <BookingsScreen /> },
+  teach: { nav: "tutors", auth: true, render: () => <TeachScreen /> },
+  "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
   "ai-tutor": { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
   chat: { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
   tutors: { nav: "tutors", render: () => <TutorsScreen /> },

@@ -1,0 +1,726 @@
+"""Teacher marketplace API.
+
+- /tutors/me…      a person applying to teach, and approved tutors managing their profile
+- /tutors…         browsing approved tutors and their open times
+- /bookings…       students request lessons; tutors accept, decline, complete
+- /admin/tutors…   verifiers check documents and approve, reject or suspend tutors
+
+Guardian approval of a child's booking lives in the family router.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.schemas import StrictModel
+from app.core.db import get_db
+from app.core.rate_limit import limiter
+from app.marketplace.service import (
+    DURATIONS, clashes, expire_stale, inside_availability, notice_window, open_times, price_for, slots_of, valid_zone, zone,
+)
+from app.models.base import as_utc, utcnow
+from app.models.family import ParentChildLink
+from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, TutorProfile, TutorReview
+from app.models.rbac import Role, UserRole
+from app.models.school import StoredFile
+from app.models.user import User
+from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
+from app.school.uploads import UploadRejected, safe_display_name, validate_upload
+from app.services import audit, family
+from app.services.mailer import send_email
+from app.services.storage import get_storage
+
+router = APIRouter(tags=["marketplace"])
+
+LANGS = {"en": "English", "am": "Amharic", "ar": "Arabic", "om": "Afaan Oromo", "ti": "Tigrinya", "so": "Somali", "sil": "Siltigna"}
+
+
+def _notify(user: User | None, subject: str, text: str) -> None:
+    if user is not None and user.email:
+        send_email(user.email, subject, text + "\n\n— Lisan AI Tutor")
+
+
+def _first_name(user: User) -> str:
+    return (user.profile.full_name.split() or ["Student"])[0]
+
+
+# =============================================================================================
+# Applying to teach / managing my tutor profile
+# =============================================================================================
+class TutorIn(StrictModel):
+    headline: str = Field(min_length=10, max_length=200)
+    bio: str = Field(min_length=50, max_length=4000)
+    subjects: list[str] = Field(min_length=1, max_length=10)
+    languages: list[str] = Field(min_length=1, max_length=7)
+    grades: list[int] = Field(default_factory=list, max_length=12)
+    hourly_rate: int = Field(ge=0, le=100000)
+    time_zone: str = Field(default="Africa/Addis_Ababa", max_length=64)
+    date_of_birth: date
+    wants_to_teach_minors: bool = False
+
+    @field_validator("subjects")
+    @classmethod
+    def _subjects(cls, v: list[str]) -> list[str]:
+        out = [s.strip() for s in v if s.strip()]
+        if not out or any(len(s) > 60 for s in out):
+            raise ValueError("Each subject must be 1–60 characters.")
+        return list(dict.fromkeys(out))
+
+    @field_validator("languages")
+    @classmethod
+    def _langs(cls, v: list[str]) -> list[str]:
+        if any(x not in LANGS for x in v):
+            raise ValueError("Unknown language.")
+        return list(dict.fromkeys(v))
+
+    @field_validator("grades")
+    @classmethod
+    def _grades(cls, v: list[int]) -> list[int]:
+        if any(not 1 <= g <= 12 for g in v):
+            raise ValueError("Grades are 1–12.")
+        return sorted(set(v))
+
+
+class DocumentOut(BaseModel):
+    id: str
+    kind: str
+    file_name: str
+    status: str
+    created_at: datetime
+
+
+class SlotIO(StrictModel):
+    weekday: int = Field(ge=0, le=6)
+    start_minute: int = Field(ge=0, le=1440)
+    end_minute: int = Field(ge=0, le=1440)
+
+
+class MyTutorOut(BaseModel):
+    id: str
+    status: str
+    headline: str
+    bio: str
+    subjects: list[str]
+    languages: list[str]
+    grades: list[int]
+    hourly_rate: int
+    currency: str
+    time_zone: str
+    date_of_birth: date | None
+    wants_to_teach_minors: bool
+    minors_cleared: bool
+    review_comment: str
+    documents: list[DocumentOut]
+    availability: list[SlotIO]
+
+
+def _doc_out(db: Session, d: TutorDocument) -> DocumentOut:
+    f = db.get(StoredFile, d.file_id)
+    return DocumentOut(id=d.id, kind=d.kind, file_name=f.original_name if f else "", status=d.status, created_at=as_utc(d.created_at))
+
+
+def _my_out(db: Session, t: TutorProfile) -> MyTutorOut:
+    docs = db.scalars(select(TutorDocument).where(TutorDocument.tutor_profile_id == t.id).order_by(TutorDocument.created_at)).all()
+    slots = sorted(slots_of(db, t), key=lambda s: (s.weekday, s.start_minute))
+    return MyTutorOut(id=t.id, status=t.status, headline=t.headline, bio=t.bio, subjects=t.subjects, languages=t.languages, grades=t.grades,
+                      hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone, date_of_birth=t.date_of_birth,
+                      wants_to_teach_minors=t.wants_to_teach_minors, minors_cleared=t.minors_cleared, review_comment=t.review_comment,
+                      documents=[_doc_out(db, d) for d in docs],
+                      availability=[SlotIO(weekday=s.weekday, start_minute=s.start_minute, end_minute=s.end_minute) for s in slots])
+
+
+def _applicant(ctx: AuthContext = Depends(require_permission("tutor:apply"))) -> AuthContext:
+    if ctx.user.email is None or ctx.user.email_verified_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email before applying to teach.")
+    return ctx
+
+
+def _my_profile(db: Session, user_id: str) -> TutorProfile:
+    t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user_id))
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You have not started a tutor application yet.")
+    return t
+
+
+@router.get("/tutors/me", response_model=MyTutorOut | None)
+def my_tutor(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> MyTutorOut | None:
+    t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == ctx.user.id))
+    return _my_out(db, t) if t else None
+
+
+@router.put("/tutors/me", response_model=MyTutorOut)
+def save_my_tutor(body: TutorIn, request: Request, ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> MyTutorOut:
+    if family.age_of(body.date_of_birth) < 18 or family.is_minor(db, ctx.user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You must be 18 or older to teach on Lisan.")
+    if not valid_zone(body.time_zone):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown time zone.")
+    t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == ctx.user.id))
+    if t is None:
+        t = TutorProfile(user_id=ctx.user.id)
+        db.add(t)
+    if t.status == "suspended":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is suspended. Please contact support.")
+    was_live = t.status == "approved"
+    for k, v in body.model_dump().items():
+        setattr(t, k, v)
+    if was_live:
+        # Public profile changes need a fresh check. Existing bookings are not affected.
+        t.status, t.submitted_at = "submitted", utcnow()
+        audit.record(db, "tutor.profile_changed_after_approval", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request)
+    db.commit()
+    return _my_out(db, t)
+
+
+@router.post("/tutors/me/documents", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+async def upload_document(request: Request, kind: Literal["id_document", "qualification", "background_check"] = Form(...), file: UploadFile = File(...),
+                          ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> DocumentOut:
+    t = _my_profile(db, ctx.user.id)
+    if not limiter.hit(f"tutordoc:{ctx.user.id}", 20, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many uploads. Please try again later.")
+    data = await file.read(10 * 1024 * 1024 + 1)
+    try:
+        checked = validate_upload(data, allow_images=True, allow_text=False, max_mb=10)
+    except UploadRejected as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+    key = get_storage().save(data, checked.suffix)
+    stored = StoredFile(storage_key=key, original_name=safe_display_name(file.filename or "document"), content_type=checked.content_type,
+                        size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), scan_status=checked.scan_status, uploaded_by=ctx.user.id)
+    db.add(stored)
+    db.flush()
+    doc = TutorDocument(tutor_profile_id=t.id, kind=kind, file_id=stored.id)
+    db.add(doc)
+    audit.record(db, "tutor.document_uploaded", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request, details={"kind": kind})
+    db.commit()
+    return _doc_out(db, doc)
+
+
+@router.post("/tutors/me/submit", response_model=MyTutorOut)
+def submit_application(request: Request, ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> MyTutorOut:
+    t = _my_profile(db, ctx.user.id)
+    if t.status not in ("draft", "rejected"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Your application is already being checked or is live.")
+    kinds = set(db.scalars(select(TutorDocument.kind).where(TutorDocument.tutor_profile_id == t.id, TutorDocument.status != "rejected")))
+    if "id_document" not in kinds:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Upload an identity document (ID card or passport) first.")
+    if t.wants_to_teach_minors and "background_check" not in kinds:
+        raise HTTPException(status.HTTP_409_CONFLICT, "To teach students under 18, upload a police clearance / background check.")
+    if not slots_of(db, t):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add at least one weekly time when you can teach.")
+    t.status, t.submitted_at, t.review_comment = "submitted", utcnow(), ""
+    audit.record(db, "tutor.application_submitted", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request)
+    db.commit()
+    return _my_out(db, t)
+
+
+@router.put("/tutors/me/availability", response_model=MyTutorOut)
+def set_availability(slots: list[SlotIO], ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> MyTutorOut:
+    t = _my_profile(db, ctx.user.id)
+    if len(slots) > 42:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Too many time windows (42 at most).")
+    ordered = sorted(slots, key=lambda s: (s.weekday, s.start_minute))
+    for i, s in enumerate(ordered):
+        if s.end_minute - s.start_minute < 30 or s.start_minute % 15 or s.end_minute % 15:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Each window must be at least 30 minutes and use 15-minute steps.")
+        if i and ordered[i - 1].weekday == s.weekday and ordered[i - 1].end_minute > s.start_minute:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two time windows overlap on the same day.")
+    db.query(AvailabilitySlot).filter(AvailabilitySlot.tutor_profile_id == t.id).delete()
+    for s in ordered:
+        db.add(AvailabilitySlot(tutor_profile_id=t.id, **s.model_dump()))
+    db.commit()
+    return _my_out(db, t)
+
+
+# =============================================================================================
+# Browsing tutors
+# =============================================================================================
+class TutorCard(BaseModel):
+    id: str
+    name: str
+    headline: str
+    bio: str
+    subjects: list[str]
+    languages: list[str]
+    grades: list[int]
+    hourly_rate: int
+    currency: str
+    time_zone: str
+    teaches_minors: bool
+    rating: float | None
+    reviews: int
+    lessons_completed: int
+
+
+def _rating(db: Session, tutor_id: str) -> tuple[float | None, int]:
+    avg, n = db.execute(select(func.avg(TutorReview.rating), func.count(TutorReview.id))
+                        .where(TutorReview.tutor_profile_id == tutor_id, TutorReview.hidden.is_(False))).one()
+    return (round(float(avg), 1) if avg is not None else None), int(n)
+
+
+def _card(db: Session, t: TutorProfile) -> TutorCard:
+    u = db.get(User, t.user_id)
+    rating, n = _rating(db, t.id)
+    done = db.scalar(select(func.count(Booking.id)).where(Booking.tutor_profile_id == t.id, Booking.status == "completed")) or 0
+    return TutorCard(id=t.id, name=u.profile.full_name if u else "", headline=t.headline, bio=t.bio, subjects=t.subjects, languages=t.languages,  # type: ignore[union-attr]
+                     grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone, teaches_minors=t.minors_cleared,
+                     rating=rating, reviews=n, lessons_completed=done)
+
+
+def _viewer_is_minor(db: Session, ctx: AuthContext | None) -> bool:
+    return ctx is not None and family.is_minor(db, ctx.user.id)
+
+
+@router.get("/tutors", response_model=list[TutorCard])
+def list_tutors(subject: str | None = Query(default=None, max_length=60), language: str | None = Query(default=None, max_length=8),
+                grade: int | None = Query(default=None, ge=1, le=12), max_rate: int | None = Query(default=None, ge=0),
+                ctx: AuthContext | None = Depends(optional_auth), db: Session = Depends(get_db)) -> list[TutorCard]:
+    minor = _viewer_is_minor(db, ctx)
+    out = []
+    for t in db.scalars(select(TutorProfile).where(TutorProfile.status == "approved").order_by(TutorProfile.approved_at)):
+        if minor and not t.minors_cleared:
+            continue
+        if subject and not any(subject.lower() in s.lower() for s in t.subjects):
+            continue
+        if language and language not in t.languages:
+            continue
+        if grade and t.grades and grade not in t.grades:
+            continue
+        if max_rate is not None and t.hourly_rate > max_rate:
+            continue
+        out.append(_card(db, t))
+    return out
+
+
+def _approved(db: Session, tutor_id: str, ctx: AuthContext | None) -> TutorProfile:
+    t = db.get(TutorProfile, tutor_id)
+    if t is None or t.status != "approved" or (_viewer_is_minor(db, ctx) and not t.minors_cleared):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tutor not found.")
+    return t
+
+
+class ReviewOut(BaseModel):
+    rating: int
+    comment: str
+    student: str
+    created_at: datetime
+
+
+class TutorDetail(TutorCard):
+    recent_reviews: list[ReviewOut]
+
+
+@router.get("/tutors/{tutor_id}", response_model=TutorDetail)
+def tutor_detail(tutor_id: str, ctx: AuthContext | None = Depends(optional_auth), db: Session = Depends(get_db)) -> TutorDetail:
+    t = _approved(db, tutor_id, ctx)
+    reviews = []
+    for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id, TutorReview.hidden.is_(False)).order_by(TutorReview.created_at.desc()).limit(10)):
+        u = db.get(User, r.student_user_id)
+        reviews.append(ReviewOut(rating=r.rating, comment=r.comment, student=_first_name(u) if u else "Student", created_at=as_utc(r.created_at)))
+    return TutorDetail(**_card(db, t).model_dump(), recent_reviews=reviews)
+
+
+@router.get("/tutors/{tutor_id}/open-times", response_model=list[datetime])
+def tutor_open_times(tutor_id: str, duration: int = Query(default=60), days: int = Query(default=14, ge=1, le=60),
+                     ctx: AuthContext | None = Depends(optional_auth), db: Session = Depends(get_db)) -> list[datetime]:
+    if duration not in DURATIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons are 30, 60, 90 or 120 minutes.")
+    return open_times(db, _approved(db, tutor_id, ctx), duration, days)
+
+
+# =============================================================================================
+# Bookings
+# =============================================================================================
+class BookingIn(StrictModel):
+    tutor_id: str
+    start_at: datetime
+    duration_minutes: int
+    subject: str = Field(min_length=1, max_length=60)
+    note: str = Field(default="", max_length=1000)
+
+
+class BookingOut(BaseModel):
+    id: str
+    role: Literal["student", "tutor", "guardian"]
+    status: str
+    status_reason: str
+    start_at: datetime
+    end_at: datetime
+    duration_minutes: int
+    subject: str
+    note: str
+    price_amount: int
+    currency: str
+    payment_status: str
+    meeting_url: str | None
+    tutor_id: str
+    tutor_name: str
+    student_name: str
+    student_is_minor: bool
+    needs_guardian: bool
+    can_review: bool
+    my_review: dict | None
+
+
+def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    tu = db.get(User, t.user_id) if t else None
+    st = db.get(User, b.student_user_id)
+    rev = db.scalar(select(TutorReview).where(TutorReview.booking_id == b.id))
+    # Tutors see the student's first name only; students and guardians see the tutor's full name.
+    student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
+    return BookingOut(
+        id=b.id, role=role, status=b.status, status_reason=b.status_reason, start_at=as_utc(b.start_at), end_at=as_utc(b.end_at),
+        duration_minutes=b.duration_minutes, subject=b.subject, note=b.note, price_amount=b.price_amount, currency=b.currency,
+        payment_status="not_available_yet", meeting_url=b.meeting_url if b.status == "accepted" else None, tutor_id=b.tutor_profile_id,
+        tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=family.is_minor(db, b.student_user_id),
+        needs_guardian=b.status == "pending_guardian", can_review=role == "student" and b.status == "completed" and rev is None,
+        my_review={"rating": rev.rating, "comment": rev.comment} if rev and role == "student" else None,
+    )
+
+
+def _guardian_for(db: Session, child_id: str) -> User | None:
+    link = db.scalar(select(ParentChildLink).where(ParentChildLink.child_user_id == child_id, ParentChildLink.status == "active").order_by(ParentChildLink.created_at))
+    return db.get(User, link.parent_user_id) if link else None
+
+
+@router.post("/bookings", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
+def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends(require_permission("bookings:create")), db: Session = Depends(get_db)) -> BookingOut:
+    if ctx.user.email is not None and ctx.user.email_verified_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email first.")
+    t = _approved(db, body.tutor_id, ctx)
+    if t.user_id == ctx.user.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can't book yourself.")
+    if body.duration_minutes not in DURATIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons are 30, 60, 90 or 120 minutes.")
+    if body.subject not in t.subjects:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose one of the tutor's subjects.")
+    start = (body.start_at if body.start_at.tzinfo else body.start_at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    end = start + timedelta(minutes=body.duration_minutes)
+    earliest, latest = notice_window()
+    if not earliest <= start <= latest:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a time at least a few hours from now and within the next two months.")
+    if start.minute % 15 or start.second or start.microsecond:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons start on the quarter hour.")
+    if not inside_availability(slots_of(db, t), zone(t.time_zone), start, end):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The tutor is not available at that time.")
+    if clashes(db, tutor_id=t.id, start=start, end=end):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time was just taken. Please choose another.")
+    if clashes(db, student_id=ctx.user.id, start=start, end=end):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a lesson at that time.")
+    open_count = db.scalar(select(func.count(Booking.id)).where(Booking.student_user_id == ctx.user.id, Booking.status.in_(("pending_guardian", "requested")))) or 0
+    if open_count >= 5:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have 5 requests waiting for an answer. Wait for a reply or cancel one.")
+    if not limiter.hit(f"booking:{ctx.user.id}", 10, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many booking requests this hour.")
+
+    minor = family.is_minor(db, ctx.user.id)
+    guardian = _guardian_for(db, ctx.user.id) if minor else None
+    if minor and guardian is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A parent or guardian must be linked to your account before you can book a tutor.")
+    needs_guardian = False
+    if guardian is not None:
+        c = family.controls_for(db, ctx.user.id)
+        needs_guardian = c.require_tutor_approval or c.require_booking_approval
+    b = Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=start, end_at=end, duration_minutes=body.duration_minutes,
+                subject=body.subject, note=body.note, status="pending_guardian" if needs_guardian else "requested",
+                guardian_user_id=guardian.id if guardian else None, price_amount=price_for(t, body.duration_minutes), currency=t.currency)
+    db.add(b)
+    db.flush()
+    audit.record(db, "booking.created", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
+    db.commit()
+    when = start.strftime("%Y-%m-%d %H:%M UTC")
+    if needs_guardian:
+        _notify(guardian, "Please approve a tutor lesson", f"{ctx.user.profile.full_name} asked for a {body.subject} lesson on {when}. Open Family in Lisan AI Tutor to approve or decline it.")
+    else:
+        _notify(db.get(User, t.user_id), "New lesson request", f"You have a new {body.subject} lesson request for {when}. Open Bookings in Lisan AI Tutor to accept or decline.")
+    return _booking_out(db, b, "student")
+
+
+@router.get("/bookings", response_model=list[BookingOut])
+def my_bookings(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> list[BookingOut]:
+    out: list[BookingOut] = []
+    for b in db.scalars(select(Booking).where(Booking.student_user_id == ctx.user.id).order_by(Booking.start_at.desc()).limit(100)):
+        expire_stale(db, b)
+        out.append(_booking_out(db, b, "student"))
+    t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == ctx.user.id))
+    if t is not None:
+        for b in db.scalars(select(Booking).where(Booking.tutor_profile_id == t.id, Booking.status != "pending_guardian").order_by(Booking.start_at.desc()).limit(200)):
+            expire_stale(db, b)
+            out.append(_booking_out(db, b, "tutor"))
+    db.commit()
+    return out
+
+
+def _as_tutor(db: Session, booking_id: str, user_id: str) -> Booking:
+    b = db.get(Booking, booking_id)
+    t = db.get(TutorProfile, b.tutor_profile_id) if b else None
+    # Tutors never see a child's request before the guardian approves it.
+    if b is None or t is None or t.user_id != user_id or b.status == "pending_guardian":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    expire_stale(db, b)
+    return b
+
+
+class ReasonIn(StrictModel):
+    reason: str = Field(default="", max_length=500)
+
+
+@router.post("/bookings/{booking_id}/accept", response_model=BookingOut)
+def accept_booking(booking_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    if t.status != "approved":  # type: ignore[union-attr]
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is not live right now.")
+    if b.status != "requested":
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request can't be accepted any more.")
+    if db.scalar(select(Booking.id).where(Booking.tutor_profile_id == b.tutor_profile_id, Booking.status == "accepted", Booking.id != b.id,
+                                          Booking.start_at < b.end_at, Booking.end_at > b.start_at).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already accepted another lesson at this time.")
+    b.status = "accepted"
+    audit.record(db, "booking.accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
+    db.commit()
+    student = db.get(User, b.student_user_id)
+    _notify(student, "Your lesson was accepted", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted. The tutor will add a meeting link in Bookings.")
+    if b.guardian_user_id:
+        _notify(db.get(User, b.guardian_user_id), "A tutor accepted your child's lesson", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.")
+    return _booking_out(db, b, "tutor")
+
+
+@router.post("/bookings/{booking_id}/decline", response_model=BookingOut)
+def decline_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    if b.status not in ("requested", "accepted"):
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking can't be declined now.")
+    if b.status == "accepted" and as_utc(b.start_at) <= utcnow():
+        raise HTTPException(status.HTTP_409_CONFLICT, "The lesson has already started.")
+    b.status, b.status_reason, b.cancelled_by = ("declined" if b.status == "requested" else "cancelled"), body.reason, "tutor"
+    db.commit()
+    _notify(db.get(User, b.student_user_id), "Lesson update", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was {b.status} by the tutor. {body.reason}".strip())
+    return _booking_out(db, b, "tutor")
+
+
+class MeetingIn(StrictModel):
+    meeting_url: str = Field(max_length=500)
+
+
+_SAFE_URL = re.compile(r"^https://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/[^\s<>\"']*)?$")
+
+
+@router.patch("/bookings/{booking_id}/meeting", response_model=BookingOut)
+def set_meeting(booking_id: str, body: MeetingIn, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    if b.status != "accepted":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add a meeting link after accepting the lesson.")
+    if not _SAFE_URL.match(body.meeting_url):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Use a full https:// link (for example Google Meet, Zoom or Jitsi).")
+    b.meeting_url = body.meeting_url
+    db.commit()
+    return _booking_out(db, b, "tutor")
+
+
+@router.post("/bookings/{booking_id}/complete", response_model=BookingOut)
+def complete_booking(booking_id: str, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    if b.status != "accepted" or as_utc(b.end_at) > utcnow():
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can mark a lesson as done after it ends.")
+    b.status = "completed"
+    db.commit()
+    return _booking_out(db, b, "tutor")
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> BookingOut:
+    b = db.get(Booking, booking_id)
+    if b is None or b.student_user_id != ctx.user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    expire_stale(db, b)
+    if b.status not in ("pending_guardian", "requested", "accepted") or as_utc(b.start_at) <= utcnow():
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking can't be cancelled now.")
+    was_with_tutor = b.status in ("requested", "accepted")
+    b.status, b.status_reason, b.cancelled_by = "cancelled", body.reason, "student"
+    db.commit()
+    if was_with_tutor:
+        t = db.get(TutorProfile, b.tutor_profile_id)
+        _notify(db.get(User, t.user_id) if t else None, "A lesson was cancelled", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was cancelled by the student.")
+    return _booking_out(db, b, "student")
+
+
+class ReviewIn(StrictModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
+
+
+@router.post("/bookings/{booking_id}/review", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
+def review_booking(booking_id: str, body: ReviewIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> BookingOut:
+    b = db.get(Booking, booking_id)
+    if b is None or b.student_user_id != ctx.user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    if b.status != "completed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can review a tutor after the lesson is completed.")
+    if db.scalar(select(TutorReview.id).where(TutorReview.booking_id == b.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed this lesson.")
+    db.add(TutorReview(booking_id=b.id, tutor_profile_id=b.tutor_profile_id, student_user_id=ctx.user.id, rating=body.rating, comment=body.comment))
+    db.commit()
+    return _booking_out(db, b, "student")
+
+
+# =============================================================================================
+# Guardian decisions (called from the family router)
+# =============================================================================================
+def guardian_bookings(db: Session, parent_id: str, child_id: str) -> list[BookingOut]:
+    family.active_link(db, parent_id, child_id)
+    out = []
+    for b in db.scalars(select(Booking).where(Booking.student_user_id == child_id).order_by(Booking.start_at.desc()).limit(50)):
+        expire_stale(db, b)
+        out.append(_booking_out(db, b, "guardian"))
+    db.commit()
+    return out
+
+
+def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, reason: str, request: Request) -> BookingOut:
+    b = db.get(Booking, booking_id)
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    family.active_link(db, parent.id, b.student_user_id)
+    expire_stale(db, b)
+    if b.status != "pending_guardian":
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking is not waiting for your approval.")
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    if approve and (t is None or t.status != "approved" or not t.minors_cleared):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This tutor can't take the lesson any more.")
+    b.status = "requested" if approve else "declined"
+    b.status_reason = "" if approve else (reason or "Declined by parent or guardian.")
+    b.guardian_user_id, b.guardian_decided_at = parent.id, utcnow()
+    if not approve:
+        b.cancelled_by = "guardian"
+    audit.record(db, "booking.guardian_" + ("approved" if approve else "declined"), actor_user_id=parent.id, target_type="booking", target_id=b.id, request=request)
+    db.commit()
+    if approve:
+        _notify(db.get(User, t.user_id) if t else None, "New lesson request", f"You have a new {b.subject} lesson request for {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC (approved by the student's guardian).")
+    return _booking_out(db, b, "guardian")
+
+
+# =============================================================================================
+# Verification (administrators)
+# =============================================================================================
+class AdminTutorOut(MyTutorOut):
+    user_id: str
+    name: str
+    email: str | None
+    submitted_at: datetime | None
+
+
+def _admin_out(db: Session, t: TutorProfile) -> AdminTutorOut:
+    u = db.get(User, t.user_id)
+    return AdminTutorOut(**_my_out(db, t).model_dump(), user_id=t.user_id, name=u.profile.full_name if u else "", email=u.email if u else None,  # type: ignore[union-attr]
+                         submitted_at=as_utc(t.submitted_at) if t.submitted_at else None)
+
+
+@router.get("/admin/tutors", response_model=list[AdminTutorOut])
+def admin_tutors(status_: str | None = Query(default=None, alias="status", pattern="^(draft|submitted|approved|rejected|suspended)$"),
+                 ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> list[AdminTutorOut]:
+    stmt = select(TutorProfile).order_by(TutorProfile.submitted_at.desc().nullslast(), TutorProfile.created_at.desc()).limit(200)
+    if status_:
+        stmt = stmt.where(TutorProfile.status == status_)
+    return [_admin_out(db, t) for t in db.scalars(stmt)]
+
+
+@router.get("/admin/tutors/documents/{document_id}/file")
+def admin_document_file(document_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> Response:
+    d = db.get(TutorDocument, document_id)
+    f = db.get(StoredFile, d.file_id) if d else None
+    if d is None or f is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found.")
+    audit.record(db, "tutor.document_viewed", actor_user_id=ctx.user.id, target_type="tutor_document", target_id=d.id, request=request)
+    db.commit()
+    return Response(get_storage().read(f.storage_key), media_type=f.content_type, headers={
+        "Content-Disposition": f'inline; filename="{f.original_name}"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"})
+
+
+class DocDecisionIn(StrictModel):
+    status: Literal["accepted", "rejected"]
+
+
+@router.post("/admin/tutors/documents/{document_id}", response_model=DocumentOut)
+def admin_document_decision(document_id: str, body: DocDecisionIn, request: Request, ctx: AuthContext = Depends(require_permission("tutors:verify")),
+                            db: Session = Depends(get_db)) -> DocumentOut:
+    d = db.get(TutorDocument, document_id)
+    if d is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found.")
+    d.status = body.status
+    audit.record(db, f"tutor.document_{body.status}", actor_user_id=ctx.user.id, target_type="tutor_document", target_id=d.id, request=request)
+    db.commit()
+    return _doc_out(db, d)
+
+
+class TutorDecisionIn(StrictModel):
+    decision: Literal["approve", "reject", "suspend"]
+    comment: str = Field(default="", max_length=2000)
+    minors_cleared: bool = False
+
+
+@router.post("/admin/tutors/{tutor_id}/review", response_model=AdminTutorOut)
+def admin_review_tutor(tutor_id: str, body: TutorDecisionIn, request: Request, ctx: AuthContext = Depends(require_permission("tutors:verify")),
+                       db: Session = Depends(get_db)) -> AdminTutorOut:
+    t = db.get(TutorProfile, tutor_id)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tutor not found.")
+    if t.user_id == ctx.user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Someone else must verify your own tutor profile.")
+    if body.decision == "approve":
+        if t.status != "submitted":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Only submitted applications can be approved.")
+        accepted_ids = db.scalar(select(func.count(TutorDocument.id)).where(TutorDocument.tutor_profile_id == t.id, TutorDocument.kind == "id_document", TutorDocument.status == "accepted"))
+        if not accepted_ids:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Accept the identity document first.")
+        if body.minors_cleared:
+            ok_bg = db.scalar(select(func.count(TutorDocument.id)).where(TutorDocument.tutor_profile_id == t.id, TutorDocument.kind == "background_check", TutorDocument.status == "accepted"))
+            if not ok_bg:
+                raise HTTPException(status.HTTP_409_CONFLICT, "Accept a background check before clearing this tutor for students under 18.")
+        t.status, t.approved_at, t.minors_cleared = "approved", utcnow(), body.minors_cleared
+        role = db.scalar(select(Role).where(Role.key == "teacher"))
+        if role and not db.scalar(select(UserRole.id).where(UserRole.user_id == t.user_id, UserRole.role_id == role.id)):
+            db.add(UserRole(user_id=t.user_id, role_id=role.id, granted_by=ctx.user.id))
+    elif body.decision == "reject":
+        if not body.comment:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Tell the applicant what to fix.")
+        t.status = "rejected"
+    else:
+        if not body.comment:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give a reason for the suspension.")
+        t.status, t.minors_cleared = "suspended", False
+        # Open requests can't go ahead with a suspended tutor.
+        for b in db.scalars(select(Booking).where(Booking.tutor_profile_id == t.id, Booking.status.in_(("pending_guardian", "requested", "accepted")))):
+            b.status, b.status_reason, b.cancelled_by = "cancelled", "The tutor is no longer available.", "tutor"
+            _notify(db.get(User, b.student_user_id), "Lesson cancelled", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was cancelled because the tutor is no longer available.")
+    t.review_comment, t.reviewed_by = body.comment, ctx.user.id
+    audit.record(db, f"tutor.{body.decision}", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request,
+                 details={"minors_cleared": t.minors_cleared})
+    db.commit()
+    applicant = db.get(User, t.user_id)
+    msg = {"approve": "Your tutor profile is approved and now visible to students.",
+           "reject": f"Your tutor application needs changes: {body.comment}", "suspend": f"Your tutor profile was suspended: {body.comment}"}[body.decision]
+    _notify(applicant, "Your Lisan tutor application", msg)
+    return _admin_out(db, t)
+
+
+@router.post("/admin/tutors/reviews/{review_id}/hide", status_code=status.HTTP_204_NO_CONTENT)
+def hide_review(review_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> None:
+    r = db.get(TutorReview, review_id)
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found.")
+    r.hidden = True
+    audit.record(db, "tutor.review_hidden", actor_user_id=ctx.user.id, target_type="tutor_review", target_id=r.id, request=request)
+    db.commit()
+

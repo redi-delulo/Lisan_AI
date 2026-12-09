@@ -1,0 +1,101 @@
+"""Teacher marketplace (master prompt modules 7, 8, 12): verified tutor profiles, weekly
+availability, booking requests with guardian approval for children, and reviews.
+
+Rules:
+- Only approved (verified) tutors are listed or bookable.
+- Students under 18 can only book tutors an administrator has cleared to teach minors.
+- Identity and background documents are private: only the tutor and verifiers see them.
+- Reviews come only from completed bookings, one per booking.
+- Payments are not part of this phase; prices are stored as a snapshot on each booking.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, IdMixin, TimestampMixin, utcnow
+
+OPEN_BOOKING_STATUSES = ("pending_guardian", "requested", "accepted")
+
+
+class TutorProfile(IdMixin, TimestampMixin, Base):
+    __tablename__ = "tutor_profiles"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    headline: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    bio: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    subjects: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    languages: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    grades: Mapped[list[int]] = mapped_column(JSON, default=list, nullable=False)
+    hourly_rate: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # whole units of `currency`
+    currency: Mapped[str] = mapped_column(String(3), default="ETB", nullable=False)
+    time_zone: Mapped[str] = mapped_column(String(64), default="Africa/Addis_Ababa", nullable=False)
+    date_of_birth: Mapped[date | None] = mapped_column(Date)
+    wants_to_teach_minors: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    minors_cleared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="draft", nullable=False)  # draft | submitted | approved | rejected | suspended
+    review_comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TutorDocument(IdMixin, Base):
+    __tablename__ = "tutor_documents"
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)  # id_document | qualification | background_check
+    file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)  # pending | accepted | rejected
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AvailabilitySlot(IdMixin, Base):
+    """A weekly window in the tutor's own time zone. weekday: 0 = Monday."""
+
+    __tablename__ = "availability_slots"
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    weekday: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_minute: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Booking(IdMixin, TimestampMixin, Base):
+    __tablename__ = "bookings"
+    __table_args__ = (
+        Index("ix_bookings_tutor_start", "tutor_profile_id", "start_at"),
+        Index("ix_bookings_student_start", "student_user_id", "start_at"),
+    )
+
+    student_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), nullable=False)
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    subject: Mapped[str] = mapped_column(String(60), nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # pending_guardian | requested | accepted | declined | cancelled | completed | expired
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    status_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    guardian_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    guardian_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    price_amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    meeting_url: Mapped[str | None] = mapped_column(String(500))
+    cancelled_by: Mapped[str | None] = mapped_column(String(16))  # student | tutor | guardian
+
+
+class TutorReview(IdMixin, Base):
+    __tablename__ = "tutor_reviews"
+    __table_args__ = (UniqueConstraint("booking_id", name="uq_tutor_reviews_booking"),)
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    student_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

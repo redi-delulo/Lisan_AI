@@ -172,7 +172,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "What is ready and what is coming",
     summary: "Some parts of the app are still being built.",
     blocks: [
-      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, read-aloud, the Siltigna page, and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter. Books and words appear as soon as they are licensed and checked." },
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), vocabulary builder, grammar quiz, read-aloud, the Siltigna page, and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter, exam practice, and lessons with verified human tutors. Books and words appear as soon as they are licensed and checked." },
       { type: "p", text: "In Ethio School, the AI shows what comes from your textbook (with the page number) separately from its own explanation. Always check with your teacher if something is unclear." },
       { type: "p", text: "Coming soon:" },
       {
@@ -201,6 +201,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
           { q: "Can the tutor speak or listen?", a: "It can read corrections and words aloud (tap 🔊 Listen). Speaking to it with your microphone is coming soon." },
           { q: "Can I write in Amharic or Arabic?", a: "Yes. You can write in English, Arabic or Amharic." },
+          { q: "How do I book a human tutor?", a: "Open Find Tutors, choose a tutor, pick a lesson length and a free time, and send a request. Every tutor's identity is checked by our team. If you are under 18, only tutors with a background check are shown, and your parent or guardian approves the request first. The tutor adds a video link (for example Jitsi or Google Meet) once they accept. Online payment is not open yet, so no money is taken." },
+          { q: "How do I stay safe with a tutor?", a: "Keep all messages and lessons on Lisan's booking page and video link. Don't share your phone number, home address or pay a tutor directly. If something feels wrong, tell a parent, guardian or teacher and contact Lisan support." },
           { q: "How do quizzes and mock exams work?", a: "Open School → Exam practice. Teachers write every question and another teacher checks it before you see it. If an exam has a timer, it keeps running even if you close the page, and your answers save as you go. After you submit you see your score, the correct answers and short explanations. Chapter practice gives you up to 5 checked questions from one chapter." },
           { q: "Who can see my exam results?", a: "You, and a parent or guardian linked to your account. Teachers who write questions do not see your personal results." },
           { q: "Can I change the Amharic or Arabic font, or make text bigger?", a: "Yes. Open Profile → Reading. Choose an Amharic font (Noto Sans, Noto Serif, Abyssinica SIL or Menbere), an Arabic font (modern or traditional naskh) and the text size." },

@@ -49,3 +49,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 
 `questions` (kind, stem, options, answer JSON, explanation, origin teacher|ai_draft, source_page, review_status), `assessments`, `assessment_questions` (position, points),
 `attempts` (mode assessment|chapter_practice, ordered item snapshot, due_at, status, score), `attempt_answers` (response, is_correct, points_awarded). Adds permission `exams:take`.
+
+## Migration 0008 — marketplace
+
+`tutor_profiles`, `tutor_documents` (→ `files`), `availability_slots`, `bookings` (UTC start/end, status, price snapshot, guardian decision, meeting link), `tutor_reviews` (one per booking). Adds permissions `tutor:apply`, `tutor:teach`, `tutors:verify`, `bookings:create`.

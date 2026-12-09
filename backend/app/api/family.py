@@ -247,6 +247,24 @@ def child_messages(child_id: str, conversation_id: str, request: Request, ctx: A
     return [_msg_out(m) for m in rows]
 
 
+@router.get("/children/{child_id}/bookings")
+def child_bookings(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list:
+    from app.api.marketplace import guardian_bookings
+
+    return [b.model_dump(mode="json") for b in guardian_bookings(db, ctx.user.id, child_id)]
+
+
+@router.post("/bookings/{booking_id}/{decision}")
+def decide_child_booking(booking_id: str, decision: str, request: Request, body: dict | None = None,
+                         ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    from app.api.marketplace import guardian_decide
+
+    if decision not in ("approve", "decline"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    reason = str((body or {}).get("reason", ""))[:500]
+    return guardian_decide(db, ctx.user, booking_id, decision == "approve", reason, request).model_dump(mode="json")
+
+
 @router.get("/children/{child_id}/exams")
 def child_exams(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
     """A linked child's real exam and practice results (no answers, just scores)."""

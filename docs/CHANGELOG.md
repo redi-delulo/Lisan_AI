@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — Phase 7: Teacher marketplace (2026-12-09)
+
+- Tutor applications (18+), private ID / qualification / background-check documents (PDF, JPG, PNG), weekly availability in the tutor's time zone.
+- Verification by staff: document checks (views audit-logged), approve / needs changes / suspend, clearance for under-18 students; approval grants the teacher role.
+- Public tutor listing with filters, profile, open times, ratings from completed lessons only.
+- Booking requests with clash, notice and availability checks; guardian approval before a child's request reaches the tutor; accept, decline, cancel, https meeting links, completion, reviews.
+- Family: Tutor lessons tab. Email notifications. No payments yet (shown clearly).
+- Uploads accept JPG/PNG for tutor documents. Migration 0008. Tests: 119 passed, 4 skipped. E2E: 17/17.
+
 ## 0.7.0 — Phase 6: Exam preparation (2026-12-09)
 
 - Question bank (multiple choice, true/false, short answer) with draft → review by someone else → approved; edits reset review; used questions lock; retire.

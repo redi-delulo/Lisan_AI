@@ -1,0 +1,157 @@
+"use client"
+
+/** My lessons (as a student) and Teaching requests (as a verified tutor). */
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { FormEvent, useCallback, useEffect, useState } from "react"
+import { CalendarDays, CheckCircle2, ExternalLink, Video } from "lucide-react"
+
+import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { money } from "@/components/screens/tutors"
+import { api, ApiError, Booking } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+function errorText(e: unknown) {
+  return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
+}
+
+const STATUS: Record<Booking["status"], [string, string]> = {
+  pending_guardian: ["Waiting for parent approval", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
+  requested: ["Waiting for the tutor", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
+  accepted: ["Confirmed", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
+  declined: ["Declined", "bg-red-50 text-[var(--error)]"],
+  cancelled: ["Cancelled", "bg-gray-100 text-gray-600"],
+  completed: ["Completed", "bg-[var(--soft-blue)] text-[var(--navy)]"],
+  expired: ["Expired (no answer)", "bg-gray-100 text-gray-600"],
+}
+
+export function when(b: Booking) {
+  const s = new Date(b.start_at)
+  return `${s.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}, ${s.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${b.duration_minutes} min`
+}
+
+export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
+  const [label, cls] = STATUS[b.status]
+  const other = b.role === "tutor" ? `Student: ${b.student_name}${b.student_is_minor ? " (under 18)" : ""}` : `Tutor: ${b.tutor_name}`
+  return (
+    <Card className="space-y-2 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-black text-[var(--navy)]">{b.subject} · {when(b)}</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.role === "tutor" ? other : <Link href={`/tutors?tutor=${b.tutor_id}`} className="underline">{other}</Link>} · {money(b.price_amount, b.currency)} · payment not open yet</p>
+        </div>
+        <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{label}</span>
+      </div>
+      {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
+      {b.status_reason && <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.status_reason}</p>}
+      {b.meeting_url && b.status === "accepted" && (
+        <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-dark)] underline"><Video className="h-4 w-4" /> Join the lesson <ExternalLink className="h-3.5 w-3.5" /></a>
+      )}
+      {children}
+    </Card>
+  )
+}
+
+export function BookingsScreen() {
+  const params = useSearchParams()
+  const created = params?.get("created")
+  const [list, setList] = useState<Booking[] | null>(null)
+  const [tab, setTab] = useState<"student" | "tutor">("student")
+  const [error, setError] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(created === "pending_guardian" ? "Request sent to your parent or guardian for approval." : created ? "Request sent. The tutor will answer soon." : null)
+
+  const load = useCallback(() => { api.bookings().then((bs) => { setList(bs); if (!bs.some((b) => b.role === "student") && bs.some((b) => b.role === "tutor")) setTab("tutor") }).catch((e) => setError(errorText(e))) }, [])
+  useEffect(load, [load])
+
+  async function act(fn: () => Promise<unknown>, done: string) {
+    setError(null)
+    setMsg(null)
+    try { await fn(); setMsg(done); load() } catch (e) { setError(errorText(e)) }
+  }
+
+  if (!list) return error ? <ErrorState message={error} /> : <LoadingState />
+  const isTutor = list.some((b) => b.role === "tutor")
+  const shown = list.filter((b) => b.role === tab).sort((a, b) => {
+    const open = (x: Booking) => ["pending_guardian", "requested", "accepted"].includes(x.status)
+    return open(a) === open(b) ? (open(a) ? a.start_at.localeCompare(b.start_at) : b.start_at.localeCompare(a.start_at)) : open(a) ? -1 : 1
+  })
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <header>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><CalendarDays className="h-8 w-8 text-[var(--orange)]" /> Lessons</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">Times are shown in your device's time zone.</p>
+      </header>
+      {isTutor && (
+        <div className="flex flex-wrap gap-2" role="tablist">
+          {([["student", "My lessons"], ["tutor", "Teaching"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}{k === "tutor" && ` (${list.filter((b) => b.role === "tutor" && b.status === "requested").length} new)`}</button>)}
+        </div>
+      )}
+      {error && <ErrorState message={error} />}
+      {msg && <SuccessState message={msg} />}
+      {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">Find Tutors</Link> : undefined} /></Card>}
+      {shown.map((b) => (
+        <BookingSummary key={b.id} b={b}>
+          {tab === "student" ? <StudentActions b={b} act={act} /> : <TutorActions b={b} act={act} />}
+        </BookingSummary>
+      ))}
+    </div>
+  )
+}
+
+type Act = (fn: () => Promise<unknown>, done: string) => Promise<void>
+
+function StudentActions({ b, act }: { b: Booking; act: Act }) {
+  const future = new Date(b.start_at).getTime() > Date.now()
+  return (
+    <div className="space-y-2">
+      {["pending_guardian", "requested", "accepted"].includes(b.status) && future && (
+        <button type="button" onClick={() => { const r = window.prompt("Cancel this lesson? You can add a short reason (optional)."); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">Cancel</button>
+      )}
+      {b.can_review && <ReviewForm b={b} act={act} />}
+      {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">Your review: {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
+    </div>
+  )
+}
+
+function ReviewForm({ b, act }: { b: Booking; act: Act }) {
+  const [rating, setRating] = useState(0)
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const comment = String(new FormData(event.currentTarget).get("comment") || "")
+    void act(() => api.reviewTutor(b.id, rating, comment), "Thank you for your review.")
+  }
+  return (
+    <form onSubmit={submit} className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+      <p className="text-sm font-black text-[var(--navy)]">How was the lesson?</p>
+      <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} stars`} onClick={() => setRating(n)} className={cn("text-2xl", n <= rating ? "text-[var(--orange)]" : "text-[var(--border)]")}>★</button>)}
+      </div>
+      <textarea name="comment" maxLength={1000} rows={2} dir="auto" placeholder="What went well? (optional, shown with your first name)" className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
+      <button type="submit" disabled={!rating} className="btn-primary min-h-0 px-4 py-1.5 text-sm">Send review</button>
+    </form>
+  )
+}
+
+function TutorActions({ b, act }: { b: Booking; act: Act }) {
+  const [link, setLink] = useState(b.meeting_url ?? "")
+  const ended = new Date(b.end_at).getTime() <= Date.now()
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {b.status === "requested" && (
+        <>
+          <button type="button" onClick={() => void act(() => api.acceptBooking(b.id), "Accepted. Add a meeting link so the student can join.")} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><CheckCircle2 className="h-4 w-4" /> Accept</button>
+          <button type="button" onClick={() => { const r = window.prompt("Reason for declining (shown to the student)"); if (r !== null) void act(() => api.declineBooking(b.id, r), "Declined.") }} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">Decline</button>
+        </>
+      )}
+      {b.status === "accepted" && !ended && (
+        <form onSubmit={(e) => { e.preventDefault(); void act(() => api.setMeeting(b.id, link.trim()), "Meeting link saved.") }} className="flex w-full flex-wrap gap-2">
+          <input value={link} onChange={(e) => setLink(e.target.value)} type="url" placeholder="https://meet.jit.si/… or Google Meet / Zoom link" aria-label="Meeting link" className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-2 text-sm" />
+          <button type="submit" className="btn-secondary min-h-0 px-3 py-1.5 text-sm">Save link</button>
+          <button type="button" onClick={() => { const r = window.prompt("Cancel this confirmed lesson? Tell the student why."); if (r) void act(() => api.declineBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">Cancel lesson</button>
+        </form>
+      )}
+      {b.status === "accepted" && ended && <button type="button" onClick={() => void act(() => api.completeBooking(b.id), "Marked as completed.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">Mark as completed</button>}
+    </div>
+  )
+}

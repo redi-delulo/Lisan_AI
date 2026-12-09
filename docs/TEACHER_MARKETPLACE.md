@@ -1,0 +1,43 @@
+# Teacher marketplace (Phase 7)
+
+## Becoming a tutor
+
+Any adult with a verified email can open **Teach on Lisan** (`/teach`):
+
+1. Public profile — headline, bio, subjects, teaching languages, grades, price per hour (Birr), time zone. Date of birth is private and must show 18+.
+2. Private documents (PDF, JPG, PNG; 10 MB): identity document (required), qualification (recommended), police clearance / background check (required to teach under-18s).
+3. Weekly availability in the tutor's own time zone (15-minute steps, no overlaps).
+4. Send for checking.
+
+Verifiers (`tutors:verify`, staff 2-step verification required) open each document (every view is audit-logged), accept or reject it, then **approve**, **ask for changes** (message required) or later **suspend** (reason required; open lessons are cancelled and students emailed).
+Approval needs an accepted ID document. "Cleared to teach under-18s" needs an accepted background check. Nobody can verify their own profile.
+Approval grants the `teacher` role (`tutor:teach`). Editing a live profile hides it until it is checked again.
+
+## Finding and booking
+
+- `/tutors` lists approved tutors only (works signed out). Children only see tutors cleared for under-18s.
+- Open times: every 30 minutes inside the tutor's weekly windows, at least 2 hours ahead (`BOOKING_MIN_NOTICE_HOURS`), up to 60 days (`BOOKING_MAX_DAYS_AHEAD`), without clashes. Shown in the viewer's device time zone.
+- Lessons are 30, 60, 90 or 120 minutes; the subject must be one of the tutor's. Price is fixed on the booking (rate × length).
+- Limits: 5 requests waiting at once per student, 10 requests per hour, no double-booking for tutor or student.
+
+## Children and guardians
+
+- A minor needs an active guardian link to book.
+- If the guardian's controls say "approve tutors" or "approve bookings" (both on by default), the request is `pending_guardian`: the tutor can't see it until the guardian approves in Family → child → Tutor lessons.
+- Tutors see only the student's first name and an "under 18" flag.
+
+## Lesson life-cycle
+
+`pending_guardian → requested → accepted → completed`, or `declined`, `cancelled`, `expired` (no answer before the start time).
+After accepting, the tutor adds an `https://` meeting link (Jitsi, Google Meet, Zoom…); only https links are accepted and they open with `rel="noopener noreferrer nofollow"`.
+The tutor marks the lesson completed after it ends. The student can then leave one review (1–5 stars + comment). Reviews only come from completed lessons and show the student's first name; verifiers can hide a review.
+
+Emails: tutor on new request; student on accept/decline/cancel; guardian when approval is needed and when the tutor accepts.
+
+## Payments
+
+Not in this phase. Each booking stores the price and `payment_status: not_available_yet`; the UI says no money is taken. Phase 8 adds payment, the 25 % / 75 % split and payouts.
+
+## Not included yet
+
+In-app messaging, video calls inside Lisan, tutor payouts, rescheduling (cancel and book again), guardian allowed-hours applied to lesson times, automatic reminders.
