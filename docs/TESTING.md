@@ -63,3 +63,7 @@ Result: **12/12 passed**.
 ## Phase 5
 
 `tests/test_school.py` covers upload validation (bad signatures, PDF JavaScript, DOCX macros), chapter proposals, review, the licence gate, publishing, student visibility, lessons review and grounded answers (invented page labels dropped). Test PDFs/DOCX are generated in `tests/files.py`; no real textbook is used.
+
+## Phase 6
+
+`tests/test_exams.py` (15 tests): invalid questions, review by someone else, publish gate, answers hidden until submit, server marking incl. normalised short answers, other users get 404, server time limit, locking/retiring, AI drafts with invented pages rejected, chapter practice, progress, parent view, UTC timestamps.

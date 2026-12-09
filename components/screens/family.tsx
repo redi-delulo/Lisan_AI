@@ -8,10 +8,11 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
-import { ArrowLeft, Clock, KeyRound, Lock, MessageCircle, Plus, ShieldCheck, Unlink, User, Users } from "lucide-react"
+import { ArrowLeft, ClipboardCheck, Clock, KeyRound, Lock, MessageCircle, Plus, ShieldCheck, Unlink, User, Users } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { ProgressView } from "@/components/screens/exams"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -208,13 +209,13 @@ function AddChild({ onCreated, onCancel }: { onCreated: (c: Child) => void; onCa
 }
 
 function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; onBack: () => void; onChanged: (c: Child) => void; onRemoved: () => void }) {
-  const [tab, setTab] = useState<"controls" | "activity" | "account">("controls")
+  const [tab, setTab] = useState<"controls" | "activity" | "exams" | "account">("controls")
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All children</button>
       <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([["controls", "Controls", ShieldCheck], ["activity", "Activity", MessageCircle], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
+        {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["exams", "Exam results", ClipboardCheck], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", tab === key ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
             <Icon className="h-4 w-4" /> {label}
           </button>
@@ -222,6 +223,7 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
       </div>
       {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
       {tab === "activity" && <ActivityPanel child={child} />}
+      {tab === "exams" && <ChildExams child={child} />}
       {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}
     </div>
   )
@@ -303,6 +305,15 @@ function ControlsPanel({ child, onSaved }: { child: Child; onSaved: (c: ParentCo
       </form>
     </Card>
   )
+}
+
+function ChildExams({ child }: { child: Child }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.childExams>> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { api.childExams(child.id).then(setData).catch((e) => setError(errorText(e))) }, [child.id])
+  if (error) return <ErrorState message={error} />
+  if (!data) return <LoadingState />
+  return <ProgressView progress={data.progress} attempts={data.attempts} />
 }
 
 function ActivityPanel({ child }: { child: Child }) {

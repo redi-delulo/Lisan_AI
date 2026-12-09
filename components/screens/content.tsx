@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { CheckCircle2, FileUp, Lock, Plus, Send, X, XCircle } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { DraftWithAI, ExamsPanel, QuestionsPanel } from "@/components/screens/exam-authoring"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, ChapterInfo, CurriculumTree, LessonInfo, TextbookInfo } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,7 @@ const Pill = ({ v }: { v: string }) => <span className={cn("rounded-full px-2.5 
 
 export function ContentScreen() {
   const { can } = useAuth()
-  const [tab, setTab] = useState<"textbooks" | "curriculum">("textbooks")
+  const [tab, setTab] = useState<"textbooks" | "questions" | "exams" | "curriculum">("textbooks")
   const [openVersion, setOpenVersion] = useState<string | null>(null)
   if (!can("content:create") && !can("content:review") && !can("curriculum:manage")) {
     return <EmptyState title="For content teams" text="This page is for teachers, curriculum reviewers and administrators." />
@@ -36,11 +37,11 @@ export function ContentScreen() {
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">School content</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([["textbooks", "Textbooks"], ["curriculum", "Curriculum"]] as const).map(([k, l]) => (
+        {([["textbooks", "Textbooks"], ["questions", "Questions"], ["exams", "Exams"], ["curriculum", "Curriculum"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
         ))}
       </div>
-      {tab === "curriculum" ? <CurriculumPanel /> : <TextbooksPanel onOpen={setOpenVersion} />}
+      {tab === "curriculum" ? <CurriculumPanel /> : tab === "questions" ? <QuestionsPanel /> : tab === "exams" ? <ExamsPanel /> : <TextbooksPanel onOpen={setOpenVersion} />}
     </div>
   )
 }
@@ -254,6 +255,8 @@ function ChapterRow({ c, editable, onSave, onLessons, lessonsOpen }: { c: Chapte
   const [title, setTitle] = useState(c.title)
   const [start, setStart] = useState(c.start_page ?? "")
   const [end, setEnd] = useState(c.end_page ?? "")
+  const { can } = useAuth()
+  const [note, setNote] = useState<{ m: string; err: boolean } | null>(null)
   const pages = { title, start_page: start === "" ? null : Number(start), end_page: end === "" ? null : Number(end) }
   const field = "h-9 rounded-lg border border-[var(--border)] px-2 text-sm font-semibold disabled:bg-[var(--soft-blue)]"
   return (
@@ -271,7 +274,9 @@ function ChapterRow({ c, editable, onSave, onLessons, lessonsOpen }: { c: Chapte
         {editable && <button type="button" onClick={() => onSave(pages, "Saved.")} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">Save</button>}
         {editable && <button type="button" onClick={() => onSave({ review_status: "rejected" }, `Chapter ${c.number} hidden.`)} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">Reject</button>}
         <button type="button" onClick={onLessons} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{lessonsOpen ? "Hide lessons" : "Lessons"}</button>
+        {c.review_status === "approved" && can("content:create") && <DraftWithAI chapterId={c.id} onDone={(m, err) => setNote({ m, err: !!err })} />}
       </div>
+      {note && <p className={cn("text-sm font-bold", note.err ? "text-[var(--error)]" : "text-[var(--green-dark)]")}>{note.m}</p>}
       {lessonsOpen && <Lessons chapterId={c.id} />}
     </Card>
   )

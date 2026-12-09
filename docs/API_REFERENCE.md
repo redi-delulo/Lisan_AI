@@ -137,3 +137,20 @@ Content team:
 - `GET /content/sources/textbooks` (content:license)
 
 Profile: `PATCH /api/v1/users/me` also accepts `ethiopic_font`, `arabic_font`, `text_size`.
+
+## Phase 6 — Exams
+
+Student (`exams:take`):
+- `GET /api/v1/exams/assessments?grade=` — published exams with my best score and any open attempt
+- `POST /api/v1/exams/assessments/{id}/attempts` — start or resume; returns questions without answers
+- `POST /api/v1/exams/chapters/{id}/practice` · `GET /api/v1/exams/chapters/{id}/practice-available`
+- `GET /api/v1/exams/attempts/{id}` · `PUT /api/v1/exams/attempts/{id}/answers/{question_id}` `{index|value|text}` · `POST /api/v1/exams/attempts/{id}/submit`
+- `GET /api/v1/exams/attempts` · `GET /api/v1/exams/progress`
+
+Parent: `GET /api/v1/family/children/{id}/exams` (active link required).
+
+Content team:
+- `GET/POST /api/v1/content/questions`, `PATCH /content/questions/{id}`, `POST .../submit` (content:create), `POST .../review` `{decision, comment}` and `POST .../retire` (content:review)
+- `POST /api/v1/content/chapters/{id}/draft-questions` `{count, kinds, difficulty}` (content:create)
+- `GET/POST /api/v1/content/assessments`, `PATCH /content/assessments/{id}`, `PUT /content/assessments/{id}/questions` `[{question_id, points}]` (content:create)
+- `POST /content/assessments/{id}/publish` and `/archive` (content:publish)

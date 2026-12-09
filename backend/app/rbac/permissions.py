@@ -28,6 +28,7 @@ PERMISSIONS: dict[str, str] = {
     "profile:update_own": "Update own profile",
     # AI tutor
     "ai:chat": "Use the AI tutor",
+    "exams:take": "Take published quizzes, mock exams and chapter practice; see own results",
     # Family (resource-level: only children with an ACTIVE link to this guardian)
     "family:manage": "Create and link child accounts, set parental controls, view linked children's learning activity",
     # Users & roles (administration)
@@ -65,11 +66,11 @@ class RoleDef:
 
 
 _BASE_ACCOUNT = frozenset({"profile:read_own", "profile:update_own"})
-_BASE_LEARNER = _BASE_ACCOUNT | {"ai:chat", "content:suggest"}
+_BASE_LEARNER = _BASE_ACCOUNT | {"ai:chat", "content:suggest", "exams:take"}
 
 ROLES: dict[str, RoleDef] = {
     "student": RoleDef("Student", "Learner account", _BASE_LEARNER),
-    "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat"}),
+    "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat", "exams:take"}),
     "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage", "content:suggest"}),
     "teacher": RoleDef("Teacher / Freelancer", "Marketplace tutor", _BASE_LEARNER),
     "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER | {"content:create"}),

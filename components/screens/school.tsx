@@ -8,7 +8,7 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useEffect, useState } from "react"
-import { ArrowLeft, BookOpenCheck, Download, GraduationCap, Loader2, MessageCircleQuestion, Quote, Sparkles } from "lucide-react"
+import { ArrowLeft, BookOpenCheck, ClipboardCheck, Download, GraduationCap, Loader2, MessageCircleQuestion, Quote, Sparkles } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
@@ -56,6 +56,7 @@ function GradesView({ grade }: { grade: number | null }) {
       <header>
         <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><GraduationCap className="h-8 w-8 text-[var(--orange)]" /> Ethio School</h1>
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">Choose your grade, then a subject and a textbook.</p>
+        <Link href="/exams" className="btn-secondary mt-3 inline-flex min-h-0 items-center gap-2 px-4 py-2"><ClipboardCheck className="h-5 w-5" /> Exam practice & my results</Link>
       </header>
       {error && <ErrorState message={error} />}
       {!grades ? <LoadingState /> : (
@@ -132,6 +133,14 @@ function ChapterView({ id }: { id: string }) {
   const [offset, setOffset] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<"lessons" | "read" | "ask">("ask")
+  const [practice, setPractice] = useState<number | null>(null)
+  const [starting, setStarting] = useState(false)
+  const canPractise = user?.permissions.includes("exams:take") ?? false
+  useEffect(() => { if (canPractise) api.practiceAvailable(id).then((r) => setPractice(r.questions)).catch(() => setPractice(null)) }, [id, canPractise])
+  async function startPractice() {
+    setStarting(true)
+    try { const a = await api.chapterPractice(id); router.push(`/exams?attempt=${a.id}`) } catch (e) { setError(errorText(e)); setStarting(false) }
+  }
 
   useEffect(() => { api.schoolChapter(id, offset).then((c) => { setCh(c); if (c.lessons.length > 0 && offset === 0) setTab((t) => (t === "ask" ? "lessons" : t)) }).catch((e) => setError(errorText(e))) }, [id, offset])
   if (error) return <ErrorState message={error} />
@@ -148,6 +157,9 @@ function ChapterView({ id }: { id: string }) {
         {([["ask", "Ask the AI"], ["lessons", `Lessons (${ch.lessons.length})`], ["read", "Read the textbook"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
         ))}
+        {practice !== null && (practice > 0
+          ? <button type="button" disabled={starting} onClick={() => void startPractice()} className="inline-flex items-center gap-1 rounded-xl bg-[var(--orange)] px-4 py-2 text-sm font-bold text-white">{starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} Practice ({Math.min(practice, 5)} questions)</button>
+          : <span className="rounded-xl border border-dashed border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-muted)]">Practice questions coming soon</span>)}
       </div>
       {tab === "lessons" && (ch.lessons.length === 0 ? <p className="font-semibold text-[var(--text-secondary)]">No lessons for this chapter yet.</p> : ch.lessons.map((l) => (
         <Card key={l.id} className="space-y-2">

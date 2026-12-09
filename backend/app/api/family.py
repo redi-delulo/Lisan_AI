@@ -247,6 +247,17 @@ def child_messages(child_id: str, conversation_id: str, request: Request, ctx: A
     return [_msg_out(m) for m in rows]
 
 
+@router.get("/children/{child_id}/exams")
+def child_exams(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    """A linked child's real exam and practice results (no answers, just scores)."""
+    from app.api.exams import attempt_summaries, progress_for
+
+    family.active_link(db, ctx.user.id, child_id)
+    out = {"progress": progress_for(db, child_id).model_dump(), "attempts": [a.model_dump(mode="json") for a in attempt_summaries(db, child_id, 30)]}
+    db.commit()
+    return out
+
+
 # --- Student side ------------------------------------------------------------------
 @router.post("/guardian-invite", status_code=status.HTTP_202_ACCEPTED)
 def resend_guardian_invite(body: GuardianInviteIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict[str, str]:

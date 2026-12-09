@@ -237,6 +237,19 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.split("=")[1]) : null
 }
 
+// --- Exams (Phase 6) ---
+export type QuestionKind = "single_choice" | "true_false" | "short_answer"
+export type ExamResponse = { index?: number; value?: boolean; text?: string }
+export type ExamCard = { id: string; title: string; kind: "quiz" | "mock_exam"; grade: number; subject: string; instructions: string; questions: number; max_score: number; time_limit_minutes: number | null; pass_percent: number; best_percent: number | null; attempts: number; in_progress_attempt_id: string | null }
+export type AttemptQuestion = { id: string; kind: QuestionKind; stem: string; options: string[]; language: string; points: number; response: ExamResponse | null; is_correct?: boolean; points_awarded?: number; correct_answer?: string; explanation?: string; source_page?: number | null }
+export type AttemptView = { id: string; mode: "assessment" | "chapter_practice"; title: string; status: "in_progress" | "submitted" | "expired"; started_at: string; due_at: string | null; server_now: string; submitted_at: string | null; score: number | null; max_score: number; percent: number | null; passed: boolean | null; questions: AttemptQuestion[] }
+export type AttemptSummary = { id: string; mode: string; title: string; grade: number; subject: string; status: string; started_at: string; submitted_at: string | null; score: number | null; max_score: number; percent: number | null }
+export type ExamProgress = { attempts: number; questions_answered: number; correct: number; subjects: Array<{ grade: number; subject: string; attempts: number; answered: number; correct: number; average_percent: number | null; last_percent: number | null }> }
+export type QuestionInfo = { id: string; grade_subject_id: string; grade_subject: string; chapter_id: string | null; chapter_title: string | null; kind: QuestionKind; language: string; stem: string; options: string[]; answer: { index?: number; value?: boolean; accepted?: string[] }; explanation: string; difficulty: "easy" | "medium" | "hard"; origin: "teacher" | "ai_draft"; source_page: number | null; review_status: string; review_comment: string; created_by: string | null; locked: boolean; updated_at: string }
+export type QuestionInput = { grade_subject_id: string; chapter_id?: string | null; kind: QuestionKind; language: string; stem: string; options: string[]; answer: QuestionInfo["answer"]; explanation: string; difficulty: QuestionInfo["difficulty"] }
+export type AssessmentInfo = { id: string; grade_subject_id: string; grade_subject: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean; status: "draft" | "published" | "archived"; created_by: string | null; published_at: string | null; items: Array<{ question_id: string; points: number; stem: string; kind: string; review_status: string }>; max_score: number }
+export type AssessmentInput = { grade_subject_id: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean }
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   const isForm = typeof FormData !== "undefined" && body instanceof FormData
@@ -379,6 +392,37 @@ export const api = {
   createLesson: (chapterId: string, body: { title: string; objectives: string; body: string }) => request<LessonInfo>("POST", `/content/chapters/${encodeURIComponent(chapterId)}/lessons`, body),
   submitLesson: (id: string) => request<LessonInfo>("POST", `/content/lessons/${encodeURIComponent(id)}/submit`),
   reviewLesson: (id: string, action: "approve" | "needs_changes", comment = "") => request<LessonInfo>("POST", `/content/lessons/${encodeURIComponent(id)}/review`, { action, comment }),
+
+  // Exams (student)
+  examList: (grade?: number) => request<ExamCard[]>("GET", `/exams/assessments${grade ? `?grade=${grade}` : ""}`),
+  examStart: (id: string) => request<AttemptView>("POST", `/exams/assessments/${encodeURIComponent(id)}/attempts`),
+  chapterPractice: (chapterId: string) => request<AttemptView>("POST", `/exams/chapters/${encodeURIComponent(chapterId)}/practice`),
+  practiceAvailable: (chapterId: string) => request<{ questions: number }>("GET", `/exams/chapters/${encodeURIComponent(chapterId)}/practice-available`),
+  attempt: (id: string) => request<AttemptView>("GET", `/exams/attempts/${encodeURIComponent(id)}`),
+  saveAnswer: (attemptId: string, questionId: string, r: ExamResponse) => request<void>("PUT", `/exams/attempts/${encodeURIComponent(attemptId)}/answers/${encodeURIComponent(questionId)}`, r),
+  submitAttempt: (id: string) => request<AttemptView>("POST", `/exams/attempts/${encodeURIComponent(id)}/submit`),
+  myAttempts: () => request<AttemptSummary[]>("GET", "/exams/attempts"),
+  examProgress: () => request<ExamProgress>("GET", "/exams/progress"),
+  childExams: (childId: string) => request<{ progress: ExamProgress; attempts: AttemptSummary[] }>("GET", `/family/children/${encodeURIComponent(childId)}/exams`),
+
+  // Exams (content team)
+  questions: (params: { grade_subject_id?: string; chapter_id?: string; review_status?: string } = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString()
+    return request<QuestionInfo[]>("GET", `/content/questions${q ? `?${q}` : ""}`)
+  },
+  createQuestion: (body: QuestionInput) => request<QuestionInfo>("POST", "/content/questions", body),
+  editQuestion: (id: string, body: QuestionInput) => request<QuestionInfo>("PATCH", `/content/questions/${encodeURIComponent(id)}`, body),
+  submitQuestion: (id: string) => request<QuestionInfo>("POST", `/content/questions/${encodeURIComponent(id)}/submit`),
+  reviewQuestion: (id: string, decision: "approve" | "needs_changes", comment = "") => request<QuestionInfo>("POST", `/content/questions/${encodeURIComponent(id)}/review`, { decision, comment }),
+  retireQuestion: (id: string) => request<QuestionInfo>("POST", `/content/questions/${encodeURIComponent(id)}/retire`),
+  draftQuestions: (chapterId: string, body: { count: number; kinds: QuestionKind[]; difficulty: QuestionInfo["difficulty"] }) =>
+    request<{ created: QuestionInfo[]; rejected: number }>("POST", `/content/chapters/${encodeURIComponent(chapterId)}/draft-questions`, body),
+  assessments: () => request<AssessmentInfo[]>("GET", "/content/assessments"),
+  createAssessment: (body: AssessmentInput) => request<AssessmentInfo>("POST", "/content/assessments", body),
+  editAssessment: (id: string, body: AssessmentInput) => request<AssessmentInfo>("PATCH", `/content/assessments/${encodeURIComponent(id)}`, body),
+  setAssessmentQuestions: (id: string, items: Array<{ question_id: string; points: number }>) => request<AssessmentInfo>("PUT", `/content/assessments/${encodeURIComponent(id)}/questions`, items),
+  publishAssessment: (id: string) => request<AssessmentInfo>("POST", `/content/assessments/${encodeURIComponent(id)}/publish`),
+  archiveAssessment: (id: string) => request<AssessmentInfo>("POST", `/content/assessments/${encodeURIComponent(id)}/archive`),
 
   // Admin — AI
   aiProviders: () => request<AIProvider[]>("GET", "/admin/ai/providers"),

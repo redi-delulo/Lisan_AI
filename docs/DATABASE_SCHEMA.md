@@ -44,3 +44,8 @@ Tables for the later modules (parent links, curricula, questions, bookings, paym
 
 `curricula`, `grades`, `subjects`, `grade_subjects`, `stored_files`, `textbooks`, `textbook_versions`, `chapters`, `lessons`, `document_chunks`;
 profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian general-education curriculum, Grades 1–12 and 13 subjects (no grade–subject links). See CURRICULUM_MANAGEMENT.md.
+
+## Migration 0007 — exams
+
+`questions` (kind, stem, options, answer JSON, explanation, origin teacher|ai_draft, source_page, review_status), `assessments`, `assessment_questions` (position, points),
+`attempts` (mode assessment|chapter_practice, ordered item snapshot, due_at, status, score), `attempt_answers` (response, is_correct, points_awarded). Adds permission `exams:take`.

@@ -59,3 +59,8 @@ Only a Super Administrator (`roles:assign_admin`) can grant or remove administra
 - Admin endpoints refuse to change the caller's own roles or active status. Disabling an account revokes its sessions.
 
 Teacher → assigned student and reviewer → assigned content rules arrive with those features (Phases 5 and 7).
+
+
+## Phase 6
+
+`exams:take` — student, child_student, teacher, school_teacher (all learner roles). Question and exam authoring reuse `content:create`, review uses `content:review`, publishing exams uses `content:publish`.

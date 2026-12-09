@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a multilingual learning platform. Students practise English, Arabic and Amharic with an AI tutor. Over the coming phases they will also study Ethiopian school subjects (Grades 1–12), prepare for exams, learn Siltigna, and book verified human tutors.
 
-> **Status: Phases 1–5 are done.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts, parental controls, reviewed Siltigna data and Ethio School textbooks (upload → review → licence → publish → ask) work end to end.
+> **Status: Phases 1–6 are done.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts, parental controls, reviewed Siltigna data and Ethio School textbooks (upload → review → licence → publish → ask) and exam preparation (reviewed question bank, quizzes, timed mock exams, chapter practice, progress) work end to end.
 > Screens for later modules are marked **"Coming soon"** and show no invented data. See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md).
 
 ## What works today

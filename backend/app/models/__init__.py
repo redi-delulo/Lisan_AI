@@ -6,6 +6,7 @@ from app.models.audit import AuditLog
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIProviderConfig, AIUsageRecord
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
+from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
 __all__ = [
@@ -41,4 +42,9 @@ __all__ = [
     "Chapter",
     "Lesson",
     "DocumentChunk",
+    "Question",
+    "Assessment",
+    "AssessmentQuestion",
+    "Attempt",
+    "AttemptAnswer",
 ]

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — Phase 6: Exam preparation (2026-12-09)
+
+- Question bank (multiple choice, true/false, short answer) with draft → review by someone else → approved; edits reset review; used questions lock; retire.
+- AI question drafts from an approved chapter of a licensed textbook; invented page labels and broken answers rejected; drafts need review.
+- Quizzes and mock exams: time limit, pass mark, points per question, publish only when every question is approved; archive.
+- Student exam screens: timer from the server clock, auto-save, results with explanations and textbook pages, chapter practice, real progress.
+- Parents: Exam results tab for linked children. New permission `exams:take` for learner roles.
+- Fix: exam times are sent with a UTC offset (SQLite returned them without one).
+- Migration 0007. Tests: 111 passed, 4 skipped. E2E: 15/15 (plus Phase 5 14/14 re-run).
+
 ## 0.6.0 — Phase 5: Ethio School curriculum and textbooks (2026-12-09)
 
 - Curriculum tree: Grades 1–12 and subjects; administrators link subjects to grades (nothing linked automatically).
