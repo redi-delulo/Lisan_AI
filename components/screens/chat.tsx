@@ -1,0 +1,264 @@
+"use client"
+
+/** AI tutor chat with saved conversations and structured grammar feedback. */
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
+import { Loader2, Mic, Plus, Send, Sparkles } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
+import { api, ApiError, ChatMessage, Conversation, LanguageCode, Level } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+const LANG_LABEL: Record<string, string> = { en: "English", ar: "Arabic", am: "Amharic", sil: "Siltigna" }
+const RTL = new Set(["ar"])
+
+/** Arabic needs right-to-left; `dir="auto"` keeps mixed English/Arabic text readable. */
+function textDir(content: string) {
+  return /[؀-ۿ]/.test(content) ? "auto" : undefined
+}
+
+function timeLabel(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+}
+
+export function ChatScreen() {
+  const { user } = useAuth()
+  const params = useSearchParams()
+  const [conversations, setConversations] = useState<Conversation[] | null>(null)
+  const [active, setActive] = useState<Conversation | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [sendError, setSendError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const [input, setInput] = useState("")
+  const [showNew, setShowNew] = useState(false)
+  const endRef = useRef<HTMLDivElement>(null)
+
+  const loadConversations = useCallback(async () => {
+    setLoadError(null)
+    try {
+      const list = await api.conversations()
+      setConversations(list)
+      if (list.length === 0) setShowNew(true)
+      else setActive((current) => current ?? list[0])
+    } catch (e) {
+      setLoadError(e instanceof ApiError ? e.message : "Could not load your conversations.")
+    }
+  }, [])
+
+  useEffect(() => {
+    if (user?.email_verified) void loadConversations()
+  }, [user?.email_verified, loadConversations])
+
+  useEffect(() => {
+    if (!active) return
+    setMessages([])
+    api.messages(active.id).then(setMessages).catch((e) => setLoadError(e instanceof ApiError ? e.message : "Could not load messages."))
+  }, [active])
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+  }, [messages, sending])
+
+  if (!user) return null
+  if (!user.email_verified) {
+    return (
+      <EmptyState
+        title="Verify your email first"
+        text="To keep the AI tutor safe and fair for everyone, please verify your email address."
+        action={<Link href="/verify-email" className="btn-primary inline-flex items-center px-6">Verify email</Link>}
+      />
+    )
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const text = input.trim()
+    if (!text || !active || sending) return
+    setSending(true)
+    setSendError(null)
+    try {
+      const [userMsg, aiMsg] = await api.sendMessage(active.id, text)
+      setMessages((list) => [...list, userMsg, aiMsg])
+      setInput("")
+      setConversations((list) => list?.map((c) => (c.id === active.id && c.title === "New conversation" ? { ...c, title: text.slice(0, 60) } : c)) ?? list)
+    } catch (e) {
+      // The typed text stays in the box so the student can try again.
+      setSendError(e instanceof ApiError ? e.message : "The AI tutor is not available right now.")
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function created(conv: Conversation) {
+    setConversations((list) => [conv, ...(list ?? [])])
+    setActive(conv)
+    setShowNew(false)
+  }
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+      <aside className="hidden lg:block">
+        <button type="button" onClick={() => setShowNew(true)} className="btn-primary mb-3 flex w-full items-center justify-center gap-2"><Plus className="h-5 w-5" /> New conversation</button>
+        <div className="space-y-2">
+          {conversations === null && !loadError && <LoadingState />}
+          {conversations?.map((c) => (
+            <button key={c.id} type="button" onClick={() => { setActive(c); setShowNew(false) }} className={cn("w-full rounded-xl border p-3 text-left", active?.id === c.id && !showNew ? "border-[var(--orange)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")}>
+              <span className="block truncate text-sm font-bold text-[var(--navy)]">{c.title}</span>
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">{LANG_LABEL[c.learning_language]} · {c.level}</span>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <section className="flex min-w-0 flex-col">
+        <Card className="mb-4 flex items-center gap-3 p-3">
+          <TutorAvatar />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-black text-[var(--navy)]">AI Tutor</h1>
+            <p className="truncate text-sm font-semibold text-[var(--text-secondary)]">
+              {active && !showNew ? `${LANG_LABEL[active.learning_language]} · ${active.level} · explanations in ${LANG_LABEL[active.explanation_language]}` : "Start a new practice conversation"}
+            </p>
+          </div>
+          <button type="button" onClick={() => setShowNew(true)} className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] lg:hidden" aria-label="New conversation"><Plus className="h-5 w-5" /></button>
+        </Card>
+
+        {loadError && <ErrorState message={loadError} onRetry={() => void loadConversations()} />}
+
+        {showNew || !active ? (
+          conversations === null && !loadError ? <LoadingState /> : <NewConversation defaultLang={params?.get("lang") ?? null} onCreated={created} onCancel={conversations?.length ? () => setShowNew(false) : undefined} />
+        ) : (
+          <>
+            <div className="space-y-4 pb-44 lg:pb-32" aria-live="polite">
+              {messages.length === 0 && (
+                <p className="rounded-xl bg-[var(--soft-blue)] p-4 text-sm font-semibold text-[var(--navy)]">
+                  Write a sentence in {LANG_LABEL[active.learning_language]} and the tutor will reply, correct mistakes and ask you a question.
+                </p>
+              )}
+              {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} msg={m} name={user.profile.full_name} /> : <AiBubble key={m.id} msg={m} rtl={RTL.has(active.learning_language)} />))}
+              {sending && <p className="flex items-center gap-2 pl-2 text-sm font-bold text-[var(--text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" /> The tutor is thinking...</p>}
+              {sendError && <ErrorState message={sendError} />}
+              <div ref={endRef} />
+            </div>
+
+            <form onSubmit={submit} className="fixed inset-x-0 bottom-[78px] z-30 mx-auto w-full max-w-3xl px-4 lg:static lg:bottom-auto lg:mt-auto lg:max-w-none lg:px-0">
+              <div className="flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-white p-2 shadow-[0_8px_28px_rgba(8,43,95,0.14)]">
+                <button type="button" disabled title="Voice practice is coming soon" aria-label="Voice practice (coming soon)" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--text-muted)] disabled:cursor-not-allowed">
+                  <Mic className="h-5 w-5" />
+                </button>
+                <textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(e) } }}
+                  rows={1}
+                  maxLength={2000}
+                  dir="auto"
+                  placeholder="Type a message..."
+                  aria-label="Type a message"
+                  className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-1 py-2.5 text-base font-semibold text-[var(--navy)] outline-none"
+                />
+                <button type="submit" disabled={sending || !input.trim()} aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white disabled:opacity-50">
+                  {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: string | null; onCreated: (c: Conversation) => void; onCancel?: () => void }) {
+  const { user } = useAuth()
+  const initialLang = (["en", "ar", "am"].includes(defaultLang ?? "") ? defaultLang : user?.profile.learning_language && ["en", "ar", "am"].includes(user.profile.learning_language) ? user.profile.learning_language : "en") as LanguageCode
+  const initialExplain = (["en", "ar", "am"].includes(user?.profile.preferred_language ?? "") ? user?.profile.preferred_language : "en") as LanguageCode
+  const [lang, setLang] = useState<LanguageCode>(initialLang)
+  const [explain, setExplain] = useState<LanguageCode>(initialExplain)
+  const [level, setLevel] = useState<Level>((user?.profile.proficiency_level as Level) || "beginner")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function create(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      onCreated(await api.createConversation({ learning_language: lang, explanation_language: explain, level }))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not start a conversation.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const choice = (value: string, current: string, set: (v: never) => void, label: string) => (
+    <button key={value} type="button" onClick={() => set(value as never)} aria-pressed={current === value} className={cn("rounded-xl border px-4 py-2.5 text-sm font-bold", current === value ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
+      {label}
+    </button>
+  )
+
+  return (
+    <Card>
+      <form onSubmit={create} className="space-y-5">
+        <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Sparkles className="h-5 w-5 text-[var(--orange)]" /> New practice conversation</h2>
+        {error && <ErrorState message={error} />}
+        <fieldset>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">I want to practise</legend>
+          <div className="flex flex-wrap gap-2">
+            {(["en", "ar", "am"] as const).map((l) => choice(l, lang, setLang, LANG_LABEL[l]))}
+            <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)]">Siltigna — coming soon</span>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">Explain to me in</legend>
+          <div className="flex flex-wrap gap-2">{(["en", "am", "ar"] as const).map((l) => choice(l, explain, setExplain, LANG_LABEL[l]))}</div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">My level</legend>
+          <div className="flex flex-wrap gap-2">{(["beginner", "intermediate", "advanced"] as const).map((l) => choice(l, level, setLevel, l[0].toUpperCase() + l.slice(1)))}</div>
+        </fieldset>
+        <div className="flex gap-3">
+          <button type="submit" disabled={busy} className="btn-primary flex-1">{busy ? "Starting..." : "Start practising"}</button>
+          {onCancel && <button type="button" onClick={onCancel} className="btn-secondary px-5">Cancel</button>}
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function UserBubble({ msg, name }: { msg: ChatMessage; name: string }) {
+  return (
+    <div className="flex items-start justify-end gap-2">
+      <div className="max-w-[80%] rounded-2xl rounded-tr-md bg-[var(--success-bg)] px-4 py-3 text-base font-semibold leading-relaxed text-[var(--navy)]" dir={textDir(msg.content)}>
+        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+        <span className="mt-1 block text-right text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
+      </div>
+      <Avatar name={name} size="sm" />
+    </div>
+  )
+}
+
+function AiBubble({ msg, rtl }: { msg: ChatMessage; rtl: boolean }) {
+  const fb = msg.feedback
+  return (
+    <div className="flex items-start gap-2">
+      <TutorAvatar size="sm" />
+      <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-[var(--border)] bg-white px-4 py-3 text-base font-medium leading-relaxed text-[var(--navy)] shadow-[var(--shadow-card)]">
+        <p className="whitespace-pre-wrap break-words" dir={textDir(msg.content)}>{msg.content}</p>
+        {fb?.correction && (
+          <div className="mt-3 border-l-4 border-[var(--orange)] pl-3 text-sm">
+            <p className="font-black text-[var(--orange-dark)]">✨ {fb.feedback_type === "grammar" ? "Grammar feedback" : "Feedback"}</p>
+            <p className="mt-1">Correction: <strong className={cn("text-[var(--green-dark)]", rtl && "font-arabic")} dir={textDir(fb.correction)}>{fb.correction}</strong></p>
+            {fb.explanation && <p className="mt-1">{fb.explanation}</p>}
+            {fb.tip && <p className="mt-1">💡 {fb.tip}</p>}
+          </div>
+        )}
+        {fb?.follow_up_question && <p className="mt-3 text-sm font-bold text-[var(--navy)]" dir={textDir(fb.follow_up_question)}>👉 {fb.follow_up_question}</p>}
+        <span className="mt-1 block text-right text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
+      </div>
+    </div>
+  )
+}

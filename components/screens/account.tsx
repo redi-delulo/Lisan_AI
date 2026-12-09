@@ -1,0 +1,255 @@
+"use client"
+
+/** Profile (own account) and the admin portal (users, roles, audit log). */
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { FormEvent, useCallback, useEffect, useState } from "react"
+import { Camera, KeyRound, LogOut, Search, ShieldCheck } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
+import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
+import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+export function ProfileScreen() {
+  const { user, setUser, signOut } = useAuth()
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [preferred, setPreferred] = useState(user?.profile.preferred_language ?? "en")
+  const [learning, setLearning] = useState(user?.profile.learning_language ?? "en")
+  const [level, setLevel] = useState(user?.profile.proficiency_level ?? "beginner")
+  if (!user) return null
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setMessage(null)
+    setError(null)
+    try {
+      const country = String(form.get("country") || "").trim()
+      const updated = await api.updateProfile({
+        full_name: String(form.get("full_name")),
+        preferred_language: preferred,
+        learning_language: learning,
+        proficiency_level: level,
+        ...(country ? { country } : {}),
+      })
+      setUser(updated)
+      setMessage("Your profile is saved.")
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save your profile.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function logout() {
+    await signOut()
+    router.push("/")
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <Card className="flex items-center gap-4">
+        <Avatar name={user.profile.full_name} size="lg" />
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-black text-[var(--navy)]">{user.profile.full_name}</h1>
+          <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email}</p>
+          <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{roleLabel(user.roles)}{user.email_verified ? " · Email verified" : ""}</p>
+          {!user.email_verified && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">Verify your email</Link>}
+        </div>
+      </Card>
+
+      <Card>
+        <form onSubmit={save} className="space-y-4">
+          <h2 className="text-lg font-black text-[var(--navy)]">My details</h2>
+          {message && <SuccessState message={message} />}
+          {error && <ErrorState message={error} />}
+          <Field label="Full name" name="full_name" defaultValue={user.profile.full_name} required minLength={2} maxLength={120} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField label="I speak" name="preferred_language" value={preferred} onChange={setPreferred} options={[["am", "Amharic"], ["ar", "Arabic"], ["en", "English"]]} />
+            <SelectField label="I want to learn" name="learning_language" value={learning} onChange={setLearning} options={[["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]} />
+            <SelectField label="My level" name="level" value={level} onChange={setLevel} options={[["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]} />
+            <Field label="Country code" name="country" defaultValue={user.profile.country ?? ""} placeholder="ET" maxLength={2} hint="Two letters, e.g. ET, US, SA." />
+          </div>
+          <button type="button" disabled className="btn-secondary flex w-full items-center justify-center gap-2" title="Photo upload is coming soon">
+            <Camera className="h-5 w-5" /> Profile photo — coming soon
+          </button>
+          <SubmitButton busy={busy}>Save Changes</SubmitButton>
+        </form>
+      </Card>
+
+      <Card className="space-y-3">
+        <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>
+        {user.permissions.includes("users:read") && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Admin portal</Link>}
+        <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 text-[var(--error)]"><LogOut className="h-5 w-5" /> Sign out</button>
+      </Card>
+    </div>
+  )
+}
+
+const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "content_contributor", "curriculum_reviewer", "support_agent", "finance_admin", "school_admin", "platform_admin", "super_admin"]
+
+export function AdminScreen() {
+  const { can } = useAuth()
+  const [tab, setTab] = useState<"users" | "audit">("users")
+  if (!can("users:read") && !can("audit:read")) {
+    return <EmptyState title="No access" text="You do not have permission to open the admin portal." />
+  }
+  return (
+    <div className="space-y-5">
+      <h1 className="text-3xl font-black text-[var(--navy)]">Admin</h1>
+      <div className="flex gap-2" role="tablist">
+        {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>Users</TabButton>}
+        {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>Audit log</TabButton>}
+      </div>
+      {tab === "users" && can("users:read") ? <UsersPanel /> : <AuditPanel />}
+    </div>
+  )
+}
+
+function TabButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" role="tab" aria-selected={on} onClick={onClick} className={cn("rounded-xl px-4 py-2 text-sm font-bold", on ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{children}</button>
+}
+
+function UsersPanel() {
+  const { user: me, can } = useAuth()
+  const [q, setQ] = useState("")
+  const [offset, setOffset] = useState(0)
+  const [data, setData] = useState<{ total: number; items: AdminUser[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(async (query: string, off: number) => {
+    setError(null)
+    try {
+      setData(await api.adminUsers(query, off))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not load users.")
+    }
+  }, [])
+
+  useEffect(() => { void load("", 0) }, [load])
+
+  async function act(fn: () => Promise<AdminUser>, done: string) {
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await fn()
+      setData((d) => d && { ...d, items: d.items.map((u) => (u.id === updated.id ? updated : u)) })
+      setNotice(done)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That did not work.")
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={(e) => { e.preventDefault(); setOffset(0); void load(q, 0) }} className="mb-4 flex gap-2">
+        <span className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" className="h-11 w-full rounded-xl border border-[var(--border)] pl-10 pr-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
+        </span>
+        <button type="submit" className="btn-primary min-h-0 px-5">Search</button>
+      </form>
+      {error && <ErrorState message={error} />}
+      {notice && <SuccessState message={notice} />}
+      {!data && !error && <LoadingState />}
+      {data && data.items.length === 0 && <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">No users found.</p>}
+      {data && data.items.length > 0 && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-[var(--soft-blue)] text-[var(--navy)]">
+              <tr><th className="p-3">User</th><th className="p-3">Roles</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr>
+            </thead>
+            <tbody>
+              {data.items.map((u) => (
+                <tr key={u.id} className="border-t border-[var(--border)] align-top">
+                  <td className="p-3"><span className="block font-bold text-[var(--navy)]">{u.full_name}</span><span className="text-[var(--text-secondary)]">{u.email}</span></td>
+                  <td className="p-3">
+                    <div className="flex flex-wrap gap-1">
+                      {u.roles.map((r) => (
+                        <span key={r} className="inline-flex items-center gap-1 rounded-full bg-[var(--soft-blue)] px-2 py-0.5 text-xs font-bold text-[var(--navy)]">
+                          {r}
+                          {can("roles:assign") && u.id !== me?.id && (
+                            <button type="button" aria-label={`Remove role ${r}`} onClick={() => act(() => api.revokeRole(u.id, r), `Removed ${r}.`)} className="text-[var(--error)]">×</button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                    {can("roles:assign") && u.id !== me?.id && (
+                      <select aria-label="Add role" defaultValue="" onChange={(e) => { const r = e.target.value; e.target.value = ""; if (r) void act(() => api.grantRole(u.id, r), `Added ${r}.`) }} className="mt-2 h-8 rounded-lg border border-[var(--border)] px-2 text-xs font-semibold">
+                        <option value="">+ Add role</option>
+                        {ASSIGNABLE_ROLES.filter((r) => !u.roles.includes(r)).map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    )}
+                  </td>
+                  <td className="p-3">
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", u.is_active ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-red-50 text-[var(--error)]")}>{u.is_active ? "Active" : "Disabled"}</span>
+                    <span className="mt-1 block text-xs text-[var(--text-secondary)]">{u.email_verified ? "Email verified" : "Not verified"}</span>
+                  </td>
+                  <td className="p-3">
+                    {can("users:update") && u.id !== me?.id && (
+                      <button type="button" onClick={() => act(() => api.setActive(u.id, !u.is_active), u.is_active ? "Account disabled." : "Account enabled.")} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--navy)]">
+                        {u.is_active ? "Disable" : "Enable"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pager total={data.total} offset={offset} size={25} onPage={(o) => { setOffset(o); void load(q, o) }} />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function AuditPanel() {
+  const [offset, setOffset] = useState(0)
+  const [data, setData] = useState<{ total: number; items: AuditEntry[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    api.auditLogs(offset).then(setData).catch((e) => setError(e instanceof ApiError ? e.message : "Could not load the audit log."))
+  }, [offset])
+  return (
+    <Card>
+      {error && <ErrorState message={error} />}
+      {!data && !error && <LoadingState />}
+      {data && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr><th className="p-3">When</th><th className="p-3">Action</th><th className="p-3">Actor</th><th className="p-3">Target</th></tr></thead>
+            <tbody>
+              {data.items.map((a) => (
+                <tr key={a.id} className="border-t border-[var(--border)]">
+                  <td className="p-3 whitespace-nowrap">{new Date(a.created_at).toLocaleString()}</td>
+                  <td className="p-3 font-bold text-[var(--navy)]">{a.action}</td>
+                  <td className="p-3 font-mono text-xs">{a.actor_user_id?.slice(0, 8) ?? "—"}</td>
+                  <td className="p-3 font-mono text-xs">{a.target_type ? `${a.target_type}:${a.target_id?.slice(0, 8)}` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pager total={data.total} offset={offset} size={50} onPage={setOffset} />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function Pager({ total, offset, size, onPage }: { total: number; offset: number; size: number; onPage: (o: number) => void }) {
+  if (total <= size) return null
+  return (
+    <div className="mt-4 flex items-center justify-between text-sm font-bold text-[var(--navy)]">
+      <button type="button" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - size))} className="btn-secondary min-h-0 px-4 py-2">Previous</button>
+      <span>{offset + 1}–{Math.min(offset + size, total)} of {total}</span>
+      <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">Next</button>
+    </div>
+  )
+}

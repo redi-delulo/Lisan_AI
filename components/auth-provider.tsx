@@ -1,0 +1,59 @@
+"use client"
+
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react"
+
+import { api, ApiError, Me } from "@/lib/api"
+
+interface AuthState {
+  user: Me | null
+  loading: boolean
+  /** True when the server could not be reached while checking the session. */
+  offline: boolean
+  refresh: () => Promise<void>
+  setUser: (user: Me | null) => void
+  signOut: () => Promise<void>
+  can: (permission: string) => boolean
+}
+
+const AuthContext = createContext<AuthState | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<Me | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [offline, setOffline] = useState(false)
+
+  const refresh = useCallback(async () => {
+    try {
+      const session = await api.me()
+      setUser(session.user)
+      setOffline(false)
+    } catch (error) {
+      setUser(null)
+      setOffline(error instanceof ApiError && (error.status === 0 || error.status >= 500))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const signOut = useCallback(async () => {
+    try {
+      await api.logout()
+    } finally {
+      setUser(null)
+    }
+  }, [])
+
+  const can = useCallback((permission: string) => Boolean(user?.permissions.includes(permission)), [user])
+
+  return <AuthContext.Provider value={{ user, loading, offline, refresh, setUser, signOut, can }}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>")
+  return ctx
+}

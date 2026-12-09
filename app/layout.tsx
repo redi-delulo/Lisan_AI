@@ -1,38 +1,35 @@
-import type { Metadata } from "next";
-import localFont from "next/font/local";
-import "./globals.css";
+import type { Metadata, Viewport } from "next"
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-});
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
-});
+// Self-hosted fonts (no third-party font requests): Inter for Latin script,
+// Noto Sans Ethiopic for Amharic/Siltigna and Noto Sans Arabic for Arabic.
+import "@fontsource-variable/inter"
+import "@fontsource/noto-sans-ethiopic/400.css"
+import "@fontsource/noto-sans-ethiopic/700.css"
+import "@fontsource/noto-sans-arabic/400.css"
+import "@fontsource/noto-sans-arabic/700.css"
+import "./globals.css"
+
+import { AuthProvider } from "@/components/auth-provider"
 
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
-  description: "Learn English and Arabic with AI practice, Amharic support, and live expert tutors.",
-  icons: {
-    icon: "/icons/favicon.png",
-  },
-};
+  description: "Learn Smarter. Practice More. Achieve More. AI tutoring for English, Arabic, Amharic and Ethiopian school subjects.",
+  icons: { icon: "/icons/favicon.png" },
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#082B5F",
+}
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+      <body className="antialiased">
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
-  );
+  )
 }

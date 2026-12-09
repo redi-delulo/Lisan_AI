@@ -1,0 +1,283 @@
+"use client"
+
+/**
+ * Shared layout pieces: logo, desktop navbar, mobile bottom navigation, cards
+ * and the loading / empty / error / unavailable states every page uses.
+ */
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { ReactNode } from "react"
+import { AlertCircle, ArrowLeft, BookOpen, Bot, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { cn } from "@/lib/utils"
+
+/**
+ * Asset paths (copied from pub/ at build time). Note: the illustration PNGs in
+ * pub/illustrations have placeholder titles baked into the artwork, so screens
+ * use icons instead until final illustrations are supplied (see docs/REPOSITORY_AUDIT.md).
+ */
+export const assets = {
+  // The full logo lockup (logo/lisan-ai-logo.png) has broken Ethiopic glyphs, so the icon mark is used.
+  logoMark: "/icons/favicon.png",
+  logo: "/logo/lisan-ai-logo.png",
+  hero: "/images/lisan-saas-hero.png",
+  aiChat: "/illustrations/ai-chat-graphic.png",
+  robot: "/illustrations/ai-robot-tutor.png",
+  speaking: "/illustrations/speaking-coach.png",
+  grammar: "/illustrations/grammar-coach.png",
+  vocabulary: "/illustrations/vocabulary-builder.png",
+  listening: "/illustrations/listening-lab.png",
+  conversation: "/illustrations/english-conversation.png",
+  progress: "/illustrations/progress-achievement.png",
+  analytics: "/illustrations/dashboard-analytics.png",
+  empty: "/illustrations/empty-state.png",
+  premium: "/illustrations/premium-upgrade.png",
+  badgeGrammar: "/icons/badge-grammar.png",
+  badgeSpeaking: "/icons/badge-speaking.png",
+  badgeStreak: "/icons/badge-streak.png",
+  badgePremium: "/icons/badge-premium.png",
+}
+
+export type NavKey = "home" | "learn" | "ai-tutor" | "school" | "tutors" | "pricing" | "about" | "profile" | "none"
+
+const desktopNav: Array<{ key: NavKey; href: string; label: string }> = [
+  { key: "home", href: "/home", label: "Home" },
+  { key: "learn", href: "/learn", label: "Learn" },
+  { key: "ai-tutor", href: "/ai-tutor", label: "AI Tutor" },
+  { key: "school", href: "/school", label: "Ethio School" },
+  { key: "tutors", href: "/tutors", label: "Find Tutors" },
+  { key: "pricing", href: "/pricing", label: "Pricing" },
+  { key: "about", href: "/about", label: "About" },
+]
+
+const mobileNav: Array<{ key: NavKey; href: string; label: string; icon: typeof Home }> = [
+  { key: "home", href: "/home", label: "Home", icon: Home },
+  { key: "learn", href: "/learn", label: "Learn", icon: BookOpen },
+  { key: "school", href: "/school", label: "School", icon: GraduationCap },
+  { key: "ai-tutor", href: "/ai-tutor", label: "Chat", icon: MessageCircle },
+  { key: "profile", href: "/profile", label: "Profile", icon: User },
+]
+
+export function AppLogo({ centered = false, light = false, compact = false }: { centered?: boolean; light?: boolean; compact?: boolean }) {
+  return (
+    <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")} aria-label="Lisan AI Tutor home">
+      <img src={assets.logoMark} alt="" className={cn("shrink-0 object-contain", compact ? "h-10 w-10" : "h-12 w-12")} />
+      <span className="min-w-0 leading-none">
+        <span className={cn("block truncate font-black tracking-tight", compact ? "text-xl" : "text-2xl", light ? "text-white" : "text-[var(--navy)]")}>
+          Lisan <span className="text-[var(--orange)]">AI</span> Tutor
+        </span>
+        <span className={cn("mt-1 block truncate text-xs font-semibold", light ? "text-white/80" : "text-[var(--green-dark)]")}>
+          English | <span className="font-arabic">العربية</span> | <span className="font-ethiopic">አማርኛ | ስልጥኛ</span>
+        </span>
+      </span>
+    </Link>
+  )
+}
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?"
+}
+
+export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full bg-[var(--orange)] font-black text-white",
+        size === "sm" && "h-9 w-9 text-sm",
+        size === "md" && "h-11 w-11 text-base",
+        size === "lg" && "h-24 w-24 text-3xl",
+      )}
+    >
+      {initials(name)}
+    </span>
+  )
+}
+
+function DesktopNavbar({ active }: { active: NavKey }) {
+  const { user, loading } = useAuth()
+  return (
+    <nav className="sticky top-0 z-40 hidden bg-[var(--navy)] text-white shadow-md lg:block" aria-label="Main navigation">
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-6 px-6">
+        <AppLogo light compact />
+        <div className="flex items-center gap-1">
+          {desktopNav.map((item) => (
+            <Link
+              key={item.key}
+              href={item.href}
+              aria-current={active === item.key ? "page" : undefined}
+              className={cn(
+                "rounded-full px-4 py-2 text-sm font-bold transition-colors",
+                active === item.key ? "bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white" : "text-white/90 hover:bg-white/10",
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+        <div className="flex min-w-[150px] items-center justify-end gap-3">
+          {loading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label="Loading" />
+          ) : user ? (
+            <Link href="/profile" className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 hover:bg-white/10">
+              <Avatar name={user.profile.full_name} />
+              <span className="leading-tight">
+                <span className="block max-w-[140px] truncate text-sm font-bold">{user.profile.full_name}</span>
+                <span className="block text-xs text-white/70">{roleLabel(user.roles)}</span>
+              </span>
+            </Link>
+          ) : (
+            <>
+              <Link href="/signin" className="text-sm font-bold text-white hover:underline">Login</Link>
+              <Link href="/signup" className="btn-primary inline-flex h-10 min-h-0 items-center px-4 text-sm">Sign Up</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  )
+}
+
+export function roleLabel(roles: string[]): string {
+  const order: Array<[string, string]> = [
+    ["super_admin", "Super Admin"], ["platform_admin", "Admin"], ["teacher", "Teacher"],
+    ["parent", "Parent"], ["student", "Student"],
+  ]
+  return order.find(([key]) => roles.includes(key))?.[1] ?? "Member"
+}
+
+function BottomNav({ active }: { active: NavKey }) {
+  return (
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-white/95 px-2 pt-1.5 shadow-[0_-8px_24px_rgba(8,43,95,0.08)] backdrop-blur lg:hidden" aria-label="Mobile navigation">
+      <div className="mx-auto grid max-w-md grid-cols-5">
+        {mobileNav.map((item) => {
+          const Icon = item.icon
+          const on = active === item.key
+          return (
+            <Link key={item.key} href={item.href} aria-current={on ? "page" : undefined} className={cn("grid min-h-14 place-items-center gap-0.5 rounded-xl text-[12px] font-bold", on ? "text-[var(--orange-dark)]" : "text-[var(--text-secondary)]")}>
+              <Icon className="h-6 w-6" aria-hidden />
+              <span>{item.label}</span>
+              <span className={cn("h-1 w-8 rounded-full", on ? "bg-[var(--orange)]" : "bg-transparent")} />
+            </Link>
+          )
+        })}
+      </div>
+    </nav>
+  )
+}
+
+function MobileTopBar() {
+  const { user } = useAuth()
+  return (
+    <header className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+      <AppLogo compact />
+      {user ? (
+        <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} /></Link>
+      ) : (
+        <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">Login</Link>
+      )}
+    </header>
+  )
+}
+
+export function Shell({ active, children, bare = false }: { active: NavKey; children: ReactNode; bare?: boolean }) {
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-[var(--page-bg)] text-[var(--text-main)]">
+      {!bare && <DesktopNavbar active={active} />}
+      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-6 lg:pt-6", bare ? "pb-10" : "pb-28 lg:pb-12")}>
+        {!bare && <MobileTopBar />}
+        {children}
+      </main>
+      {!bare && <BottomNav active={active} />}
+    </div>
+  )
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-card)]", className)}>{children}</div>
+}
+
+export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+  const router = useRouter()
+  return (
+    <header className="mb-5 flex items-center justify-between gap-3">
+      <button type="button" onClick={() => router.back()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[var(--navy)] shadow-[var(--shadow-card)]" aria-label="Go back">
+        <ArrowLeft className="h-5 w-5" />
+      </button>
+      <div className="min-w-0 flex-1 text-center">
+        <h1 className="truncate text-2xl font-black text-[var(--navy)]">{title}</h1>
+        {subtitle && <p className="text-sm font-semibold text-[var(--text-secondary)]">{subtitle}</p>}
+      </div>
+      <div className="grid h-11 w-11 shrink-0 place-items-center">{right}</div>
+    </header>
+  )
+}
+
+export function LoadingState({ label = "Loading..." }: { label?: string }) {
+  return (
+    <div role="status" className="flex items-center justify-center gap-3 py-16 font-bold text-[var(--text-secondary)]">
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--orange)]" /> {label}
+    </div>
+  )
+}
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm font-bold text-[var(--error)]">
+      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+      <span className="flex-1">{message}</span>
+      {onRetry && <button type="button" onClick={onRetry} className="underline">Try again</button>}
+    </div>
+  )
+}
+
+export function SuccessState({ message }: { message: string }) {
+  return <div role="status" className="rounded-[var(--radius-md)] border border-green-200 bg-[var(--success-bg)] p-4 text-sm font-bold text-[var(--green-dark)]">{message}</div>
+}
+
+export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="mx-auto max-w-md py-10 text-center">
+      <span className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-[var(--soft-blue)] text-[var(--navy)]"><Inbox className="h-10 w-10" aria-hidden /></span>
+      <h2 className="mt-4 text-xl font-black text-[var(--navy)]">{title}</h2>
+      <p className="mt-2 font-semibold text-[var(--text-secondary)]">{text}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  )
+}
+
+/** A clearly marked feature that is not built yet (master prompt rule 16). */
+export function SoonBadge() {
+  return <span className="inline-block whitespace-nowrap rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">Coming soon</span>
+}
+
+export function RequireSignIn({ children, next }: { children: ReactNode; next: string }) {
+  const { user, loading, offline, refresh } = useAuth()
+  if (loading) return <LoadingState />
+  if (offline) return <ErrorState message="Cannot reach the server right now." onRetry={() => void refresh()} />
+  if (!user) {
+    return (
+      <EmptyState
+        title="Please sign in"
+        text="Sign in or create a free account to continue."
+        action={
+          <div className="flex justify-center gap-3">
+            <Link href={`/signin?next=${encodeURIComponent(next)}`} className="btn-primary inline-flex items-center px-6">Sign In</Link>
+            <Link href="/signup" className="btn-secondary inline-flex items-center px-6">Create Account</Link>
+          </div>
+        }
+      />
+    )
+  }
+  return <>{children}</>
+}
+
+/** The AI tutor's avatar (brand navy circle with a robot icon). */
+export function TutorAvatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  return (
+    <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-full bg-[var(--navy)] text-white", size === "sm" && "h-9 w-9", size === "md" && "h-14 w-14", size === "lg" && "h-16 w-16")}>
+      <Bot className={cn(size === "sm" ? "h-5 w-5" : "h-8 w-8")} />
+    </span>
+  )
+}
