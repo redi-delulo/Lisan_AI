@@ -1,0 +1,35 @@
+# Testing
+
+## Backend — `cd backend && python -m pytest -q`
+
+The tests build a fresh SQLite database with the real Alembic migrations. AI providers are replaced with deterministic fakes.
+
+| File | Covers |
+| --- | --- |
+| `tests/test_auth.py` | Signup, HTTP-only cookie, privileged-role rejection, weak and duplicate passwords, login/logout, identical errors for unknown email and wrong password, login rate limit, CSRF enforcement, mobile bearer tokens, single-use verification, password reset (no enumeration, sessions revoked, token reuse), change password, own-profile updates, unauthenticated rejection |
+| `tests/test_rbac.py` | Deny-by-default matrix, all roles present, reviewer/finance separation, student blocked from admin, platform admin vs admin-role limits, no self-escalation, deactivation revokes sessions, no passwords in the audit log |
+| `tests/test_ai.py` | Unverified users blocked, structured feedback saved, history sent, provider fallback with usage records, honest 503 when every provider fails or none is configured, cross-user conversation isolation (404), Siltigna blocked, per-minute rate limit, oversized input |
+
+Set `TEST_DATABASE_URL=postgresql://…` to run the same suite on PostgreSQL. CI runs it on both SQLite and **PostgreSQL 16**, and also checks that migrations apply, roll back and re-apply. Result at release: 30/30 passed on both.
+
+## Web — `npm run typecheck && npm run build`
+
+## End-to-end smoke test (manual, Phase 1)
+
+Ran Playwright against the real web app and API, with no AI keys configured. Result: 14/14 passed.
+- No fake statistics on the home screen.
+- Signup leads to email verification; verifying works.
+- The home screen shows "Welcome back".
+- The AI tutor shows an honest "not available" error and keeps the typed text.
+- A student can't open the admin portal.
+- Profile changes save.
+- No horizontal overflow on mobile `/home`, `/ai-tutor` and `/school`.
+- The mobile nav reads exactly Home · Learn · School · Chat · Profile.
+- After sign-out, the profile page asks you to sign in.
+
+Turning this into a committed Playwright suite in CI is planned for Phase 10.
+
+## Not yet covered
+
+- Live tests against real AI providers (needs keys; Phase 3).
+- Accessibility audit (axe) and performance budgets (Phase 10).

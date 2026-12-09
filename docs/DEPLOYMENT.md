@@ -1,0 +1,43 @@
+# Deployment (Railway)
+
+One Railway project with three services:
+
+| Service | Root directory | Config | Notes |
+| --- | --- | --- | --- |
+| **postgres** | — | Railway PostgreSQL | Provides `DATABASE_URL` |
+| **backend** | `backend/` | `backend/railway.json` | Runs `alembic upgrade head` before each deploy; health check `/api/v1/health`. **Private networking only — no public domain.** |
+| **web** | `/` | `railway.json` | Public domain; proxies `/api/v1/*` to the backend |
+
+## Backend variables
+
+| Variable | Value |
+| --- | --- |
+| `ENVIRONMENT` | `production` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `WEB_BASE_URL` | `https://<your web domain>` (used in email links) |
+| `EMAIL_BACKEND` / `RESEND_API_KEY` / `EMAIL_FROM` | `resend` / key / verified sender |
+| `GEMINI_API_KEY` (and/or `GROQ_API_KEY`, …) | Provider keys |
+| `FORWARDED_ALLOW_IPS` | `fd12::/16` (Railway private network) |
+
+The API refuses to start in production if `DATABASE_URL` is SQLite or the email backend is `console`.
+
+## Web variables
+
+| Variable | Value |
+| --- | --- |
+| `BACKEND_URL` | `http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` |
+
+`BACKEND_URL` is read when the app is built, because Next.js fixes rewrites at build time. Redeploy the web service if it changes.
+
+## First deploy
+
+1. Create the services and set the variables above.
+2. Deploy the backend. Migrations run automatically.
+3. Create the first super admin from a Railway shell on the backend service: `python -m app.cli create-superadmin --email … --name "…"`.
+4. Deploy the web service and open the public domain.
+
+## Before going live
+
+- Backups: turn on Railway PostgreSQL backups and test a restore (runbook in Phase 10).
+- Email: verify the sending domain in Resend (SPF/DKIM).
+- Run the security checklist in [SECURITY.md](SECURITY.md).

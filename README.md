@@ -1,92 +1,71 @@
-# Lisan AI
+# Lisan AI Tutor
 
-Lisan AI is an innovative Next.js application designed to help users learn and practice languages with the assistance of artificial intelligence. This interactive platform provides personalized language learning experiences, making it easier and more engaging for users to improve their language skills.
+**Learn Smarter. Practice More. Achieve More.**
 
-## Features
+Lisan AI Tutor is a multilingual learning platform. Students practise English, Arabic and Amharic with an AI tutor. Over the coming phases they will also study Ethiopian school subjects (Grades 1–12), prepare for exams, learn Siltigna, and book verified human tutors.
 
-- Personalized language learning paths
-- AI-powered conversation practice
-- Vocabulary and grammar exercises
-- Progress tracking and performance analytics
-- Multi-language support
-- Responsive design for desktop and mobile devices
+> **Status: Phase 1 (foundation) is done.** Accounts, sign-in, permissions, audit logging and the AI tutor with saved conversations work end to end.
+> Screens for later modules are marked **"Coming soon"** and show no invented data. See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md).
 
-## Technologies Used
+## What works today
 
-- [Next.js](https://nextjs.org/) - React framework for server-side rendering and static site generation
-- [React](https://reactjs.org/) - JavaScript library for building user interfaces
-- [TypeScript](https://www.typescriptlang.org/) - Typed superset of JavaScript
-- [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS framework
-- [Groq SDK](https://www.npmjs.com/package/groq-sdk) - Groq API client for AI-powered language responses
+| Feature | Notes |
+| --- | --- |
+| Sign up / sign in / sign out | Argon2id passwords, server-side sessions in HTTP-only cookies, CSRF protection |
+| Email verification and password reset | Single-use, expiring links; signing in again revokes old sessions |
+| Roles and permissions (RBAC) | 12 roles, deny by default, all checks on the backend ([matrix](docs/RBAC_PERMISSION_MATRIX.md)) |
+| Admin portal | Search users, grant or remove roles, enable or disable accounts, read the audit log |
+| AI tutor | English, Arabic and Amharic practice with explanations in English, Amharic or Arabic. Gives structured feedback (correction, explanation, tip, follow-up question), saves history, falls back between Gemini, Groq, OpenRouter and OpenAI, and enforces rate and daily limits |
+| Responsive web app | Desktop navbar and mobile bottom navigation, matching `docs/design/` |
+| Mobile API | Bearer-token login for the upcoming Flutter app |
 
-## Getting Started
+## Repository layout
 
-To set up the project locally, follow these steps:
+```
+app/, components/, lib/   Next.js 15 web app (React 19, Tailwind)
+pub/                      Brand assets — source of truth (copied to public/ at build)
+backend/                  FastAPI + SQLAlchemy 2 + Alembic API
+  app/api/                HTTP routes (auth, me, admin, ai)
+  app/rbac/               Central role/permission matrix and checks
+  app/ai/                 AI provider adapters and tutor logic
+  alembic/                Database migrations
+  tests/                  pytest suite
+mobile/                   Flutter app (Phase 9)
+docs/                     Architecture, security, API and process documentation
+```
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/alidiamond1/AI-Language-Tutor.git
-   cd AI-Language-Tutor
-   ```
+## Quick start (local)
 
-2. Install dependencies:
-   ```bash
-   npm install
-   # or
-   yarn install
-   # or
-   pnpm install
-   ```
+Requirements: Python 3.12+, Node 20+ (22 recommended).
 
-3. Set up environment variables:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Add your Groq API key to `.env.local` and optionally adjust the Groq model/API base URL, then verify the required values are present:
-   ```bash
-   npm run check:env
-   ```
+```bash
+# 1. Backend API (http://127.0.0.1:8000)
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env              # add at least one AI provider key to use the tutor
+alembic upgrade head
+python -m app.cli create-superadmin --email you@example.com --name "Your Name"
+uvicorn app.main:app --reload
 
-   Environment variables used by Lisan AI:
+# 2. Web app (http://localhost:3000), in a second terminal
+cd ..
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-   | Variable | Required | Purpose |
-   | --- | --- | --- |
-   | `GROQ_API_KEY` | Yes | Authenticates server-side requests to the Groq API. |
-   | `GROQ_MODEL` | No | Overrides the Groq chat model used by the API route; defaults to `llama-3.3-70b-versatile`. Do not use the decommissioned `mixtral-8x7b-32768` model. |
-   | `NEXT_PUBLIC_API_URL` | No | Overrides the client API base path; defaults to `/api`. |
+In development, verification and reset emails are printed in the backend terminal.
 
-   If your Vercel deployment still has `GROQ_MODEL=mixtral-8x7b-32768`, update it to `llama-3.3-70b-versatile` or delete the variable so the app can use the default model, then redeploy.
+Full details: [docs/DEVELOPMENT_SETUP.md](docs/DEVELOPMENT_SETUP.md).
 
-   To verify a Vercel deployment is wired to the server-side Groq key, open this endpoint after redeploying:
-   ```bash
-   curl https://your-vercel-domain.vercel.app/api/language-tutor
-   ```
-   The response should include `"groqConfigured":true` and the active model. It never returns the secret API key.
+## Tests
 
-4. Run the development server:
-   ```bash
-   npm run dev
-   # or
-   yarn dev
-   # or
-   pnpm dev
-   ```
+```bash
+cd backend && python -m pytest -q     # API, auth, RBAC, AI (mocked providers)
+npm run typecheck && npm run build    # web app
+```
 
-5. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Documentation
 
-## Usage
-
-After starting the development server, you can:
-
-1. Sign up or log in to your account
-2. Choose your target language and proficiency level
-3. Start interactive lessons and conversation practice sessions
-4. Track your progress and review your performance
-
-For more detailed instructions, please refer to the project documentation in this repository.
-
-## Contributing
-
-We welcome contributions to the Lisan AI project! Please read our [Contributing Guidelines](link-to-contributing-guidelines) for details on how to submit pull requests, report issues, and suggest improvements.
-
-
+[Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/DEVELOPMENT_SETUP.md) · [API reference](docs/API_REFERENCE.md) · [RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) · [Security](docs/SECURITY.md) · [AI providers](docs/AI_PROVIDER_INTEGRATION.md) · [Siltigna data](docs/SILTIGNA_DATA_INTEGRATION.md) · [UI design system](docs/UI_DESIGN_SYSTEM.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Changelog](docs/CHANGELOG.md)

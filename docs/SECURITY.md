@@ -1,0 +1,42 @@
+# Security
+
+## Controls in place (Phase 1)
+
+| Threat | Control | Where |
+| --- | --- | --- |
+| Password theft | Argon2id hashing with automatic re-hash; minimum 10 characters, letters and numbers | `core/security.py` |
+| Session theft or fixation | New random 256-bit token at every login; only its SHA-256 is stored; HTTP-only, `SameSite=Lax`, `Secure` in production; revoked on logout, password change or reset, and account disable | `api/auth.py`, `rbac/deps.py` |
+| CSRF | Per-session token. Cookie-authenticated POST, PATCH and DELETE must send `X-CSRF-Token`, compared in constant time. Bearer clients are exempt. | `rbac/deps.py` |
+| Broken access control / privilege escalation | Deny-by-default permission matrix; `require_permission` on every protected route; sign-up accepts only `student` or `parent`; administrative roles need `roles:assign_admin`; nobody can change their own roles | `rbac/` |
+| IDOR / BOLA | Non-guessable UUIDs; ownership checks; other users' records return 404 | `api/ai.py`, `api/users.py` |
+| Account enumeration | Same error for an unknown email and a wrong password; forgot-password always gives the same answer; dummy hash equalises timing | `api/auth.py` |
+| Brute force and abuse | Rate limits on login (per email and IP), signup, password reset, resend-verification and AI messages; daily AI cap per user | `core/rate_limit.py` |
+| AI cost abuse | Signed-in, email-verified users only; 2,000-character input cap; limits per minute and per day; every provider call logged in `ai_usage_records` | `api/ai.py` |
+| Prompt injection | System prompt treats student text as learning input; output must pass a strict schema; replies are rendered as text, never HTML | `ai/tutor.py`, `components/screens/chat.tsx` |
+| Fake AI output | No canned "AI" fallback: if every provider fails, the user gets an honest 503 | `ai/tutor.py` |
+| SQL injection | SQLAlchemy parameterised queries only | — |
+| XSS | React escaping; no `dangerouslySetInnerHTML`; `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` | `next.config.mjs`, `main.py` |
+| Open redirect | `?next=` accepts relative paths only | `screens/auth.tsx` |
+| Secret exposure | AI keys live only in backend env vars; never sent to clients or logged; the old browser-facing Groq route was removed | `core/config.py` |
+| Error leakage | Generic 500 message; validation errors never echo submitted values | `main.py` |
+| Unsafe production config | Startup fails if production uses SQLite or the console mailer | `Settings.validate_for_production` |
+| Vulnerable dependencies | `npm audit` = 0 vulnerabilities at release; CI fails on high or critical | `.github/workflows/ci.yml` |
+| Accountability | Audit log for signup, login, failed login, logout, password events, profile changes, role changes and account enable/disable | `services/audit.py` |
+
+## Deployment requirements
+
+- Keep the FastAPI service on Railway's **private network**. Only the web service should reach it.
+- Set `FORWARDED_ALLOW_IPS` to the private network range (e.g. `fd12::/16`) so rate limits see real client IPs and the IP can't be spoofed.
+- `ENVIRONMENT=production` turns on Secure cookies and hides `/api/docs`.
+
+## Known gaps (planned)
+
+| Gap | Phase |
+| --- | --- |
+| MFA for administrative accounts (master prompt §5.10) | 2 |
+| Minor/guardian consent flow and child protections | 2 |
+| Rate-limit store in Redis for multi-instance deployments | 10 |
+| Content-Security-Policy header with nonces | 10 |
+| File upload validation (type, signature, size, malware scan) | 5 (with textbook upload) |
+| Data retention jobs (expired sessions and tokens, old usage records) | 10 |
+| Backup and restore runbook | 10 |
