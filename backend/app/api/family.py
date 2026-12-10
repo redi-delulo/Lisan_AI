@@ -280,6 +280,16 @@ def child_report(child_id: str, days: int = 7, ctx: AuthContext = Depends(_paren
     return learner_report(db, child_id, 30 if days == 30 else 7).model_dump(mode="json")
 
 
+@router.get("/children/{child_id}/achievements")
+def child_achievements(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    from app.reports.achievements import achievements
+
+    family.active_link(db, ctx.user.id, child_id)
+    result = achievements(db, child_id).model_dump(mode="json")
+    db.commit()
+    return result
+
+
 @router.get("/children/{child_id}/bookings")
 def child_bookings(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list:
     from app.api.marketplace import guardian_bookings

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc5 — Streaks and badges (2026-12-10)
+
+- Learning streak: days in a row with a tutor message, practice set, finished exam or completed tutor lesson, counted in the learner's own time zone. The streak stays alive until the end of the next day. Longest streak and the last 7 days are shown.
+- 11 badges (first words, 50 messages, 10 practice sets, 25 right answers, first exam, 80%+ exam, 3/7/30-day streaks, first tutor lesson, Siltigna helper). Each is dated the day the learner actually did it and kept once earned (new table `user_badges`, migration 0013). Unearned badges show real progress, e.g. "3 of 50".
+- `GET /achievements/me`; parents: `GET /family/children/{id}/achievements`.
+- Website: streak and badges on My progress and in Family → child report; Home shows the streak and week instead of the old "streaks will appear" note. App: same on My progress and in a parent's child report.
+- Honesty fix: "school learning on the way" text replaced (school, tutors and exams are built).
+- Tests: backend 154 passed / 4 skipped (SQLite and PostgreSQL); Flutter 7 passed; browser 6/6.
+
 ## 1.0.0-rc4 — Speak to the tutor (2026-12-10)
 
 - Microphone in the AI tutor chat, on the website and in the app: speak in English, Arabic or Amharic instead of typing. Words appear in the box for the learner to check; nothing is sent automatically. Uses the browser's or phone's own speech service; Lisan never receives audio. A short notice explains this on first use. Browsers without speech-to-text, and Siltigna (no recognizer exists), get a disabled button that says why.

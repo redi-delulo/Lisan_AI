@@ -1,6 +1,7 @@
 """Progress reports, safety reports (moderation) and the admin overview.
 
 - GET  /reports/me                      a learner's own progress report
+- GET  /achievements/me                 streak and badges (badges are recorded when first seen)
 - POST /moderation/reports              anyone signed in reports a tutor, review or AI answer
 - GET  /admin/moderation/reports        moderators' queue; POST …/{id}/resolve
 - GET  /admin/overview                  platform statistics (money only with finance:read)
@@ -31,6 +32,7 @@ from app.models.rbac import Role, UserRole
 from app.models.school import Lesson, TextbookVersion
 from app.models.user import User
 from app.rbac.deps import AuthContext, current_auth, require_permission
+from app.reports.achievements import Achievements, achievements
 from app.reports.learner import LearnerReport, learner_report
 from app.services import audit
 
@@ -42,6 +44,13 @@ def my_report(days: int = Query(default=7), ctx: AuthContext = Depends(current_a
     if days not in (7, 30):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose 7 or 30 days.")
     return learner_report(db, ctx.user.id, days)
+
+
+@router.get("/achievements/me", response_model=Achievements)
+def my_achievements(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> Achievements:
+    result = achievements(db, ctx.user.id)
+    db.commit()
+    return result
 
 
 # --- Safety reports ---------------------------------------------------------------------------------

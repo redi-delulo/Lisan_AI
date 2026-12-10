@@ -11,10 +11,12 @@ from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, Tut
 from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
 from app.models.moderation import Report
+from app.models.achievement import UserBadge
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
 __all__ = [
     "Base",
+    "UserBadge",
     "User",
     "Profile",
     "UserSession",

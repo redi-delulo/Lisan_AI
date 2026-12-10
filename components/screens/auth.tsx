@@ -34,7 +34,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <div className="hidden rounded-[var(--radius-xl)] bg-gradient-to-br from-[var(--navy)] to-[var(--deep-navy)] p-10 text-white lg:block">
         <img src="/icons/favicon.png" alt="" className="h-24 w-24 object-contain" />
         <p className="mt-6 text-4xl font-black leading-tight">Learn Smarter.<br /><span className="text-[var(--orange-light)]">Practice More.</span><br />Achieve More.</p>
-        <p className="mt-4 font-medium text-white/80">AI practice for English, Arabic and Amharic — with Ethiopian school learning on the way.</p>
+        <p className="mt-4 font-medium text-white/80">AI practice for English, Arabic and Amharic — plus Ethiopian school learning for Grades 1–12.</p>
       </div>
       <Card className="mx-auto w-full max-w-md p-6 sm:p-8">
         <AppLogo centered />

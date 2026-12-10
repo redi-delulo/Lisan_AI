@@ -94,7 +94,7 @@ function WelcomeScreen() {
       </h1>
       <p className="max-w-xl font-semibold leading-7 text-[var(--text-secondary)]">
         AI practice for <strong className="text-[var(--navy)]">English</strong>, <strong className="text-[var(--green-dark)]">Arabic</strong> and{" "}
-        <strong className="text-[var(--navy)]">Amharic</strong>, with Ethiopian school learning on the way.
+        <strong className="text-[var(--navy)]">Amharic</strong>, plus Ethiopian school learning for Grades 1–12.
       </p>
       <div className="grid w-full gap-3 sm:grid-cols-3">
         <Mini icon={<Bot className="h-6 w-6" />} title="AI Tutor" text="Practise anytime" />

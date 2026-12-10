@@ -275,6 +275,8 @@ export type MemberStatus = { user_id: string; name: string; plan_key: string; pl
 export type MyMembership = { me: MemberStatus; children: MemberStatus[]; can_buy_for_self: boolean; history: Array<{ plan_name: string; for: string; starts_at: string | null; ends_at: string | null }> }
 
 // --- Reports & moderation (Phase 9) ---
+export type Badge = { key: string; title: string; description: string; icon: string; target: number; progress: number; earned: boolean; earned_at: string | null }
+export type Achievements = { time_zone: string; current_streak: number; longest_streak: number; active_today: boolean; last_active_day: string | null; week: boolean[]; badges: Badge[]; earned_count: number }
 export type LearnerReport = { user_id: string; name: string; days: number; period_start: string; period_end: string; days_active: number; ai_messages: number; practice_sets: number; practice_checked: number; practice_correct: number; exams_finished: number; exam_average_percent: number | null; subjects: Array<{ subject: string; grade: number; attempts: number; average_percent: number }>; strongest: string | null; needs_practice: string | null; lessons_completed: number; activity: Array<{ date: string; ai_messages: number; practice_sets: number; exams: number }> }
 export type ReportReason = "unsafe" | "inappropriate" | "wrong_information" | "harassment" | "spam" | "contact_outside" | "other"
 export type ModReport = { id: string; target_type: "tutor" | "review" | "ai_message"; target_id: string; reason: ReportReason; details: string; status: string; resolution_note: string; created_at: string; resolved_at: string | null; reporter: string; reporter_is_minor: boolean; target_summary: string; tutor_id: string | null; review_hidden: boolean | null }
@@ -506,6 +508,8 @@ export const api = {
   editPlan: (key: string, body: Omit<Plan, "key">) => request<Plan>("PUT", `/admin/membership/plans/${encodeURIComponent(key)}`, body),
 
   // Reports & moderation
+  myAchievements: () => request<Achievements>("GET", "/achievements/me"),
+  childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),
   myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),
   childReport: (childId: string, days: 7 | 30) => request<LearnerReport>("GET", `/family/children/${encodeURIComponent(childId)}/report?days=${days}`),
   reportContent: (body: { target_type: ModReport["target_type"]; target_id: string; reason: ReportReason; details: string }) => request<{ id: string; status: string }>("POST", "/moderation/reports", body),

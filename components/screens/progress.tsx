@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import { TrendingUp } from "lucide-react"
 
+import { AchievementsView } from "@/components/achievements"
 import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { api, ApiError, LearnerReport } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -15,6 +16,7 @@ export function ProgressScreen() {
         <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><TrendingUp className="h-8 w-8 text-[var(--orange)]" /> My progress</h1>
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">Counted from what you actually did — nothing is estimated.</p>
       </header>
+      <AchievementsView load={() => api.myAchievements()} />
       <ReportView load={(d) => api.myReport(d)} />
     </div>
   )

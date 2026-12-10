@@ -3,17 +3,19 @@
 /**
  * Home, Learn, Ethio School and Find Tutors screens, laid out after the
  * supplied desktop/mobile designs (docs/design/). Only real data is shown:
- * progress numbers appear once progress tracking exists (Phase 6), and
+ * the streak comes from GET /achievements/me, and
  * modules that are not built yet are clearly marked "Coming soon".
  */
 import Link from "next/link"
 import { ReactNode } from "react"
 import {
-  ArrowRight, Atom, BarChart3, BookOpen, Calculator, CheckCircle2, ClipboardCheck, Globe2, GraduationCap,
+  ArrowRight, Atom, BarChart3, BookOpen, Calculator, CheckCircle2, ClipboardCheck, Flame, Globe2, GraduationCap,
   Headphones, Landmark, Languages, Leaf, MessageCircle, Mic, Monitor, ShieldCheck, SpellCheck, Sparkles, Target, Trophy, Users,
 } from "lucide-react"
 
+import { streakLine, useAchievements, WeekDots } from "@/components/achievements"
 import { useAuth } from "@/components/auth-provider"
+import { api } from "@/lib/api"
 import { Card, EmptyState, SoonBadge, TutorAvatar } from "@/components/shell"
 import { cn } from "@/lib/utils"
 
@@ -56,7 +58,7 @@ export function HomeScreen() {
               </h1>
             )}
             <p className="mt-3 max-w-md text-[15px] font-medium leading-6 text-white/85">
-              AI tutoring for English, Arabic and Amharic, with Ethiopian school subjects (Grades 1–12), live tutors and exam practice on the way.
+              AI tutoring for English, Arabic and Amharic, with Ethiopian school subjects (Grades 1–12), human tutors and exam practice.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href={user ? "/ai-tutor" : "/signup"} className="btn-primary inline-flex items-center gap-2 px-5">
@@ -197,12 +199,21 @@ function ProgressNote({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><BarChart3 className="h-5 w-5 text-[var(--orange)]" /> My Learning Progress</h2>
-      <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">
-        {signedIn
-          ? "Your lessons, streaks and points will appear here once lesson tracking opens. Your AI tutor conversations are already saved."
-          : "Sign in to save your practice and follow your progress."}
-      </p>
+      {signedIn ? <HomeStreak /> : <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">Sign in to save your practice and follow your progress.</p>}
     </>
+  )
+}
+
+function HomeStreak() {
+  const { a, error } = useAchievements(() => api.myAchievements())
+  if (error) return <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">{error}</p>
+  if (!a) return <p className="mt-2 text-sm font-semibold text-[var(--text-muted)]">Loading…</p>
+  return (
+    <div className="mt-3 space-y-3">
+      <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]"><Flame className={a.current_streak ? "h-5 w-5 text-[var(--orange)]" : "h-5 w-5 text-[var(--text-muted)]"} /> {streakLine(a)}</p>
+      <WeekDots week={a.week} />
+      <Link href="/progress" className="flex items-center gap-1 text-sm font-bold text-[var(--orange-dark)]">{a.earned_count} of {a.badges.length} badges · See my progress <ArrowRight className="h-4 w-4" /></Link>
+    </div>
   )
 }
 

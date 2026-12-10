@@ -15,6 +15,7 @@ import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/
 import { DeleteAccountDialog } from "@/components/delete-account"
 import { BookingSummary } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
+import { AchievementsView } from "@/components/achievements"
 import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
@@ -226,7 +227,7 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
       </div>
       {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
       {tab === "activity" && <ActivityPanel child={child} />}
-      {tab === "report" && <ReportView load={(d) => api.childReport(child.id, d)} />}
+      {tab === "report" && <div className="space-y-5"><AchievementsView who="child" load={() => api.childAchievements(child.id)} /><ReportView load={(d) => api.childReport(child.id, d)} /></div>}
       {tab === "exams" && <ChildExams child={child} />}
       {tab === "lessons" && <ChildLessons child={child} />}
       {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}

@@ -103,7 +103,7 @@ class ChildScreen extends StatelessWidget {
         appBar: AppBar(title: Text(child['full_name'] as String),
             bottom: const TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: 'Weekly report'), Tab(text: 'Tutor lessons')])),
         body: TabBarView(children: [
-          ReportView(load: (d) => api.get('/family/children/$id/report?days=$d')),
+          ReportView(header: AchievementsCard(forChild: true, load: () => api.get('/family/children/$id/achievements')), load: (d) => api.get('/family/children/$id/report?days=$d')),
           Loader<List<dynamic>>(
             load: () async => await api.get('/family/children/$id/bookings') as List<dynamic>,
             builder: (context, list, reload) => list.isEmpty
