@@ -59,6 +59,7 @@ export function PrivacyScreen() {
         <li><strong>AI providers</strong> (such as Google Gemini, Groq, OpenRouter or OpenAI, depending on what our administrators turn on) receive the text of your AI conversation to write the answer. We only send children’s conversations to providers whose terms allow use by young people.</li>
         <li><strong>Chapa</strong> processes payments. <strong>Resend</strong> sends our emails. <strong>Railway</strong> hosts our servers and database.</li>
         <li><strong>Tutors</strong> see a student’s first name, the lesson note and (for under-18s) that the student is a child. Parents see their linked children’s activity and results.</li>
+        <li><strong>Speaking and listening.</strong> When you tap the microphone, your browser or phone turns your voice into text using its own speech service (for example Google or Apple), under that company’s privacy terms. Lisan receives only the words, never the audio. Read-aloud uses your device’s own voices.</li>
         <li>Authorities, only when the law requires it.</li>
       </ul>
 

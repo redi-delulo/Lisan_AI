@@ -157,7 +157,7 @@ export function HomeScreen() {
           <Feature icon={<Trophy />} title="International Competitions" text="Math, science, English and coding." soon />
           <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
           <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help, chapter by chapter." />
-          <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." soon />
+          <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." />
         </section>
       </div>
 

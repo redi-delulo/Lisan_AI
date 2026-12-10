@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
@@ -110,6 +112,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _tts = FlutterTts();
+  final _speech = SpeechToText();
+  bool _listening = false;
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true, _sending = false;
   String? _error;
@@ -139,6 +143,62 @@ class _ChatScreenState extends State<ChatScreen> {
         if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
       });
 
+  static const _speechLocale = {'en': 'en', 'ar': 'ar', 'am': 'am'};
+
+  /// Speak instead of typing. The phone's own speech service turns the voice into text;
+  /// the words go into the box so the learner checks them before sending. Lisan never gets the audio.
+  Future<void> _toggleMic() async {
+    if (_listening) {
+      await _speech.stop();
+      setState(() => _listening = false);
+      return;
+    }
+    final want = _speechLocale[_lang];
+    if (want == null) {
+      toast(context, 'Speaking is not available for this language yet. Please type.', error: true);
+      return;
+    }
+    const store = FlutterSecureStorage();
+    if (await store.read(key: 'mic_notice') != '1') {
+      if (!mounted) return;
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            title: const Text('Speak instead of typing'),
+            content: const Text('Your phone turns your voice into text with its own speech service (Google or Apple). Lisan never receives your voice, only the words. '
+                'The words appear in the box so you can check them before you send.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start speaking'))],
+          ));
+      if (ok != true) return;
+      await store.write(key: 'mic_notice', value: '1');
+    }
+    final ready = await _speech.initialize(
+      onStatus: (s) { if ((s == 'done' || s == 'notListening') && mounted) setState(() => _listening = false); },
+      onError: (e) { if (mounted) { setState(() => _listening = false); toast(context, e.errorMsg == 'error_no_match' || e.errorMsg == 'error_speech_timeout' ? 'We did not hear anything. Tap the microphone and speak again.' : 'Speech-to-text stopped. Please try again or type.', error: true); } },
+    );
+    if (!mounted) return;
+    if (!ready) {
+      toast(context, 'Speech-to-text is not available. Allow the microphone for Lisan in your phone settings, or type instead.', error: true);
+      return;
+    }
+    final locales = await _speech.locales();
+    final match = locales.where((l) => l.localeId.toLowerCase().startsWith(want)).toList();
+    if (!mounted) return;
+    if (match.isEmpty) {
+      toast(context, 'Your phone cannot turn speech into text in this language yet. Please type.', error: true);
+      return;
+    }
+    final base = _input.text.trimRight();
+    setState(() => _listening = true);
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(localeId: match.first.localeId, partialResults: true, cancelOnError: true),
+      onResult: (r) {
+        final words = r.recognizedWords.trim();
+        _input.text = base.isEmpty ? words : '$base $words';
+        _input.selection = TextSelection.collapsed(offset: _input.text.length);
+      },
+    );
+  }
+
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
@@ -166,6 +226,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _tts.stop();
+    _speech.cancel();
     super.dispose();
   }
 
@@ -219,6 +280,8 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(children: [
+              IconButton(key: const Key('mic'), onPressed: _toggleMic, tooltip: _listening ? 'Stop listening' : 'Speak instead of typing',
+                  icon: Icon(_listening ? Icons.stop_circle : Icons.mic, color: _listening ? Brand.orange : Brand.navy)),
               Expanded(child: TextField(key: const Key('chat-input'), controller: _input, minLines: 1, maxLines: 4, maxLength: 4000, textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Type your message…', counterText: ''))),
               const SizedBox(width: 8),

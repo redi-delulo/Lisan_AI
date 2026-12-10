@@ -4,11 +4,12 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
-import { Loader2, Mic, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
+import { Loader2, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { ReportButton } from "@/components/report-button"
 import { ListenButton } from "@/components/listen-button"
+import { MicButton } from "@/components/mic-button"
 import { GuardianPending } from "@/components/screens/auth"
 import { CHAT_TIPS } from "@/components/screens/help"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
@@ -169,9 +170,7 @@ export function ChatScreen() {
 
             <form onSubmit={submit} className="fixed inset-x-0 bottom-[78px] z-30 mx-auto w-full max-w-3xl px-4 lg:static lg:bottom-auto lg:mt-auto lg:max-w-none lg:px-0">
               <div className="flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-white p-2 shadow-[0_8px_28px_rgba(8,43,95,0.14)]">
-                <button type="button" disabled title="Voice practice is coming soon" aria-label="Voice practice (coming soon)" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--text-muted)] disabled:cursor-not-allowed">
-                  <Mic className="h-5 w-5" />
-                </button>
+                <MicButton lang={active.learning_language} getBase={() => input} onText={setInput} onError={setSendError} />
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc4 — Speak to the tutor (2026-12-10)
+
+- Microphone in the AI tutor chat, on the website and in the app: speak in English, Arabic or Amharic instead of typing. Words appear in the box for the learner to check; nothing is sent automatically. Uses the browser's or phone's own speech service; Lisan never receives audio. A short notice explains this on first use. Browsers without speech-to-text, and Siltigna (no recognizer exists), get a disabled button that says why.
+- App permissions: microphone and speech recognition (iOS usage texts, Android RECORD_AUDIO and RecognitionService query). New package: speech_to_text.
+- Privacy policy draft: speaking and read-aloud explained.
+- Honesty fix: Help and Home no longer call exam preparation, tutor lessons, progress reports and parent accounts "coming soon" — they are built. Still coming: competitions, listening lessons, streaks and badges, profile photos.
+- Tests: Flutter analyze clean, 6 passed; browser microphone 7/7; help page re-checked.
+
 ## 1.0.0-rc3 — Siltigna sounds & spelling, Siltigna in the app (2026-12-10)
 
 - New "Sounds & spelling" guide (`GET /siltigna/guide`), adapted from Wikipedia (CC BY-SA 4.0, attributed): where Siltigna is spoken, the script, 10 vowels vs 7 letter forms, with example words. Shown on the website even before any dictionary data is published.
