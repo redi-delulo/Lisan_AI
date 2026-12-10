@@ -48,8 +48,10 @@ def siltigna_block(references: list[tuple[str, str, str]] | None) -> str:
     """Reference block for Siltigna questions: (label, siltigna, amharic) from APPROVED, LICENSED entries only."""
     if references is None:
         return ""
+    from app.siltigna.guide import ai_notes
+
     if not references:
-        return (
+        return ai_notes() + (
             "\n\nSILTIGNA: No approved Siltigna reference matches this question. Do NOT give any Siltigna word, "
             "translation or proverb. Say kindly that you do not know it yet and suggest asking a Siltigna-speaking teacher."
         )
@@ -58,7 +60,7 @@ def siltigna_block(references: list[tuple[str, str, str]] | None) -> str:
         "\n\nAPPROVED SILTIGNA REFERENCE (checked by reviewers). For any Siltigna word, phrase or proverb, use ONLY these entries, "
         "and put the labels you used in \"sources\" (e.g. [\"S1\"]). If the answer is not in this list, say you do not know it yet. "
         "Never invent Siltigna. English meanings are not given unless listed; you may explain using the Amharic meaning.\n" + lines
-    )
+    ) + ai_notes()
 
 
 def system_prompt(learning_language: str, explanation_language: str, level: str, references: list[tuple[str, str, str]] | None = None) -> str:

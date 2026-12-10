@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/main.dart';
+import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +31,9 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
         case '/api/v1/membership/me':
           return json({'me': {'plan_name': 'Free', 'ai_used_today': 3, 'ai_limit_today': 20}, 'children': [], 'can_buy_for_self': true, 'history': []});
+        case '/api/v1/siltigna/guide':
+          return json({'facts': ['Siltigna has 5 short and 5 long vowels.'], 'vowel_orders': [{'order': '4th (a)', 'example_letter': 'ላ', 'reads_as': 'aa (long)', 'examples': [['ጋራሽ', 'gaaraaš', 'your (f.) house']]}],
+              'attribution': {'text': 'Adapted from Wikipedia', 'url': 'https://en.wikipedia.org/wiki/Silt%CA%BCe_language', 'license': 'CC BY-SA 4.0'}});
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -92,5 +96,16 @@ void main() {
     expect(find.text('Selam, Sara!'), findsOneWidget);
     expect(find.text('AI used today: 3 of 20'), findsOneWidget);
     expect(find.text('AI Tutor'), findsWidgets);
+  });
+
+  testWidgets('Siltigna guide shows facts, letter forms and attribution', (tester) async {
+    final session = Session(Api(client: fakeBackend([])));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: const SiltignaScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('•  Siltigna has 5 short and 5 long vowels.'), findsOneWidget);
+    expect(find.text('ላ'), findsOneWidget);
+    expect(find.textContaining('CC BY-SA 4.0'), findsOneWidget);
   });
 }

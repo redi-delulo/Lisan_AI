@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc3 — Siltigna sounds & spelling, Siltigna in the app (2026-12-10)
+
+- New "Sounds & spelling" guide (`GET /siltigna/guide`), adapted from Wikipedia (CC BY-SA 4.0, attributed): where Siltigna is spoken, the script, 10 vowels vs 7 letter forms, with example words. Shown on the website even before any dictionary data is published.
+- The AI tutor now gets Siltigna sound and spelling rules. It still may not give any Siltigna word that reviewers have not approved.
+- App: new Siltigna section (guide, dictionary search, proverbs, word cards, suggest a word or correction with the contributor's permission). Home tiles for Siltigna and Plans.
+- Fix: dates from PostgreSQL servers not set to UTC were counted on the wrong day (progress reports, exam times). `as_utc` now converts.
+- docs/SILTIGNA_SOURCES.md: every Siltigna source found, its licence, and the next step.
+- Tests: backend 147 passed / 4 skipped (SQLite and PostgreSQL); Flutter 6 passed; browser 3/3.
+
 ## 1.0.0-rc2 — Your data and legal pages (2026-12-09)
 
 - Download my data (JSON) and Delete my account on the website and in the app (required by Apple and Google). Deletion anonymises the account: sign-in, name, chats, practice, results, tutor documents (files deleted), roles and sessions are removed; payment records stay without the name. Blocks with clear reasons when a child is linked, a paid lesson is coming, tutor earnings are unpaid, or a refund is pending.

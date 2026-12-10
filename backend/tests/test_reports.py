@@ -129,3 +129,11 @@ def test_admin_overview():
     assert admin.get("/api/v1/admin/overview").json()["money"]["received_cents"] == 0
     assert admin.get("/api/v1/admin/overview?days=5").status_code == 422
     _ = select
+
+
+def test_as_utc_converts_server_time_zone():
+    from datetime import datetime, timedelta, timezone
+    from app.models.base import as_utc
+    ny = timezone(timedelta(hours=-5))
+    v = as_utc(datetime(2026, 12, 9, 21, 4, tzinfo=ny))  # = 02:04 UTC on the 10th
+    assert v.tzinfo == timezone.utc and v.date().day == 10 and v.hour == 2

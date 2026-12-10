@@ -280,6 +280,8 @@ export type ReportReason = "unsafe" | "inappropriate" | "wrong_information" | "h
 export type ModReport = { id: string; target_type: "tutor" | "review" | "ai_message"; target_id: string; reason: ReportReason; details: string; status: string; resolution_note: string; created_at: string; resolved_at: string | null; reporter: string; reporter_is_minor: boolean; target_summary: string; tutor_id: string | null; review_hidden: boolean | null }
 export type Overview = { days: number; users_total: number; users_by_role: Record<string, number>; new_users: number; new_users_by_day: Array<{ date: string; value: number }>; active_learners: number; ai_messages: number; practice_sets: number; ai_cost_usd: number; exams_finished: number; exam_average_percent: number | null; textbooks_published: number; lessons_approved: number; questions_approved: number; exams_published: number; tutors_live: number; tutor_applications_waiting: number; bookings_requested: number; lessons_completed: number; average_tutor_rating: number | null; open_reports: number; money: null | { received_cents: number; lesson_fees_cents: number; membership_cents: number; active_subscriptions: Record<string, number>; payouts_waiting: number; refunds_waiting: number } }
 
+export type SiltignaGuide = { facts: string[]; vowel_orders: Array<{ order: string; example_letter: string; reads_as: string; examples: string[][] }>; attribution: { text: string; url: string; license: string } }
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   const isForm = typeof FormData !== "undefined" && body instanceof FormData
@@ -512,6 +514,7 @@ export const api = {
   adminOverview: (days: 7 | 30 | 90) => request<Overview>("GET", `/admin/overview?days=${days}`),
 
   // Your data
+  siltignaGuide: () => request<SiltignaGuide>("GET", "/siltigna/guide"),
   deletionCheck: () => request<{ can_delete: boolean; problems: string[] }>("GET", "/me/deletion-check"),
   deleteAccount: (password: string) => request<void>("POST", "/me/delete", { password, confirm: "DELETE" }),
   deleteChildAccount: (childId: string, password: string) => request<void>("POST", `/family/children/${encodeURIComponent(childId)}/delete`, { password, confirm: "DELETE" }),

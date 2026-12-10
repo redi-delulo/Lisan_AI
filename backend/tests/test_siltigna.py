@@ -253,3 +253,19 @@ def test_license_change_needs_recent_password(monkeypatch):
     assert r.status_code == 403 and r.headers.get("x-reauth-required") == "1"
     monkeypatch.setattr(config.get_settings(), "reauth_window_minutes", 10)
     assert admin.post("/api/v1/auth/reauth", json={"password": PASSWORD}, headers=csrf(admin)).status_code == 204
+
+
+def test_guide_is_public_and_attributed():
+    from tests.conftest import make_client
+
+    g = make_client().get("/api/v1/siltigna/guide").json()
+    assert len(g["vowel_orders"]) == 7 and g["attribution"]["license"] == "CC BY-SA 4.0"
+    assert any("5 short and 5 long vowels" in f for f in g["facts"])
+
+
+def test_ai_gets_spelling_facts_but_still_no_invented_words():
+    from app.ai.tutor import siltigna_block
+
+    none = siltigna_block([])
+    assert "SOUND AND SPELLING FACTS" in none and "Do NOT give any Siltigna word" in none
+    assert siltigna_block(None) == ""  # not a Siltigna question: nothing added

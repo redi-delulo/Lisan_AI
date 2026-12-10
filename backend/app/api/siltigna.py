@@ -76,6 +76,14 @@ def _learner(ctx: AuthContext = Depends(current_auth)) -> AuthContext:
 
 
 # --- Learners -------------------------------------------------------------------------------
+@router.get("/guide")
+def silt_guide() -> dict:
+    """Public sound-and-spelling guide (facts with attribution; not dictionary data)."""
+    from app.siltigna.guide import guide
+
+    return guide()
+
+
 @router.get("/status")
 def silt_status(ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
     counts = dict(db.execute(published(select(SiltignaEntry.entry_type, func.count(SiltignaEntry.id))).group_by(SiltignaEntry.entry_type)).all())

@@ -23,8 +23,9 @@ def utcnow() -> datetime:
 
 
 def as_utc(value: datetime) -> datetime:
-    """SQLite returns naive datetimes; treat them as the UTC values we stored."""
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    """Return the time in UTC. SQLite gives naive datetimes (stored as UTC); PostgreSQL gives
+    aware ones in the server's time zone, which must be converted or dates land on the wrong day."""
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def new_id() -> str:

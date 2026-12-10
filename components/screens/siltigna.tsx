@@ -6,20 +6,20 @@ import { BookOpen, CheckCircle2, Languages, Lightbulb, Loader2, MessageSquarePlu
 
 import { useAuth } from "@/components/auth-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
-import { api, ApiError, SiltignaEntry } from "@/lib/api"
+import { SiltignaGuide, api, ApiError, SiltignaEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
 }
 
-type Tab = "dictionary" | "words" | "proverbs" | "quiz"
+type Tab = "guide" | "dictionary" | "words" | "proverbs" | "quiz"
 
 export function SiltignaScreen() {
   const { can } = useAuth()
   const [status, setStatus] = useState<{ published_entries: number; published_words: number; published_proverbs: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>("dictionary")
+  const [tab, setTab] = useState<Tab>("guide")
 
   useEffect(() => {
     api.siltignaStatus().then(setStatus).catch((e) => setError(errorText(e)))
@@ -36,23 +36,25 @@ export function SiltignaScreen() {
       </header>
 
       {status.published_entries === 0 ? (
-        <Card>
-          <EmptyState
-            title="Siltigna lessons are being prepared"
-            text="We are getting permission from the authors of the Siltigna dictionary and proverbs, and native speakers are checking every word. Lessons will open here when the first checked words are ready."
-          />
-        </Card>
+        <>
+          <Card>
+            <p className="font-bold text-[var(--navy)]">Dictionary, word cards and proverbs are being prepared</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">We are getting permission from the authors of the Siltigna dictionary and proverbs, and native speakers are checking every word. You can already learn how Siltigna sounds and is written.</p>
+          </Card>
+          <Guide />
+        </>
       ) : (
         <>
           <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> {status.published_words.toLocaleString()} checked words · {status.published_proverbs.toLocaleString()} proverbs</p>
           <div className="flex flex-wrap gap-2" role="tablist">
-            {([["dictionary", "Dictionary"], ["words", "Word cards"], ["proverbs", "Proverbs"], ["quiz", "Quiz"]] as const).map(([k, l]) => (
+            {([["guide", "Sounds & spelling"], ["dictionary", "Dictionary"], ["words", "Word cards"], ["proverbs", "Proverbs"], ["quiz", "Quiz"]] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
             ))}
           </div>
           {tab === "dictionary" && <Dictionary />}
           {tab === "words" && <WordCards />}
           {tab === "proverbs" && <Proverbs />}
+          {tab === "guide" && <Guide />}
           {tab === "quiz" && <Quiz />}
         </>
       )}
@@ -239,5 +241,41 @@ function SuggestForm() {
         </form>
       )}
     </Card>
+  )
+}
+
+function Guide() {
+  const [g, setG] = useState<SiltignaGuide | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { api.siltignaGuide().then(setG).catch(() => setError("Could not load the guide.")) }, [])
+  if (error) return <ErrorState message={error} />
+  if (!g) return <LoadingState />
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-2">
+        <h2 className="text-xl font-black text-[var(--navy)]">How Siltigna sounds and is written</h2>
+        <ul className="space-y-2">{g.facts.map((f) => <li key={f} className="flex gap-2 font-medium text-[var(--navy)]"><span className="font-black text-[var(--orange)]">•</span><span className="font-ethiopic">{f}</span></li>)}</ul>
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="text-xl font-black text-[var(--navy)]">Reading the 7 letter forms</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">Each Ethiopic letter has 7 forms. In Siltigna they stand for 10 vowels, so the same spelling can have a short or long vowel.</p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead><tr className="text-xs text-[var(--text-secondary)]"><th className="py-1">Form</th><th>Letter</th><th>Read as</th><th>Examples</th></tr></thead>
+            <tbody>
+              {g.vowel_orders.map((v) => (
+                <tr key={v.order} className="border-t border-[var(--border)] align-top text-[var(--navy)]">
+                  <td className="py-2 font-bold">{v.order}</td>
+                  <td className="font-ethiopic text-2xl">{v.example_letter}</td>
+                  <td className="font-semibold">{v.reads_as}</td>
+                  <td className="space-y-1">{v.examples.map(([eth, tr, meaning]) => <div key={tr}><span className="font-ethiopic text-lg font-bold">{eth}</span> <span className="font-semibold">{tr}</span> <span className="text-[var(--text-secondary)]">‘{meaning}’</span></div>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <p className="text-xs font-semibold text-[var(--text-muted)]">{g.attribution.text} <a href={g.attribution.url} target="_blank" rel="noopener noreferrer" className="underline">Source</a> · {g.attribution.license}</p>
+    </div>
   )
 }
