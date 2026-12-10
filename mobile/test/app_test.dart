@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/main.dart';
 import 'package:lisan_ai/photo.dart';
+import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
@@ -34,6 +35,17 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
         case '/api/v1/membership/me':
           return json({'me': {'plan_name': 'Free', 'ai_used_today': 3, 'ai_limit_today': 20}, 'children': [], 'can_buy_for_self': true, 'history': []});
+        case '/api/v1/competitions':
+          return json([
+            {'id': 'C1', 'title': 'Maths Challenge', 'category': 'math', 'description': 'Grade 7 maths.', 'rules': '', 'grade_min': 6, 'grade_max': 8,
+             'starts_at': '2026-12-10T08:00:00Z', 'ends_at': '2026-12-10T10:00:00Z', 'phase': 'open', 'status': 'published', 'questions': 3, 'max_score': 4,
+             'time_limit_minutes': 30, 'entrants': 12, 'results_published': false, 'registered': false, 'show_name': false, 'my_attempt_id': null, 'my_attempt_status': null},
+            {'id': 'C2', 'title': 'English Cup', 'category': 'english', 'description': '', 'rules': '', 'grade_min': 1, 'grade_max': 12,
+             'starts_at': '2026-11-01T08:00:00Z', 'ends_at': '2026-11-01T10:00:00Z', 'phase': 'closed', 'status': 'published', 'questions': 5, 'max_score': 5,
+             'time_limit_minutes': null, 'entrants': 40, 'results_published': true, 'registered': true, 'show_name': true, 'my_attempt_id': 'A9', 'my_attempt_status': 'submitted'},
+          ]);
+        case '/api/v1/competitions/C1/register':
+          return json({'id': 'C1'});
         case '/api/v1/ai/practice/listening':
           return json({'id': 'L1', 'title': 'At the market', 'passage': 'Hana goes to the market on Saturday.', 'ai_generated': true, 'questions': [
             {'question': 'When does Hana go?', 'options': ['Friday', 'Saturday', 'Sunday']},
@@ -196,5 +208,30 @@ void main() {
     expect(find.text('Hana goes to the market on Saturday.'), findsOneWidget);
     final sent = seen.lastWhere((r) => r.url.path.endsWith('listening-answer'));
     expect(jsonDecode(sent.body)['choices'], ['Saturday', 'School', 'Hana']);
+  });
+
+  testWidgets('Competitions: real list from the server, register asks about showing the name', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: CompetitionsScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('Maths Challenge'), findsOneWidget);
+    expect(find.text('Open now'), findsOneWidget);
+    expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('You have taken this competition.'), findsOneWidget);
+    expect(find.text('See results'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Register'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show my name on the results (e.g. “Sara A.”)'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Register').last);
+    await tester.pumpAndSettle();
+    final reg = seen.lastWhere((r) => r.url.path == '/api/v1/competitions/C1/register');
+    expect(jsonDecode(reg.body), {'show_name': true});
   });
 }

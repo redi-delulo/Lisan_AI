@@ -5,6 +5,7 @@ import '../session.dart';
 import '../ui.dart';
 import 'exams.dart';
 import 'progress.dart';
+import 'competitions.dart';
 import 'listening.dart';
 import 'siltigna.dart';
 
@@ -58,6 +59,7 @@ class HomeScreen extends StatelessWidget {
               _Tile(Icons.menu_book, 'Ethio School', 'Grades 1–12 textbooks', () => onOpenTab(2)),
               _Tile(Icons.assignment_turned_in, 'Exam practice', 'Quizzes and mock exams', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen()))),
               _Tile(Icons.trending_up, 'My progress', 'This week in numbers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
+              _Tile(Icons.emoji_events_outlined, 'Competitions', 'Maths, science, English, coding', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompetitionsScreen()))),
               _Tile(Icons.headphones, 'Listening', 'Hear a story, answer questions', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ListeningScreen()))),
               _Tile(Icons.translate, 'ስልጥኘ Siltigna', 'Sounds, words and proverbs', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SiltignaScreen()))),
               _Tile(Icons.workspace_premium, 'Plans', 'More AI time each day', () => onOpenTab(4)),

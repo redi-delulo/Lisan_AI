@@ -25,6 +25,7 @@ import { AboutScreen, HomeScreen, LearnScreen } from "@/components/screens/home"
 import { PrivacyScreen, TermsScreen } from "@/components/screens/legal"
 import { PricingScreen } from "@/components/screens/pricing"
 import { ProgressScreen } from "@/components/screens/progress"
+import { CompetitionsScreen } from "@/components/screens/competitions"
 import { BookingsScreen } from "@/components/screens/bookings"
 import { EarningsScreen } from "@/components/screens/earnings"
 import { FinanceScreen } from "@/components/screens/finance"
@@ -48,6 +49,7 @@ const SCREENS: Record<string, ScreenDef> = {
   "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, render: () => <EarningsScreen /> },
   progress: { nav: "none", auth: true, render: () => <ProgressScreen /> },
+  competitions: { nav: "learn", auth: true, render: () => <CompetitionsScreen /> },
   privacy: { nav: "none", render: () => <PrivacyScreen /> },
   terms: { nav: "none", render: () => <TermsScreen /> },
   finance: { nav: "none", auth: true, render: () => <FinanceScreen /> },

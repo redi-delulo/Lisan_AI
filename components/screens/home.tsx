@@ -156,7 +156,7 @@ export function HomeScreen() {
         {/* Feature strip */}
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." />
-          <Feature icon={<Trophy />} title="International Competitions" text="Math, science, English and coding." soon />
+          <Link href="/competitions" className="block"><Feature icon={<Trophy />} title="Competitions" text="Math, science, English and coding challenges." /></Link>
           <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
           <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help, chapter by chapter." />
           <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." />
@@ -247,6 +247,7 @@ export function LearnScreen() {
     { title: "Grammar quiz", icon: SpellCheck, text: "One question at a time, checked straight away.", href: "/practice?type=grammar", available: true, cta: "Start quiz" },
     { title: "Speaking practice", icon: Mic, text: "Talk to the AI tutor with your microphone instead of typing. (Pronunciation scoring is not available yet.)", href: "/ai-tutor", available: true, cta: "Start speaking" },
     { title: "Listening lab", icon: Headphones, text: "Your device reads a short story aloud; answer 3 questions.", href: "/practice?type=listening", available: true, cta: "Start listening" },
+    { title: "Competitions", icon: Trophy, text: "Maths, science, English and coding challenges. One try, ranked results.", href: "/competitions", available: true, cta: "See competitions" },
     { title: "Siltigna words & proverbs", icon: Languages, text: "Checked words, proverbs and a quiz. Native speakers can suggest words.", href: "/siltigna", available: true, cta: "Open Siltigna" },
   ]
   return (

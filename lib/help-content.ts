@@ -174,15 +174,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     blocks: [
       { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), speaking with the microphone, read-aloud, vocabulary builder, grammar quiz, listening practice (your device reads a short story aloud, then you answer questions), the Siltigna page (sounds and spelling guide; checked words and proverbs as they are licensed), and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter, chapter practice, timed exam practice, lessons with verified human tutors, progress reports, memberships, and parent accounts with parental controls. Books and words appear as soon as they are licensed and checked." },
       { type: "p", text: "In Ethio School, the AI shows what comes from your textbook (with the page number) separately from its own explanation. Always check with your teacher if something is unclear." },
-      { type: "p", text: "Coming soon:" },
-      {
-        type: "list",
-        items: [
-          "International competitions (math, science, English and coding)",
-          "Streaks and badges",
-        ],
-      },
-      { type: "p", text: "Buttons for these parts say \"Coming soon\" until they are ready." },
+      { type: "p", text: "Lisan also runs competitions in maths, science, English and coding (Learn → Competitions): register, take it once while it is open, and see ranked results after it ends. Children are never shown by name on results. Anything not ready yet is marked \"Coming soon\"." },
     ],
   },
   {

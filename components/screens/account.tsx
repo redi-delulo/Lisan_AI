@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
 import { ModerationPanel, OverviewPanel } from "@/components/screens/admin-console"
+import { CompetitionsAdminPanel } from "@/components/screens/competitions"
 import { DELETE_EXPLAIN, DeleteAccountDialog } from "@/components/delete-account"
 import { useAuth } from "@/components/auth-provider"
 import { Field, SelectField, SubmitButton } from "@/components/screens/auth"
@@ -139,8 +140,8 @@ const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "con
 
 export function AdminScreen() {
   const { can } = useAuth()
-  const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : "audit")
-  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read")) {
+  const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage" | "competitions">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : can("competitions:manage") ? "competitions" : "audit")
+  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read") && !can("competitions:manage")) {
     return <EmptyState title="No access" text="You do not have permission to open the admin portal." />
   }
   return (
@@ -152,6 +153,7 @@ export function AdminScreen() {
         {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>Users</TabButton>}
         {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>AI providers</TabButton>}
         {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>AI usage</TabButton>}
+        {can("competitions:manage") && <TabButton on={tab === "competitions"} onClick={() => setTab("competitions")}>Competitions</TabButton>}
         {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>Audit log</TabButton>}
       </div>
       {tab === "overview" && can("reports:read") && <OverviewPanel />}
@@ -160,6 +162,7 @@ export function AdminScreen() {
       {tab === "ai" && <AIProvidersPanel canManage={can("ai_providers:manage")} />}
       {tab === "usage" && <AIUsagePanel />}
       {tab === "audit" && can("audit:read") && <AuditPanel />}
+      {tab === "competitions" && can("competitions:manage") && <CompetitionsAdminPanel />}
     </div>
   )
 }

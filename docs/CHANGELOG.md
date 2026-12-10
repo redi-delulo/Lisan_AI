@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc8 — Competitions (2026-12-10)
+
+- Competitions in maths, science, English and coding, run by Lisan on the exam engine. Staff (new permission `competitions:manage`, needs 2-step) make a "Competition paper" in Content, then create a competition in Admin → Competitions: title, subject, grades, open and close times, rules. Draft → publish → (after it ends) publish results; can be cancelled.
+- Learners (website Learn → Competitions; app Home → Competitions) register, then take the paper once while it is open. The timer never runs past the closing time. Competition papers can't be started as normal quizzes.
+- Fairness: correct answers and per-question marks stay hidden until the competition ends (only the total shows), so early finishers can't pass answers on.
+- Results: ranked by score, then time taken (ties share a place). Adults choose whether their name shows ("Sara A."); children are never named ("Grade 7 participant"). Children need an active guardian link; the grade range is enforced when the grade is known.
+- No invented competitions or leaderboards: the list is empty until staff create one.
+- API: `/competitions`, `/competitions/{id}/register|start|results`, `/admin/competitions` (+ `publish`, `cancel`, `publish-results`). Migration 0015.
+- Help: removed the out-of-date "Coming soon" list (streaks and badges also shipped). Home shows "Competitions".
+- Tests: backend 170 passed / 4 skipped (SQLite and PostgreSQL); Flutter 10 passed; browser 9/9 learner + 4/4 admin.
+
 ## 1.0.0-rc7 — Listening practice (2026-12-10)
 
 - Listening lab on the website (Practice → Listening; Learn → Listening lab) and in the app (Home → Listening): the AI writes a short story or dialogue at the learner's level (30–70, 60–120 or 100–170 words) with 3 questions; the device reads it aloud; answers are checked on the server and the right answers are hidden until then. The text appears after answering, or earlier with "Can't hear it? Show the text" (for devices without a voice, common for Amharic).

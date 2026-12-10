@@ -69,7 +69,7 @@ def _pct(score: int | None, max_score: int) -> int | None:
 def list_assessments(grade: int | None = Query(default=None, ge=1, le=12), ctx: AuthContext = Depends(_student),
                      db: Session = Depends(get_db)) -> list[AssessmentCard]:
     out = []
-    for a in db.scalars(select(Assessment).where(Assessment.status == "published").order_by(Assessment.published_at.desc())):
+    for a in db.scalars(select(Assessment).where(Assessment.status == "published", Assessment.kind != "competition").order_by(Assessment.published_at.desc())):
         g, subject = _gs_label(db, a.grade_subject_id)
         if grade is not None and g != grade:
             continue
@@ -110,6 +110,14 @@ def _view(db: Session, att: Attempt) -> AttemptView:
     closed = att.status != "in_progress"
     a = db.get(Assessment, att.assessment_id) if att.assessment_id else None
     reveal = closed and (a is None or a.show_answers_after)
+    marks = closed
+    if att.mode == "competition":
+        # Keep answers — and which questions were right — secret until the competition is over for everyone,
+        # so early finishers cannot pass answers on. The total score is shown straight away.
+        from app.models.competition import Competition
+        comp = db.scalar(select(Competition).where(Competition.assessment_id == att.assessment_id))
+        ended = comp is not None and utcnow() > as_utc(comp.ends_at)
+        reveal, marks = reveal and ended, closed and ended
     qs = []
     for item in att.items:
         q = db.get(Question, item["question_id"])
@@ -117,7 +125,7 @@ def _view(db: Session, att: Attempt) -> AttemptView:
             continue
         ans = answers.get(q.id)
         d = student_view(q) | {"points": item["points"], "response": ans.response if ans else None}
-        if closed:
+        if marks:
             d |= {"is_correct": bool(ans and ans.is_correct), "points_awarded": (ans.points_awarded or 0) if ans else 0}
         if reveal:
             d |= {"correct_answer": correct_text(q), "explanation": q.explanation, "source_page": q.source_page}
@@ -139,7 +147,7 @@ def _own_attempt(db: Session, attempt_id: str, user_id: str) -> Attempt:
 @router.post("/assessments/{assessment_id}/attempts", response_model=AttemptView, status_code=status.HTTP_201_CREATED)
 def start_attempt(assessment_id: str, ctx: AuthContext = Depends(_student), db: Session = Depends(get_db)) -> AttemptView:
     a = db.get(Assessment, assessment_id)
-    if a is None or a.status != "published":
+    if a is None or a.status != "published" or a.kind == "competition":  # competition papers start only through /competitions
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Exam not found.")
     # Resume an unfinished attempt instead of starting a second one.
     for att in db.scalars(select(Attempt).where(Attempt.user_id == ctx.user.id, Attempt.assessment_id == a.id, Attempt.status == "in_progress")):

@@ -303,7 +303,7 @@ def draft_questions(chapter_id: str, body: DraftIn, request: Request, ctx: AuthC
 class AssessmentIn(StrictModel):
     grade_subject_id: str
     title: str = Field(min_length=3, max_length=255)
-    kind: Literal["quiz", "mock_exam"] = "quiz"
+    kind: Literal["quiz", "mock_exam", "competition"] = "quiz"  # competition: only reachable through a competition
     instructions: str = Field(default="", max_length=3000)
     time_limit_minutes: int | None = Field(default=None, ge=1, le=300)
     pass_percent: int = Field(default=50, ge=0, le=100)

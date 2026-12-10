@@ -49,14 +49,14 @@ def team():
     return admin, author, reviewer, assign_math(admin)
 
 
-def published_exam(admin, author, reviewer, gs, *, time_limit=None, questions=None):
+def published_exam(admin, author, reviewer, gs, *, time_limit=None, questions=None, kind="quiz"):
     qs = questions or [
         approved_question(author, reviewer, gs),
         approved_question(author, reviewer, gs, kind="true_false", stem="A triangle has four sides.", options=[], answer={"value": False}),
         approved_question(author, reviewer, gs, kind="short_answer", stem="What is 3 + 4?", options=[], answer={"accepted": ["7", "seven"]}),
     ]
     a = author.post("/api/v1/content/assessments", json={"grade_subject_id": gs, "title": "Grade 7 Maths quiz", "time_limit_minutes": time_limit,
-                                                         "pass_percent": 60}, headers=csrf(author)).json()
+                                                         "pass_percent": 60, "kind": kind}, headers=csrf(author)).json()
     r = author.put(f"/api/v1/content/assessments/{a['id']}/questions", json=[{"question_id": q["id"], "points": 1 if i else 2} for i, q in enumerate(qs)],
                    headers=csrf(author))
     assert r.status_code == 200 and r.json()["max_score"] == 4, r.text

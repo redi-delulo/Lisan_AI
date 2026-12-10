@@ -57,6 +57,8 @@ PERMISSIONS: dict[str, str] = {
     "finance:read": "View financial records",
     "finance:manage": "Process refunds and payouts",
     "plans:manage": "Change membership plan prices, limits and descriptions",
+    # Competitions
+    "competitions:manage": "Create, publish and cancel competitions, and publish their results",
     # Support
     "support:read_accounts": "View limited account details for support",
 }
@@ -99,7 +101,7 @@ ROLES: dict[str, RoleDef] = {
         _BASE_ACCOUNT | {
             "users:read", "users:update", "roles:assign", "audit:read",
             "ai_providers:read", "ai_providers:manage",
-            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage",
+            "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage", "competitions:manage",
         },
         True,
     ),
@@ -113,7 +115,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
     "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
     "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage",
-    "finance:read", "finance:manage", "support:read_accounts",
+    "competitions:manage", "finance:read", "finance:manage", "support:read_accounts",
 })
 
 for _key, _role in ROLES.items():

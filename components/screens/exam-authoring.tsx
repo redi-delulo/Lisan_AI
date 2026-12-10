@@ -264,7 +264,7 @@ export function ExamsPanel() {
             <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">New exam</h2>
             <label className="text-sm font-bold text-[var(--navy)]">Grade and subject<select name="gs" required className={field}>{gss?.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select></label>
             <label className="text-sm font-bold text-[var(--navy)]">Title<input name="title" required minLength={3} maxLength={255} className={field} placeholder="e.g. Unit 1 quiz" /></label>
-            <label className="text-sm font-bold text-[var(--navy)]">Type<select name="kind" className={field}><option value="quiz">Quiz</option><option value="mock_exam">Mock exam</option></select></label>
+            <label className="text-sm font-bold text-[var(--navy)]">Type<select name="kind" className={field}><option value="quiz">Quiz</option><option value="mock_exam">Mock exam</option><option value="competition">Competition paper</option></select></label>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-sm font-bold text-[var(--navy)]">Time limit (min)<input name="time" type="number" min={1} max={300} placeholder="None" className={field} /></label>
               <label className="text-sm font-bold text-[var(--navy)]">Pass mark %<input name="pass" type="number" min={0} max={100} defaultValue={50} className={field} /></label>
@@ -285,7 +285,7 @@ export function ExamsPanel() {
           <Card key={a.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-[var(--orange-dark)]">{a.grade_subject} · {a.kind === "mock_exam" ? "Mock exam" : "Quiz"} · {a.time_limit_minutes ? `${a.time_limit_minutes} min` : "no time limit"} · pass {a.pass_percent}%</p>
+                <p className="text-xs font-bold text-[var(--orange-dark)]">{a.grade_subject} · {a.kind === "mock_exam" ? "Mock exam" : a.kind === "competition" ? "Competition paper" : "Quiz"} · {a.time_limit_minutes ? `${a.time_limit_minutes} min` : "no time limit"} · pass {a.pass_percent}%</p>
                 <h2 className="text-lg font-black text-[var(--navy)]">{a.title}</h2>
               </div>
               <Pill v={a.status} />

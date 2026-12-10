@@ -231,7 +231,9 @@ class _AttemptScreenState extends State<AttemptScreen> {
           },
           child: TextField(controller: _text[id], enabled: !_closed, maxLength: 300, decoration: const InputDecoration(hintText: 'Type your answer', counterText: '')),
         )),
-      if (_closed) ...[
+      if (_closed && !q.containsKey('is_correct'))
+        const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Marks for each question appear when the competition ends.', size: 12)),
+      if (_closed && q.containsKey('is_correct')) ...[
         const SizedBox(height: 8),
         Container(
           width: double.infinity,

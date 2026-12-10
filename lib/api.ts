@@ -250,8 +250,8 @@ export type AttemptSummary = { id: string; mode: string; title: string; grade: n
 export type ExamProgress = { attempts: number; questions_answered: number; correct: number; subjects: Array<{ grade: number; subject: string; attempts: number; answered: number; correct: number; average_percent: number | null; last_percent: number | null }> }
 export type QuestionInfo = { id: string; grade_subject_id: string; grade_subject: string; chapter_id: string | null; chapter_title: string | null; kind: QuestionKind; language: string; stem: string; options: string[]; answer: { index?: number; value?: boolean; accepted?: string[] }; explanation: string; difficulty: "easy" | "medium" | "hard"; origin: "teacher" | "ai_draft"; source_page: number | null; review_status: string; review_comment: string; created_by: string | null; locked: boolean; updated_at: string }
 export type QuestionInput = { grade_subject_id: string; chapter_id?: string | null; kind: QuestionKind; language: string; stem: string; options: string[]; answer: QuestionInfo["answer"]; explanation: string; difficulty: QuestionInfo["difficulty"] }
-export type AssessmentInfo = { id: string; grade_subject_id: string; grade_subject: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean; status: "draft" | "published" | "archived"; created_by: string | null; published_at: string | null; items: Array<{ question_id: string; points: number; stem: string; kind: string; review_status: string }>; max_score: number }
-export type AssessmentInput = { grade_subject_id: string; title: string; kind: "quiz" | "mock_exam"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean }
+export type AssessmentInfo = { id: string; grade_subject_id: string; grade_subject: string; title: string; kind: "quiz" | "mock_exam" | "competition"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean; status: "draft" | "published" | "archived"; created_by: string | null; published_at: string | null; items: Array<{ question_id: string; points: number; stem: string; kind: string; review_status: string }>; max_score: number }
+export type AssessmentInput = { grade_subject_id: string; title: string; kind: "quiz" | "mock_exam" | "competition"; instructions: string; time_limit_minutes: number | null; pass_percent: number; show_answers_after: boolean }
 
 // --- Marketplace (Phase 7) ---
 export type Slot = { weekday: number; start_minute: number; end_minute: number }
@@ -279,6 +279,11 @@ export type MyMembership = { me: MemberStatus; children: MemberStatus[]; can_buy
 // --- Reports & moderation (Phase 9) ---
 export type ListeningExercise = { id: string; title: string; passage: string; questions: Array<{ question: string; options: string[] }>; ai_generated: boolean }
 export type ListeningResultOut = { score: number; total: number; passage: string; results: Array<{ question: string; choice: string; correct: boolean; answer: string; explanation: string }> }
+export type CompetitionPhase = "upcoming" | "open" | "closed" | "cancelled" | "draft"
+export type Competition = { id: string; title: string; category: "math" | "science" | "english" | "coding" | "other"; description: string; rules: string; grade_min: number; grade_max: number; starts_at: string; ends_at: string; phase: CompetitionPhase; status: string; questions: number; max_score: number; time_limit_minutes: number | null; entrants: number; results_published: boolean; registered: boolean; show_name: boolean; my_attempt_id: string | null; my_attempt_status: string | null }
+export type CompetitionInput = { title: string; category: Competition["category"]; description: string; rules: string; grade_min: number; grade_max: number; assessment_id: string; starts_at: string; ends_at: string }
+export type CompetitionRow = { rank: number; name: string; score: number; max_score: number; percent: number; minutes: number; is_me: boolean }
+export type CompetitionResults = { competition: Competition; participants: number; rows: CompetitionRow[]; my_row: CompetitionRow | null }
 export type Badge = { key: string; title: string; description: string; icon: string; target: number; progress: number; earned: boolean; earned_at: string | null }
 export type Achievements = { time_zone: string; current_streak: number; longest_streak: number; active_today: boolean; last_active_day: string | null; week: boolean[]; badges: Badge[]; earned_count: number }
 export type LearnerReport = { user_id: string; name: string; days: number; period_start: string; period_end: string; days_active: number; ai_messages: number; practice_sets: number; practice_checked: number; practice_correct: number; exams_finished: number; exam_average_percent: number | null; subjects: Array<{ subject: string; grade: number; attempts: number; average_percent: number }>; strongest: string | null; needs_practice: string | null; lessons_completed: number; activity: Array<{ date: string; ai_messages: number; practice_sets: number; exams: number }> }
@@ -520,6 +525,13 @@ export const api = {
   removeMyPhoto: () => request<Me>("DELETE", "/me/photo"),
   setChildPhoto: (childId: string, file: File) => { const f = new FormData(); f.append("file", file); return request<{ photo_url: string | null }>("PUT", `/family/children/${encodeURIComponent(childId)}/photo`, f) },
   removeChildPhoto: (childId: string) => request<{ photo_url: null }>("DELETE", `/family/children/${encodeURIComponent(childId)}/photo`),
+  competitions: () => request<Competition[]>("GET", "/competitions"),
+  registerCompetition: (id: string, show_name: boolean) => request<Competition>("POST", `/competitions/${encodeURIComponent(id)}/register`, { show_name }),
+  startCompetition: (id: string) => request<{ id: string }>("POST", `/competitions/${encodeURIComponent(id)}/start`),
+  competitionResults: (id: string) => request<CompetitionResults>("GET", `/competitions/${encodeURIComponent(id)}/results`),
+  adminCompetitions: () => request<Competition[]>("GET", "/admin/competitions"),
+  createCompetition: (body: CompetitionInput) => request<Competition>("POST", "/admin/competitions", body),
+  competitionAction: (id: string, action: "publish" | "cancel" | "publish-results") => request<Competition>("POST", `/admin/competitions/${encodeURIComponent(id)}/${action}`),
   myAchievements: () => request<Achievements>("GET", "/achievements/me"),
   childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),
   myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),

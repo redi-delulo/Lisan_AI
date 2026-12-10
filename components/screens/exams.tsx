@@ -269,12 +269,13 @@ function ResultBanner({ att }: { att: AttemptView }) {
 
 function QuestionCard({ n, q, closed, value, state, onAnswer }: { n: number; q: AttemptQuestion; closed: boolean; value?: ExamResponse; state?: string; onAnswer: (r: ExamResponse) => void }) {
   const [text, setText] = useState(value?.text ?? "")
+  const marked = closed && q.is_correct !== undefined  // competitions hide marks until they end
   const choice = (selected: boolean) => cn("w-full rounded-xl border-2 p-3 text-left font-semibold transition", selected ? "border-[var(--orange)] bg-[var(--warning-bg)] text-[var(--navy)]" : "border-[var(--border)] bg-white text-[var(--navy)]", !closed && "hover:border-[var(--orange)]/60")
   return (
-    <Card className={cn("space-y-3", closed && (q.is_correct ? "border-[var(--green)]" : "border-[var(--error)]/50"))}>
+    <Card className={cn("space-y-3", marked && (q.is_correct ? "border-[var(--green)]" : "border-[var(--error)]/50"))}>
       <div className="flex items-start justify-between gap-2">
         <p className="font-black text-[var(--navy)]" dir="auto"><span className="mr-1 text-[var(--orange-dark)]">{n}.</span> {q.stem}</p>
-        <span className="shrink-0 text-xs font-bold text-[var(--text-secondary)]">{closed ? `${q.points_awarded}/${q.points}` : `${q.points} pt${q.points > 1 ? "s" : ""}`}</span>
+        <span className="shrink-0 text-xs font-bold text-[var(--text-secondary)]">{marked ? `${q.points_awarded}/${q.points}` : `${q.points} pt${q.points > 1 ? "s" : ""}`}</span>
       </div>
       {q.kind === "single_choice" && (
         <div className="space-y-2" role="radiogroup" aria-label={`Question ${n}`}>
@@ -297,7 +298,8 @@ function QuestionCard({ n, q, closed, value, state, onAnswer }: { n: number; q: 
                maxLength={300} dir="auto" aria-label={`Answer to question ${n}`} placeholder="Type your answer" className="h-11 w-full rounded-xl border border-[var(--border)] px-3 font-semibold disabled:bg-[var(--soft-blue)]" />
       )}
       {!closed && state && <p className={cn("text-xs font-bold", state === "error" ? "text-[var(--error)]" : "text-[var(--text-muted)]")}>{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Not saved — try again"}</p>}
-      {closed && (
+      {closed && !marked && <p className="text-xs font-bold text-[var(--text-muted)]">Marks for each question appear when the competition ends.</p>}
+      {marked && (
         <div className={cn("space-y-1 rounded-xl p-3 text-sm", q.is_correct ? "bg-[var(--success-bg)]" : "bg-red-50")}>
           <p className="flex items-center gap-1 font-black text-[var(--navy)]">
             {q.is_correct ? <CheckCircle2 className="h-4 w-4 text-[var(--green)]" /> : <XCircle className="h-4 w-4 text-[var(--error)]" />}
