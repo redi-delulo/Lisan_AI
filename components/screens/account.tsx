@@ -17,6 +17,28 @@ import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessS
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
+/** Profile photo with Change / Remove. The server re-saves it as a square JPEG without hidden data (like GPS). */
+export function PhotoPicker({ name, photoUrl, onPick, onRemove }: { name: string; photoUrl: string | null; onPick: (f: File) => Promise<void>; onRemove: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function run(job: () => Promise<void>) {
+    setBusy(true); setErr(null)
+    try { await job() } catch (e) { setErr(e instanceof ApiError ? e.message : "Could not change the photo.") } finally { setBusy(false) }
+  }
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1">
+      <Avatar name={name} size="lg" photoUrl={photoUrl} />
+      <label className={cn("cursor-pointer text-xs font-bold text-[var(--orange-dark)]", busy && "pointer-events-none opacity-60")}>
+        {busy ? "Saving…" : photoUrl ? "Change photo" : "Add photo"}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run(() => onPick(f)) }} />
+      </label>
+      {photoUrl && !busy && <button type="button" className="text-xs font-bold text-[var(--text-secondary)]" onClick={() => void run(onRemove)}>Remove</button>}
+      {err && <p role="alert" className="max-w-28 text-center text-[11px] font-bold text-[var(--error)]">{err}</p>}
+    </div>
+  )
+}
+
 export function ProfileScreen() {
   const { user, setUser, signOut } = useAuth()
   const router = useRouter()
@@ -60,7 +82,8 @@ export function ProfileScreen() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <Card className="flex items-center gap-4">
-        <Avatar name={user.profile.full_name} size="lg" />
+        <PhotoPicker name={user.profile.full_name} photoUrl={user.profile.photo_url ?? null}
+          onPick={async (f) => setUser(await api.setMyPhoto(f))} onRemove={async () => setUser(await api.removeMyPhoto())} />
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-black text-[var(--navy)]">{user.profile.full_name}</h1>
           <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email ?? (user.username ? `@${user.username}` : "")}</p>
@@ -81,9 +104,7 @@ export function ProfileScreen() {
             <SelectField label="My level" name="level" value={level} onChange={setLevel} options={[["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]} />
             <Field label="Country code" name="country" defaultValue={user.profile.country ?? ""} placeholder="ET" maxLength={2} hint="Two letters, e.g. ET, US, SA." />
           </div>
-          <button type="button" disabled className="btn-secondary flex w-full items-center justify-center gap-2" title="Photo upload is coming soon">
-            <Camera className="h-5 w-5" /> Profile photo — coming soon
-          </button>
+          <p className="flex items-start gap-2 text-xs font-semibold text-[var(--text-muted)]"><Camera className="mt-0.5 h-4 w-4 shrink-0" /> Your photo is private: only you, a linked parent, and Lisan support can see it. We save a small square copy and remove hidden details such as location.</p>
           <SubmitButton busy={busy}>Save Changes</SubmitButton>
         </form>
       </Card>

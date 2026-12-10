@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc6 — Profile photos (2026-12-10)
+
+- Profile photos on the website (Profile → Add/Change/Remove photo; shown in the header) and in the app (tap your picture: take a photo, choose from gallery, or remove). Parents can set or remove their child's photo (website Family page; app children list).
+- Privacy: every upload is decoded and saved again as a 512×512 JPEG, so hidden data such as GPS location and camera details is removed. Only JPG, PNG and WebP; 64 px to about 40 megapixels; under 5 MB; 20 changes per hour. Photos are private: only the person, a linked parent, and staff with user access and 2-step verification can open them. Never on public pages. Deleting an account deletes the photo.
+- API: `PUT/DELETE /me/photo`, `PUT/DELETE /family/children/{id}/photo`, `GET /users/{id}/photo`; `photo_url` in the profile and child data. Migration 0014. New packages: Pillow (backend), image_picker (app); iOS camera and photo-library usage texts.
+- Privacy policy draft and Help updated; "Profile photos" removed from Coming soon.
+- Tests: backend 160 passed / 4 skipped (SQLite and PostgreSQL); Flutter 8 passed; browser 8/8.
+
 ## 1.0.0-rc5 — Streaks and badges (2026-12-10)
 
 - Learning streak: days in a row with a tutor message, practice set, finished exam or completed tutor lesson, counted in the learner's own time zone. The streak stays alive until the end of the next day. Longest streak and the last 7 days are shown.

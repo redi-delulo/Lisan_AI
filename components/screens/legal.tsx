@@ -37,7 +37,7 @@ export function PrivacyScreen() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Account:</strong> name, email (or a username for children created by a parent), date of birth, role (student, parent, tutor), language and display settings. Passwords are stored only as a secure one-way hash.</li>
+        <li><strong>Account:</strong> name, email (or a username for children created by a parent), date of birth, role (student, parent, tutor), language and display settings, and an optional profile photo (stored as a small square copy with hidden details such as location removed; seen only by you, a linked parent and our support team). Passwords are stored only as a secure one-way hash.</li>
         <li><strong>Learning:</strong> your messages to the AI tutor and its answers, practice sets, questions you ask about textbook chapters, quiz and exam answers and scores.</li>
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
         <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>

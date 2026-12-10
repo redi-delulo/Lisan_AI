@@ -16,6 +16,7 @@ import { DeleteAccountDialog } from "@/components/delete-account"
 import { BookingSummary } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
 import { AchievementsView } from "@/components/achievements"
+import { PhotoPicker } from "@/components/screens/account"
 import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
@@ -217,7 +218,12 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All children</button>
-      <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
+      <div className="flex items-center gap-4">
+        <PhotoPicker name={child.full_name} photoUrl={child.photo_url ?? null}
+          onPick={async (f) => onChanged({ ...child, photo_url: (await api.setChildPhoto(child.id, f)).photo_url })}
+          onRemove={async () => { await api.removeChildPhoto(child.id); onChanged({ ...child, photo_url: null }) }} />
+        <h1 className="text-3xl font-black text-[var(--navy)]">{child.full_name}</h1>
+      </div>
       <div className="flex flex-wrap gap-2" role="tablist">
         {([["controls", "Controls", ShieldCheck], ["activity", "AI activity", MessageCircle], ["report", "Weekly report", ClipboardCheck], ["exams", "Exam results", ClipboardCheck], ["lessons", "Tutor lessons", Users], ["account", "Account", KeyRound]] as const).map(([key, label, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", tab === key ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>

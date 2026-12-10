@@ -29,6 +29,7 @@ from app.models.moderation import Report
 from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
+from app.services import photos
 from app.models.user import AuthToken, User, UserSession
 from app.payments.service import earnings
 from app.services.storage import get_storage
@@ -157,6 +158,7 @@ def delete_account(db: Session, user: User) -> None:
     user.email = user.username = user.password_hash = user.mfa_secret_encrypted = None
     user.mfa_enabled_at, user.mfa_recovery_hashes, user.is_active, user.deleted_at = None, None, False, utcnow()
     p = user.profile
+    photos.remove_photo(db, user)
     p.full_name, p.country, p.learning_language, p.proficiency_level, p.weekly_report_email = DELETED_NAME, None, None, None, False
 
 

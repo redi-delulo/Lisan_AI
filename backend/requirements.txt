@@ -16,3 +16,4 @@ segno>=1.6
 cryptography>=43
 pypdf>=5.0
 python-multipart>=0.0.9
+Pillow>=11.3

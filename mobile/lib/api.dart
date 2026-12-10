@@ -66,6 +66,40 @@ class Api {
   }
 
   Future<dynamic> get(String path) => request('GET', path);
+  Future<dynamic> delete(String path) => request('DELETE', path);
+
+  /// Upload a file as multipart field "file" (PUT), e.g. a profile photo.
+  Future<dynamic> putFile(String path, List<int> bytes, String filename) async {
+    final req = http.MultipartRequest('PUT', _uri(path))
+      ..headers['Accept'] = 'application/json'
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    if (_token != null) req.headers['Authorization'] = 'Bearer $_token';
+    late http.Response res;
+    try {
+      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 90)));
+    } catch (_) {
+      throw ApiError(0, 'Could not reach Lisan. Check your internet connection and try again.');
+    }
+    final text = utf8.decode(res.bodyBytes);
+    final data = text.isEmpty ? null : jsonDecode(text);
+    if (res.statusCode >= 400) {
+      throw ApiError(res.statusCode, data is Map && data['detail'] is String ? data['detail'] as String : 'Something went wrong (${res.statusCode}).');
+    }
+    return data;
+  }
+
+  /// Download private bytes (a profile photo). Returns null when there is none or it can't be loaded.
+  Future<List<int>?> bytes(String pathWithApiPrefix) async {
+    final rel = pathWithApiPrefix.startsWith('/api/v1') ? pathWithApiPrefix.substring(7) : pathWithApiPrefix;
+    final req = http.Request('GET', _uri(rel));
+    if (_token != null) req.headers['Authorization'] = 'Bearer $_token';
+    try {
+      final res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 30)));
+      return res.statusCode == 200 ? res.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
   Future<dynamic> post(String path, [Object? body]) => request('POST', path, body ?? <String, dynamic>{});
   Future<dynamic> put(String path, Object body) => request('PUT', path, body);
   Future<dynamic> patch(String path, Object body) => request('PATCH', path, body);

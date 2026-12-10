@@ -28,7 +28,7 @@ from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.rbac import Role, UserRole
 from app.models.user import Profile, User, UserSession
 from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
-from app.services import audit, family
+from app.services import audit, family, photos
 
 router = APIRouter(prefix="/family", tags=["family"])
 
@@ -63,6 +63,7 @@ def _child_out(db: Session, link: ParentChildLink) -> ChildOut:
         controls=_controls_out(family.controls_for(db, child.id)),
         ai_messages_last_7_days=msgs,
         conversations=convs,
+        photo_url=photos.photo_url(child),
     )
 
 

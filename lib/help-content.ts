@@ -181,7 +181,6 @@ export const HELP_SECTIONS: HelpSection[] = [
           "International competitions (math, science, English and coding)",
           "Listening lessons",
           "Streaks and badges",
-          "Profile photos",
         ],
       },
       { type: "p", text: "Buttons for these parts say \"Coming soon\" until they are ready." },

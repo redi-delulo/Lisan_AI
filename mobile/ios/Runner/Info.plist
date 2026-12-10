@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Lisan uses the camera only when you choose to take a profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Lisan opens your photos only when you choose a profile photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lisan uses the microphone only when you tap it, so you can speak to the tutor instead of typing.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

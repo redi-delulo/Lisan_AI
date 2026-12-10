@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../photo.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'progress.dart';
@@ -25,7 +26,17 @@ class ProfileScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
-          CircleAvatar(radius: 30, backgroundColor: Brand.orange, foregroundColor: Colors.white, child: Text(s.name.isEmpty ? '?' : s.name[0], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
+          InkWell(
+            key: const Key('my-photo'),
+            customBorder: const CircleBorder(),
+            onTap: () async {
+              if (await changePhoto(context, uploadPath: '/me/photo', hasPhoto: u['profile']?['photo_url'] != null)) await s.refresh();
+            },
+            child: Stack(children: [
+              PhotoAvatar(name: s.name, photoUrl: u['profile']?['photo_url'] as String?),
+              const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: Colors.white, child: Icon(Icons.photo_camera, size: 14, color: Brand.navy))),
+            ]),
+          ),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [H(s.name, size: 20), Muted((u['email'] ?? '@${u['username']}') as String, size: 13)])),
         ]),
@@ -71,14 +82,20 @@ class FamilyScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Family')),
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/family/children') as List<dynamic>,
-        builder: (context, kids, _) => kids.isEmpty
+        builder: (context, kids, reload) => kids.isEmpty
             ? const Center(child: Empty('No children yet', 'Add a child on the Lisan website (Family → Add a child).', icon: Icons.family_restroom))
             : ListView(padding: const EdgeInsets.all(16), children: [
                 for (final c in kids)
                   Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChildScreen(child: c as Map<String, dynamic>))),
                     child: Row(children: [
-                      const Icon(Icons.child_care, color: Brand.orange),
+                      InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () async {
+                          if (await changePhoto(context, uploadPath: '/family/children/${c['id']}/photo', hasPhoto: c['photo_url'] != null)) reload();
+                        },
+                        child: PhotoAvatar(name: c['full_name'] as String, photoUrl: c['photo_url'] as String?, radius: 20),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(child: H(c['full_name'] as String, size: 16)),
                       const Icon(Icons.chevron_right),

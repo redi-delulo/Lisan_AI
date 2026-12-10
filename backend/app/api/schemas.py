@@ -74,6 +74,7 @@ class ProfileOut(BaseModel):
     proficiency_level: str | None
     country: str | None
     time_zone: str
+    photo_url: str | None = None
 
 
 class MeOut(BaseModel):
@@ -258,6 +259,7 @@ class ChildOut(BaseModel):
     controls: ControlsOut
     ai_messages_last_7_days: int
     conversations: int
+    photo_url: str | None = None
 
 
 class ChildPasswordIn(StrictModel):

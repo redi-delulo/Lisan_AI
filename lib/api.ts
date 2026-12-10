@@ -16,6 +16,7 @@ export interface Profile {
   proficiency_level: string | null
   country: string | null
   time_zone: string
+  photo_url?: string | null
   ethiopic_font: EthiopicFont
   arabic_font: ArabicFont
   text_size: TextSize
@@ -96,6 +97,7 @@ export interface Child {
   controls: ParentControls
   ai_messages_last_7_days: number
   conversations: number
+  photo_url?: string | null
 }
 
 export interface AIProvider {
@@ -508,6 +510,10 @@ export const api = {
   editPlan: (key: string, body: Omit<Plan, "key">) => request<Plan>("PUT", `/admin/membership/plans/${encodeURIComponent(key)}`, body),
 
   // Reports & moderation
+  setMyPhoto: (file: File) => { const f = new FormData(); f.append("file", file); return request<Me>("PUT", "/me/photo", f) },
+  removeMyPhoto: () => request<Me>("DELETE", "/me/photo"),
+  setChildPhoto: (childId: string, file: File) => { const f = new FormData(); f.append("file", file); return request<{ photo_url: string | null }>("PUT", `/family/children/${encodeURIComponent(childId)}/photo`, f) },
+  removeChildPhoto: (childId: string) => request<{ photo_url: null }>("DELETE", `/family/children/${encodeURIComponent(childId)}/photo`),
   myAchievements: () => request<Achievements>("GET", "/achievements/me"),
   childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),
   myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),

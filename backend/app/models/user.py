@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String, true
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -41,6 +41,9 @@ class Profile(IdMixin, TimestampMixin, Base):
     proficiency_level: Mapped[str | None] = mapped_column(String(16))
     country: Mapped[str | None] = mapped_column(String(2))
     time_zone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    # Profile photo: a re-encoded square JPEG in file storage; version changes on every update (cache busting).
+    photo_key: Mapped[str | None] = mapped_column(String(80))
+    photo_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     # Reading preferences: Ethiopic (Amharic/Siltigna) and Arabic font styles, and text size.
     ethiopic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
     arabic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)

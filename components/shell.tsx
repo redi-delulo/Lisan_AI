@@ -80,7 +80,13 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?"
 }
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+export function Avatar({ name, size = "md", photoUrl }: { name: string; size?: "sm" | "md" | "lg"; photoUrl?: string | null }) {
+  if (photoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- private, signed-in image served by our API
+      <img src={photoUrl} alt="" aria-hidden className={cn("shrink-0 rounded-full object-cover", size === "sm" && "h-9 w-9", size === "md" && "h-11 w-11", size === "lg" && "h-24 w-24")} />
+    )
+  }
   return (
     <span
       aria-hidden
@@ -125,7 +131,7 @@ function DesktopNavbar({ active }: { active: NavKey }) {
             <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label="Loading" />
           ) : user ? (
             <Link href="/profile" className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 hover:bg-white/10">
-              <Avatar name={user.profile.full_name} />
+              <Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} />
               <span className="leading-tight">
                 <span className="block max-w-[140px] truncate text-sm font-bold">{user.profile.full_name}</span>
                 <span className="block text-xs text-white/70">{roleLabel(user.roles)}</span>
@@ -180,7 +186,7 @@ function MobileTopBar() {
       <div className="flex items-center gap-2">
         <Link href="/help" aria-label="Student Help Center" className="grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]"><CircleHelp className="h-6 w-6" /></Link>
         {user ? (
-          <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} /></Link>
+          <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} /></Link>
         ) : (
           <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">Login</Link>
         )}

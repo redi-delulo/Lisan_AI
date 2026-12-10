@@ -40,7 +40,7 @@ from app.models.family import StudentProfile
 from app.models.user import AuthToken, Profile, User, UserSession
 from app.rbac.deps import AuthContext, current_auth, role_keys_for, session_auth
 from app.rbac.permissions import ROLES, SELF_SERVICE_ROLES, permissions_for_roles
-from app.services import audit, family, mfa
+from app.services import audit, family, mfa, photos
 from app.services.mailer import send_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -76,6 +76,7 @@ def build_me(db: Session, user: User, roles: set[str] | None = None, *, mfa_pend
             proficiency_level=p.proficiency_level,
             country=p.country,
             time_zone=p.time_zone,
+            photo_url=photos.photo_url(user),
             ethiopic_font=p.ethiopic_font,
             arabic_font=p.arabic_font,
             text_size=p.text_size,

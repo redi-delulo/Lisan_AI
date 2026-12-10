@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/main.dart';
+import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -32,6 +33,10 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
         case '/api/v1/membership/me':
           return json({'me': {'plan_name': 'Free', 'ai_used_today': 3, 'ai_limit_today': 20}, 'children': [], 'can_buy_for_self': true, 'history': []});
+        case '/api/v1/users/u1/photo':
+          if (auth != 'Bearer tok-123') return json({'detail': 'No photo.'}, 404);
+          return http.Response.bytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='), 200,
+              headers: {'content-type': 'image/png'});
         case '/api/v1/achievements/me':
           return json({'time_zone': 'Africa/Addis_Ababa', 'current_streak': 3, 'longest_streak': 5, 'active_today': false, 'last_active_day': '2026-12-09',
               'week': [false, false, false, true, true, true, false], 'earned_count': 1,
@@ -129,5 +134,26 @@ void main() {
     expect(find.text('Earned 2026-12-08'), findsOneWidget);
     expect(find.text('4 of 10'), findsOneWidget);
     expect(find.text('Badges · 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('Profile photo: private image loads with the token; initial when there is none', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: Column(children: [
+      PhotoAvatar(key: Key('with'), name: 'Sara Ali', photoUrl: '/api/v1/users/u1/photo?v=1'),
+      PhotoAvatar(key: Key('without'), name: 'Sara Ali', photoUrl: null),
+    ])))));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    final req = seen.where((r) => r.url.path == '/api/v1/users/u1/photo').toList();
+    expect(req.length, 1);
+    expect(req.first.headers['Authorization'], 'Bearer tok-123');
+    expect(req.first.url.queryParameters['v'], '1');
+    final withPhoto = tester.widget<CircleAvatar>(find.descendant(of: find.byKey(const Key('with')), matching: find.byType(CircleAvatar)));
+    expect(withPhoto.backgroundImage, isA<MemoryImage>());
+    expect(find.descendant(of: find.byKey(const Key('without')), matching: find.text('S')), findsOneWidget);
   });
 }
