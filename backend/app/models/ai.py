@@ -84,7 +84,7 @@ class AIPracticeItem(IdMixin, Base):
     __table_args__ = (Index("ix_ai_practice_items_user_created", "user_id", "created_at"),)
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # vocabulary | grammar
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # vocabulary | grammar | listening
     language: Mapped[str] = mapped_column(String(16), nullable=False)
     level: Mapped[str] = mapped_column(String(16), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)  # what the student sees

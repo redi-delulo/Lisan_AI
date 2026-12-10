@@ -172,14 +172,13 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "What is ready and what is coming",
     summary: "Some parts of the app are still being built.",
     blocks: [
-      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), speaking with the microphone, read-aloud, vocabulary builder, grammar quiz, the Siltigna page (sounds and spelling guide; checked words and proverbs as they are licensed), and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter, chapter practice, timed exam practice, lessons with verified human tutors, progress reports, memberships, and parent accounts with parental controls. Books and words appear as soon as they are licensed and checked." },
+      { type: "p", text: "Ready now: AI tutor for English, Arabic and Amharic practice (explanations in English, Amharic or Arabic), speaking with the microphone, read-aloud, vocabulary builder, grammar quiz, listening practice (your device reads a short story aloud, then you answer questions), the Siltigna page (sounds and spelling guide; checked words and proverbs as they are licensed), and Ethio School (Grades 1–12): textbooks, lessons and \"Ask the AI\" for each chapter, chapter practice, timed exam practice, lessons with verified human tutors, progress reports, memberships, and parent accounts with parental controls. Books and words appear as soon as they are licensed and checked." },
       { type: "p", text: "In Ethio School, the AI shows what comes from your textbook (with the page number) separately from its own explanation. Always check with your teacher if something is unclear." },
       { type: "p", text: "Coming soon:" },
       {
         type: "list",
         items: [
           "International competitions (math, science, English and coding)",
-          "Listening lessons",
           "Streaks and badges",
         ],
       },

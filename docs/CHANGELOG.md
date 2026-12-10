@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc7 — Listening practice (2026-12-10)
+
+- Listening lab on the website (Practice → Listening; Learn → Listening lab) and in the app (Home → Listening): the AI writes a short story or dialogue at the learner's level (30–70, 60–120 or 100–170 words) with 3 questions; the device reads it aloud; answers are checked on the server and the right answers are hidden until then. The text appears after answering, or earlier with "Can't hear it? Show the text" (for devices without a voice, common for Amharic).
+- AI output is validated (exactly 3 questions, each with exactly one correct option); a bad answer from one provider falls back to the next. Counts toward plan limits, practice reports, streaks and badges.
+- API: `POST /ai/practice/listening`, `POST /ai/practice/{id}/listening-answer`; `/ai/practice/summary` adds listening counts.
+- Learn page: "Speaking practice" now opens the tutor with the microphone (pronunciation scoring is not available, and says so); "Listening lab" is open. Help updated.
+- Tests: backend 163 passed / 4 skipped (SQLite and PostgreSQL); Flutter 9 passed; browser 7/7.
+
 ## 1.0.0-rc6 — Profile photos (2026-12-10)
 
 - Profile photos on the website (Profile → Add/Change/Remove photo; shown in the header) and in the app (tap your picture: take a photo, choose from gallery, or remove). Parents can set or remove their child's photo (website Family page; app children list).

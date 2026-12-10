@@ -277,6 +277,8 @@ export type MemberStatus = { user_id: string; name: string; plan_key: string; pl
 export type MyMembership = { me: MemberStatus; children: MemberStatus[]; can_buy_for_self: boolean; history: Array<{ plan_name: string; for: string; starts_at: string | null; ends_at: string | null }> }
 
 // --- Reports & moderation (Phase 9) ---
+export type ListeningExercise = { id: string; title: string; passage: string; questions: Array<{ question: string; options: string[] }>; ai_generated: boolean }
+export type ListeningResultOut = { score: number; total: number; passage: string; results: Array<{ question: string; choice: string; correct: boolean; answer: string; explanation: string }> }
 export type Badge = { key: string; title: string; description: string; icon: string; target: number; progress: number; earned: boolean; earned_at: string | null }
 export type Achievements = { time_zone: string; current_streak: number; longest_streak: number; active_today: boolean; last_active_day: string | null; week: boolean[]; badges: Badge[]; earned_count: number }
 export type LearnerReport = { user_id: string; name: string; days: number; period_start: string; period_end: string; days_active: number; ai_messages: number; practice_sets: number; practice_checked: number; practice_correct: number; exams_finished: number; exam_average_percent: number | null; subjects: Array<{ subject: string; grade: number; attempts: number; average_percent: number }>; strongest: string | null; needs_practice: string | null; lessons_completed: number; activity: Array<{ date: string; ai_messages: number; practice_sets: number; exams: number }> }
@@ -378,9 +380,13 @@ export const api = {
     request<{ id: string; words: VocabWord[]; ai_generated: boolean }>("POST", "/ai/practice/vocabulary", body),
   practiceGrammar: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
     request<{ id: string; question: string; options: string[]; topic: string | null; ai_generated: boolean }>("POST", "/ai/practice/grammar", body),
+  practiceListening: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
+    request<ListeningExercise>("POST", "/ai/practice/listening", body),
+  answerListening: (id: string, choices: string[]) =>
+    request<ListeningResultOut>("POST", `/ai/practice/${encodeURIComponent(id)}/listening-answer`, { choices }),
   answerPractice: (id: string, choice: string) =>
     request<{ correct: boolean; answer: string; explanation: string }>("POST", `/ai/practice/${encodeURIComponent(id)}/answer`, { choice }),
-  practiceSummary: () => request<{ grammar_answered: number; grammar_correct: number; vocabulary_sets: number }>("GET", "/ai/practice/summary"),
+  practiceSummary: () => request<{ grammar_answered: number; grammar_correct: number; vocabulary_sets: number; listening_done: number; listening_questions_correct: number }>("GET", "/ai/practice/summary"),
 
   // Siltigna
   siltignaStatus: () => request<{ published_entries: number; published_words: number; published_proverbs: number; tutoring_available: boolean }>("GET", "/siltigna/status"),

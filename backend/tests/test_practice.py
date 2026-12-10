@@ -56,7 +56,7 @@ def test_grammar_answer_hidden_then_scored_once(providers):
 
     q2 = c.post("/api/v1/ai/practice/grammar", json={}, headers=csrf(c)).json()
     assert c.post(f"/api/v1/ai/practice/{q2['id']}/answer", json={"choice": "goes"}, headers=csrf(c)).json()["correct"] is True
-    assert c.get("/api/v1/ai/practice/summary").json() == {"grammar_answered": 2, "grammar_correct": 1, "vocabulary_sets": 0}
+    assert c.get("/api/v1/ai/practice/summary").json() == {"grammar_answered": 2, "grammar_correct": 1, "vocabulary_sets": 0, "listening_done": 0, "listening_questions_correct": 0}
 
 
 def test_invalid_item_rejected_and_next_provider_used(providers):
@@ -98,3 +98,52 @@ def test_minor_gets_clear_message_when_no_provider_approved_for_minors():
     r = kid.post("/api/v1/ai/practice/vocabulary", json={}, headers=csrf(kid))
     assert r.status_code == 503 and "under 18" in r.json()["detail"]
     assert kid.get("/api/v1/ai/status").json() == {"available": False}
+
+
+LISTENING = json.dumps({
+    "title": "At the market",
+    "passage": "Hana goes to the market on Saturday morning. She buys three tomatoes and some bread. The bread costs ten birr. "
+               "Then she meets her friend Abel and they drink coffee together.",
+    "questions": [
+        {"question": "When does Hana go to the market?", "options": ["Friday evening", "Saturday morning", "Sunday"], "answer": "Saturday morning",
+         "explanation": "The first sentence says Saturday morning."},
+        {"question": "How much is the bread?", "options": ["Five birr", "Ten birr", "Twenty birr"], "answer": "Ten birr",
+         "explanation": "The bread costs ten birr."},
+        {"question": "What do Hana and Abel drink?", "options": ["Tea", "Juice", "Coffee"], "answer": "Coffee",
+         "explanation": "They drink coffee together."},
+    ],
+})
+
+
+def test_listening_answers_hidden_scored_once_and_text_revealed_after(providers):
+    providers["list"] = [FakeProvider("groq", [LISTENING])]
+    c = student()
+    ex = c.post("/api/v1/ai/practice/listening", json={"language": "en", "level": "beginner"}, headers=csrf(c)).json()
+    assert ex["ai_generated"] is True and ex["title"] == "At the market" and len(ex["questions"]) == 3
+    assert all(set(q) == {"question", "options"} for q in ex["questions"])  # no answers or explanations before answering
+    url = f"/api/v1/ai/practice/{ex['id']}/listening-answer"
+    assert c.post(url, json={"choices": ["Monday", "Ten birr", "Coffee"]}, headers=csrf(c)).status_code == 422
+    assert c.post(url, json={"choices": ["Saturday morning", "Ten birr"]}, headers=csrf(c)).status_code == 422
+    r = c.post(url, json={"choices": ["Saturday morning", "Five birr", "Coffee"]}, headers=csrf(c)).json()
+    assert (r["score"], r["total"]) == (2, 3) and "Hana goes to the market" in r["passage"]
+    assert [x["correct"] for x in r["results"]] == [True, False, True] and r["results"][1]["answer"] == "Ten birr"
+    assert c.post(url, json={"choices": ["Saturday morning", "Ten birr", "Coffee"]}, headers=csrf(c)).status_code == 409
+    s = c.get("/api/v1/ai/practice/summary").json()
+    assert (s["listening_done"], s["listening_questions_correct"]) == (1, 2)
+    other = student("o2@example.com")
+    assert other.post(url, json={"choices": ["Saturday morning", "Ten birr", "Coffee"]}, headers=csrf(other)).status_code == 404
+
+
+def test_listening_with_two_correct_options_is_rejected(providers):
+    bad = json.loads(LISTENING)
+    bad["questions"][0]["answer"] = "Not an option"
+    providers["list"] = [FakeProvider("gemini", [json.dumps(bad)]), FakeProvider("groq", [LISTENING])]
+    c = student()
+    assert c.post("/api/v1/ai/practice/listening", json={}, headers=csrf(c)).status_code == 200  # first provider's answer refused, second used
+
+
+def test_listening_unavailable_without_provider(providers):
+    providers["list"] = []
+    c = student()
+    r = c.post("/api/v1/ai/practice/listening", json={}, headers=csrf(c))
+    assert r.status_code == 503

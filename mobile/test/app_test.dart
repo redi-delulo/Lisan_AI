@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/main.dart';
 import 'package:lisan_ai/photo.dart';
+import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -33,6 +34,17 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
         case '/api/v1/membership/me':
           return json({'me': {'plan_name': 'Free', 'ai_used_today': 3, 'ai_limit_today': 20}, 'children': [], 'can_buy_for_self': true, 'history': []});
+        case '/api/v1/ai/practice/listening':
+          return json({'id': 'L1', 'title': 'At the market', 'passage': 'Hana goes to the market on Saturday.', 'ai_generated': true, 'questions': [
+            {'question': 'When does Hana go?', 'options': ['Friday', 'Saturday', 'Sunday']},
+            {'question': 'Where does she go?', 'options': ['School', 'Market', 'Home']},
+            {'question': 'Who goes?', 'options': ['Hana', 'Abel', 'Sara']},
+          ]});
+        case '/api/v1/ai/practice/L1/listening-answer':
+          final c = (jsonDecode(req.body)['choices'] as List).cast<String>();
+          final ans = ['Saturday', 'Market', 'Hana'];
+          final results = [for (var i = 0; i < 3; i++) {'question': 'q', 'choice': c[i], 'correct': c[i] == ans[i], 'answer': ans[i], 'explanation': 'Because the story says so.'}];
+          return json({'score': results.where((r) => r['correct'] == true).length, 'total': 3, 'results': results, 'passage': 'Hana goes to the market on Saturday.'});
         case '/api/v1/users/u1/photo':
           if (auth != 'Bearer tok-123') return json({'detail': 'No photo.'}, 404);
           return http.Response.bytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='), 200,
@@ -155,5 +167,34 @@ void main() {
     final withPhoto = tester.widget<CircleAvatar>(find.descendant(of: find.byKey(const Key('with')), matching: find.byType(CircleAvatar)));
     expect(withPhoto.backgroundImage, isA<MemoryImage>());
     expect(find.descendant(of: find.byKey(const Key('without')), matching: find.text('S')), findsOneWidget);
+  });
+
+  testWidgets('Listening: text hidden until answered, server marks answers', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    tester.view.physicalSize = const Size(1080, 5000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: ListeningScreen())));
+    await tester.tap(find.byKey(const Key('start-listening')));
+    await tester.pumpAndSettle();
+    expect(find.text('At the market'), findsOneWidget);
+    expect(find.text('Hana goes to the market on Saturday.'), findsNothing);
+    final check = find.byKey(const Key('check'));
+    expect(tester.widget<FilledButton>(check).onPressed, isNull);
+    for (final o in ['Saturday', 'School', 'Hana']) {
+      await tester.ensureVisible(find.text(o));
+      await tester.tap(find.text(o));
+      await tester.pump();
+    }
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 3 correct'), findsOneWidget);
+    expect(find.text('Hana goes to the market on Saturday.'), findsOneWidget);
+    final sent = seen.lastWhere((r) => r.url.path.endsWith('listening-answer'));
+    expect(jsonDecode(sent.body)['choices'], ['Saturday', 'School', 'Hana']);
   });
 }

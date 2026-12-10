@@ -245,8 +245,8 @@ export function LearnScreen() {
     { title: "Grammar feedback", icon: SpellCheck, text: "Get corrections, simple explanations and tips.", href: "/ai-tutor", available: true },
     { title: "Vocabulary builder", icon: BookOpen, text: "5 new words with meanings, examples and read-aloud.", href: "/practice?type=vocabulary", available: true, cta: "Practise words" },
     { title: "Grammar quiz", icon: SpellCheck, text: "One question at a time, checked straight away.", href: "/practice?type=grammar", available: true, cta: "Start quiz" },
-    { title: "Speaking & pronunciation", icon: Mic, text: "Speak and get feedback on your pronunciation.", available: false },
-    { title: "Listening lab", icon: Headphones, text: "Listen and answer comprehension questions.", available: false },
+    { title: "Speaking practice", icon: Mic, text: "Talk to the AI tutor with your microphone instead of typing. (Pronunciation scoring is not available yet.)", href: "/ai-tutor", available: true, cta: "Start speaking" },
+    { title: "Listening lab", icon: Headphones, text: "Your device reads a short story aloud; answer 3 questions.", href: "/practice?type=listening", available: true, cta: "Start listening" },
     { title: "Siltigna words & proverbs", icon: Languages, text: "Checked words, proverbs and a quiz. Native speakers can suggest words.", href: "/siltigna", available: true, cta: "Open Siltigna" },
   ]
   return (
