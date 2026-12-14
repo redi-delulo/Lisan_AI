@@ -56,7 +56,7 @@ Automatic refunds and payouts through Chapa's transfer API (done manually by fin
 | Free | 0 | 20 |
 | Standard | 100 | 100 |
 | Premium | 200 | 300 |
-| Platinum | 3,000 | 1,000 (fair use) |
+| Platinum | 300 | 1,000 (fair use) |
 
 Prices were set by the owner; the daily limits and plan texts are starting defaults. Administrators with `plans:manage` change them in **Finance → Plans** (audit-logged) — no code change. Changes apply to new purchases only: a subscription stores the limit and the payment stores the amount at purchase.
 

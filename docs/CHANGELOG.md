@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc9 — Platinum price and AI provider terms (2026-12-14)
+
+- Platinum plan: 300 Birr per 30 days (confirmed by the owner). Migration 0016 changes the price only if it still has the old seeded 3,000, so a price set by an admin is kept.
+- Admin → AI providers now shows what Groq's and OpenAI's terms say about apps used by under-18s (migration 0017; fills only empty notes). Gemini's note was already there.
+- New `docs/AI_PROVIDERS.md`: Gemini does not allow apps likely used by under-18s; Groq allows it with the customer fully responsible for the law; OpenAI allows it with safeguards and zero data retention for under-13s. Plus where to get each key. Not legal advice.
+- Tests: backend 170 passed / 4 skipped (SQLite and PostgreSQL).
+
 ## 1.0.0-rc8 — Competitions (2026-12-10)
 
 - Competitions in maths, science, English and coding, run by Lisan on the exam engine. Staff (new permission `competitions:manage`, needs 2-step) make a "Competition paper" in Content, then create a competition in Admin → Competitions: title, subject, grades, open and close times, rules. Draft → publish → (after it ends) publish results; can be cancelled.

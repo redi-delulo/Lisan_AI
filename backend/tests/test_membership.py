@@ -21,7 +21,7 @@ from tests.test_payments import chapa, signed  # noqa: F401  (fixture)
 from tests.test_school import user
 
 
-SEED = {"free": ("Free", 0, 20), "standard": ("Standard", 100, 100), "premium": ("Premium", 200, 300), "platinum": ("Platinum", 3000, 1000)}
+SEED = {"free": ("Free", 0, 20), "standard": ("Standard", 100, 100), "premium": ("Premium", 200, 300), "platinum": ("Platinum", 300, 1000)}
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +64,7 @@ def buy(chapa, payer, plan, for_user_id=None):  # noqa: F811
 def test_plans_and_prices():
     plans = user("s@example.com").get("/api/v1/membership/plans").json()
     assert [(p["key"], p["price_birr"], p["ai_uses_per_day"]) for p in plans] == [
-        ("free", 0, 20), ("standard", 100, 100), ("premium", 200, 300), ("platinum", 3000, 1000)]
+        ("free", 0, 20), ("standard", 100, 100), ("premium", 200, 300), ("platinum", 300, 1000)]
 
 
 def test_free_plan_daily_limit():
@@ -112,7 +112,7 @@ def test_buy_renew_and_change_rules(chapa):  # noqa: F811
 def test_unpaid_checkout_gives_nothing(chapa):  # noqa: F811
     s = user("s@example.com")
     s.post("/api/v1/membership/checkout", json={"plan_key": "platinum"}, headers=csrf(s))
-    assert chapa.inits[-1]["amount"] == "3000.00"
+    assert chapa.inits[-1]["amount"] == "300.00"
     assert s.get("/api/v1/membership/me").json()["me"]["plan_key"] == "free"
 
 

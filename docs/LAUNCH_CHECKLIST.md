@@ -23,7 +23,7 @@ Work top to bottom. Items marked ✅ were done and tested in the repository; ☐
    - `EMAIL_BACKEND=resend`, `RESEND_API_KEY`, `EMAIL_FROM`
    - `WEB_BASE_URL`, `API_BASE_URL`
    - `CORS_ORIGINS`: leave empty. The web reaches the API through its own proxy, and the mobile app doesn't need CORS.
-   - AI keys: `GEMINI_API_KEY`, `GROQ_API_KEY` and so on.
+   - AI keys: read `docs/AI_PROVIDERS.md` first. Gemini does not allow apps used by under-18s, so use `GROQ_API_KEY` or `OPENAI_API_KEY`.
    - `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`
    - `UPLOAD_DIR=/data/uploads`, with a **volume** mounted at `/data`.
    - Optional: `CLAMAV_HOST` and `REQUIRE_MALWARE_SCAN=true`
@@ -66,4 +66,4 @@ Work top to bottom. Items marked ✅ were done and tested in the repository; ☐
 - **Account deletion:** in-app deletion is done ✅. Give the stores the URL `/privacy`, and say that deletion is at Profile → Delete my account.
 - **AI for under-18s:** Gemini's API terms don't allow apps likely to be used by under-18s. Keep `allow_minor_users` off for Gemini, and only switch it on for a provider whose terms allow children.
 - **Licences:** only upload textbooks and Siltigna data you have permission to publish. The licence gates enforce this, but someone has to record each licence honestly.
-- **Platinum price:** 3,000 Birr. Confirm it isn't meant to be 300.
+- **Platinum price:** 300 Birr (confirmed by the owner on 2026-12-10; migration 0016).
