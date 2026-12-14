@@ -15,8 +15,10 @@ import { CHAT_TIPS } from "@/components/screens/help"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, TutorAvatar } from "@/components/shell"
 import { api, ApiError, ChatMessage, Conversation, LanguageCode, Level } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 const LANG_LABEL: Record<string, string> = { en: "English", ar: "Arabic", am: "Amharic", sil: "Siltigna" }
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const RTL = new Set(["ar"])
 
 /** Arabic needs right-to-left; `dir="auto"` keeps mixed English/Arabic text readable. */
@@ -29,6 +31,7 @@ function timeLabel(iso: string) {
 }
 
 export function ChatScreen() {
+  const t = useT()
   const { user } = useAuth()
   const params = useSearchParams()
   const [conversations, setConversations] = useState<Conversation[] | null>(null)
@@ -54,7 +57,7 @@ export function ChatScreen() {
       if (list.length === 0) setShowNew(true)
       else setActive((current) => current ?? list[0])
     } catch (e) {
-      setLoadError(e instanceof ApiError ? e.message : "Could not load your conversations.")
+      setLoadError(e instanceof ApiError ? e.message : t("Could not load your conversations."))
     }
   }, [])
 
@@ -67,7 +70,7 @@ export function ChatScreen() {
   useEffect(() => {
     if (!active) return
     setMessages([])
-    api.messages(active.id).then(setMessages).catch((e) => setLoadError(e instanceof ApiError ? e.message : "Could not load messages."))
+    api.messages(active.id).then(setMessages).catch((e) => setLoadError(e instanceof ApiError ? e.message : t("Could not load messages.")))
   }, [active])
 
   useEffect(() => {
@@ -78,9 +81,9 @@ export function ChatScreen() {
   if (!user.email_verified && user.email) {
     return (
       <EmptyState
-        title="Verify your email first"
-        text="To keep the AI tutor safe and fair for everyone, please verify your email address."
-        action={<Link href="/verify-email" className="btn-primary inline-flex items-center px-6">Verify email</Link>}
+        title={t("Verify your email first")}
+        text={t("To keep the AI tutor safe and fair for everyone, please verify your email address.")}
+        action={<Link href="/verify-email" className="btn-primary inline-flex items-center px-6">{t("Verify email")}</Link>}
       />
     )
   }
@@ -88,7 +91,7 @@ export function ChatScreen() {
   if (user.is_minor && user.guardian_status !== "active") {
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <EmptyState title="Almost ready!" text="Because you are under 18, your parent or guardian needs to approve your account first." />
+        <EmptyState title={t("Almost ready!")} text={t("Because you are under 18, your parent or guardian needs to approve your account first.")} />
         <GuardianPending />
       </div>
     )
@@ -107,7 +110,7 @@ export function ChatScreen() {
       setConversations((list) => list?.map((c) => (c.id === active.id && c.title === "New conversation" ? { ...c, title: text.slice(0, 60) } : c)) ?? list)
     } catch (e) {
       // The typed text stays in the box so the student can try again.
-      setSendError(e instanceof ApiError ? e.message : "The AI tutor is not available right now.")
+      setSendError(e instanceof ApiError ? e.message : t("The AI tutor is not available right now."))
     } finally {
       setSending(false)
     }
@@ -122,13 +125,13 @@ export function ChatScreen() {
   return (
     <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
       <aside className="hidden lg:block">
-        <button type="button" onClick={() => setShowNew(true)} className="btn-primary mb-3 flex w-full items-center justify-center gap-2"><Plus className="h-5 w-5" /> New conversation</button>
+        <button type="button" onClick={() => setShowNew(true)} className="btn-primary mb-3 flex w-full items-center justify-center gap-2"><Plus className="h-5 w-5" /> {t("New conversation")}</button>
         <div className="space-y-2">
           {conversations === null && !loadError && <LoadingState />}
           {conversations?.map((c) => (
-            <button key={c.id} type="button" onClick={() => { setActive(c); setShowNew(false) }} className={cn("w-full rounded-xl border p-3 text-left", active?.id === c.id && !showNew ? "border-[var(--orange)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")}>
+            <button key={c.id} type="button" onClick={() => { setActive(c); setShowNew(false) }} className={cn("w-full rounded-xl border p-3 text-start", active?.id === c.id && !showNew ? "border-[var(--orange)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")}>
               <span className="block truncate text-sm font-bold text-[var(--navy)]">{c.title}</span>
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">{LANG_LABEL[c.learning_language]} · {c.level}</span>
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">{t(LANG_LABEL[c.learning_language])} · {t(cap(c.level))}</span>
             </button>
           ))}
         </div>
@@ -138,17 +141,17 @@ export function ChatScreen() {
         <Card className="mb-4 flex items-center gap-3 p-3">
           <TutorAvatar />
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-black text-[var(--navy)]">AI Tutor</h1>
+            <h1 className="text-xl font-black text-[var(--navy)]">{t("AI Tutor")}</h1>
             <p className="truncate text-sm font-semibold text-[var(--text-secondary)]">
-              {active && !showNew ? `${LANG_LABEL[active.learning_language]} · ${active.level} · explanations in ${LANG_LABEL[active.explanation_language]}` : "Start a new practice conversation"}
+              {active && !showNew ? `${t(LANG_LABEL[active.learning_language])} · ${t(cap(active.level))} · ${t("explanations in {lang}", { lang: t(LANG_LABEL[active.explanation_language]) })}` : t("Start a new practice conversation")}
             </p>
           </div>
-          <button type="button" onClick={() => setShowNew(true)} className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] lg:hidden" aria-label="New conversation"><Plus className="h-5 w-5" /></button>
+          <button type="button" onClick={() => setShowNew(true)} className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] lg:hidden" aria-label={t("New conversation")}><Plus className="h-5 w-5" /></button>
         </Card>
 
         <ChatTips />
         {aiAvailable === false && (
-          <div className="mb-4"><ErrorState message="The AI tutor is not set up yet. Please try again later." /></div>
+          <div className="mb-4"><ErrorState message={t("The AI tutor is not set up yet. Please try again later.")} /></div>
         )}
         {loadError && <ErrorState message={loadError} onRetry={() => void loadConversations()} />}
 
@@ -159,11 +162,11 @@ export function ChatScreen() {
             <div className="space-y-4 pb-44 lg:pb-32" aria-live="polite">
               {messages.length === 0 && (
                 <p className="rounded-xl bg-[var(--soft-blue)] p-4 text-sm font-semibold text-[var(--navy)]">
-                  Write a sentence in {LANG_LABEL[active.learning_language]} and the tutor will reply, correct mistakes and ask you a question.
+                  {t("Write a sentence in {lang} and the tutor will reply, correct mistakes and ask you a question.", { lang: t(LANG_LABEL[active.learning_language]) })}
                 </p>
               )}
               {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} msg={m} name={user.profile.full_name} /> : <AiBubble key={m.id} msg={m} rtl={RTL.has(active.learning_language)} lang={active.learning_language} />))}
-              {sending && <p className="flex items-center gap-2 pl-2 text-sm font-bold text-[var(--text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" /> The tutor is thinking...</p>}
+              {sending && <p className="flex items-center gap-2 ps-2 text-sm font-bold text-[var(--text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" /> {t("The tutor is thinking...")}</p>}
               {sendError && <ErrorState message={sendError} />}
               <div ref={endRef} />
             </div>
@@ -178,11 +181,11 @@ export function ChatScreen() {
                   rows={1}
                   maxLength={2000}
                   dir="auto"
-                  placeholder="Type a message..."
-                  aria-label="Type a message"
+                  placeholder={t("Type a message...")}
+                  aria-label={t("Type a message")}
                   className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-1 py-2.5 text-base font-semibold text-[var(--navy)] outline-none"
                 />
-                <button type="submit" disabled={sending || !input.trim()} aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white disabled:opacity-50">
+                <button type="submit" disabled={sending || !input.trim()} aria-label={t("Send message")} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white disabled:opacity-50">
                   {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                 </button>
               </div>
@@ -195,6 +198,7 @@ export function ChatScreen() {
 }
 
 function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: string | null; onCreated: (c: Conversation) => void; onCancel?: () => void }) {
+  const t = useT()
   const { user } = useAuth()
   const initialLang = (["en", "ar", "am"].includes(defaultLang ?? "") ? defaultLang : user?.profile.learning_language && ["en", "ar", "am"].includes(user.profile.learning_language) ? user.profile.learning_language : "en") as LanguageCode
   const initialExplain = (["en", "ar", "am"].includes(user?.profile.preferred_language ?? "") ? user?.profile.preferred_language : "en") as LanguageCode
@@ -213,7 +217,7 @@ function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: st
     try {
       onCreated(await api.createConversation({ learning_language: lang, explanation_language: explain, level }))
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not start a conversation.")
+      setError(e instanceof ApiError ? e.message : t("Could not start a conversation."))
     } finally {
       setBusy(false)
     }
@@ -228,26 +232,26 @@ function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: st
   return (
     <Card>
       <form onSubmit={create} className="space-y-5">
-        <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Sparkles className="h-5 w-5 text-[var(--orange)]" /> New practice conversation</h2>
+        <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Sparkles className="h-5 w-5 text-[var(--orange)]" /> {t("New practice conversation")}</h2>
         {error && <ErrorState message={error} />}
         <fieldset>
-          <legend className="mb-2 text-sm font-black text-[var(--navy)]">I want to practise</legend>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">{t("I want to practise")}</legend>
           <div className="flex flex-wrap gap-2">
-            {(["en", "ar", "am"] as const).map((l) => choice(l, lang, setLang, LANG_LABEL[l]))}
-            {siltignaReady ? choice("sil", lang, setLang, "Siltigna") : <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)]">Siltigna — coming soon</span>}
+            {(["en", "ar", "am"] as const).map((l) => choice(l, lang, setLang, t(LANG_LABEL[l])))}
+            {siltignaReady ? choice("sil", lang, setLang, t("Siltigna")) : <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)]">{t("Siltigna — coming soon")}</span>}
           </div>
         </fieldset>
         <fieldset>
-          <legend className="mb-2 text-sm font-black text-[var(--navy)]">Explain to me in</legend>
-          <div className="flex flex-wrap gap-2">{(["en", "am", "ar"] as const).map((l) => choice(l, explain, setExplain, LANG_LABEL[l]))}</div>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">{t("Explain to me in")}</legend>
+          <div className="flex flex-wrap gap-2">{(["en", "am", "ar"] as const).map((l) => choice(l, explain, setExplain, t(LANG_LABEL[l])))}</div>
         </fieldset>
         <fieldset>
-          <legend className="mb-2 text-sm font-black text-[var(--navy)]">My level</legend>
-          <div className="flex flex-wrap gap-2">{(["beginner", "intermediate", "advanced"] as const).map((l) => choice(l, level, setLevel, l[0].toUpperCase() + l.slice(1)))}</div>
+          <legend className="mb-2 text-sm font-black text-[var(--navy)]">{t("My level")}</legend>
+          <div className="flex flex-wrap gap-2">{(["beginner", "intermediate", "advanced"] as const).map((l) => choice(l, level, setLevel, t(cap(l))))}</div>
         </fieldset>
         <div className="flex gap-3">
-          <button type="submit" disabled={busy} className="btn-primary flex-1">{busy ? "Starting..." : "Start practising"}</button>
-          {onCancel && <button type="button" onClick={onCancel} className="btn-secondary px-5">Cancel</button>}
+          <button type="submit" disabled={busy} className="btn-primary flex-1">{busy ? t("Starting...") : t("Start practising")}</button>
+          {onCancel && <button type="button" onClick={onCancel} className="btn-secondary px-5">{t("Cancel")}</button>}
         </div>
       </form>
     </Card>
@@ -259,7 +263,7 @@ function UserBubble({ msg, name }: { msg: ChatMessage; name: string }) {
     <div className="flex items-start justify-end gap-2">
       <div className="max-w-[80%] rounded-2xl rounded-tr-md bg-[var(--success-bg)] px-4 py-3 text-base font-semibold leading-relaxed text-[var(--navy)]" dir={textDir(msg.content)}>
         <p className="whitespace-pre-wrap break-words">{msg.content}</p>
-        <span className="mt-1 block text-right text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
+        <span className="mt-1 block text-end text-xs font-bold text-[var(--text-secondary)]">{timeLabel(msg.created_at)}</span>
       </div>
       <Avatar name={name} size="sm" />
     </div>
@@ -267,6 +271,7 @@ function UserBubble({ msg, name }: { msg: ChatMessage; name: string }) {
 }
 
 function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: string }) {
+  const t = useT()
   const fb = msg.feedback
   return (
     <div className="flex items-start gap-2">
@@ -274,24 +279,24 @@ function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: st
       <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-[var(--border)] bg-white px-4 py-3 text-base font-medium leading-relaxed text-[var(--navy)] shadow-[var(--shadow-card)]">
         <p className="whitespace-pre-wrap break-words" dir={textDir(msg.content)}>{msg.content}</p>
         {fb?.correction && (
-          <div className="mt-3 border-l-4 border-[var(--orange)] pl-3 text-sm">
-            <p className="font-black text-[var(--orange-dark)]">✨ {fb.feedback_type === "grammar" ? "Grammar feedback" : "Feedback"}</p>
-            <p className="mt-1">Correction: <strong className={cn("text-[var(--green-dark)]", rtl && "font-arabic")} dir={textDir(fb.correction)}>{fb.correction}</strong></p>
+          <div className="mt-3 border-s-4 border-[var(--orange)] ps-3 text-sm">
+            <p className="font-black text-[var(--orange-dark)]">✨ {fb.feedback_type === "grammar" ? t("Grammar feedback") : t("Feedback")}</p>
+            <p className="mt-1">{t("Correction:")} <strong className={cn("text-[var(--green-dark)]", rtl && "font-arabic")} dir={textDir(fb.correction)}>{fb.correction}</strong></p>
             {fb.explanation && <p className="mt-1">{fb.explanation}</p>}
             {fb.tip && <p className="mt-1">💡 {fb.tip}</p>}
           </div>
         )}
         {fb?.sources && fb.sources.length > 0 && (
           <div className="mt-3 rounded-lg bg-[var(--soft-blue)] p-2 text-xs font-semibold text-[var(--navy)]">
-            <p className="font-black">Checked Siltigna sources</p>
+            <p className="font-black">{t("Checked Siltigna sources")}</p>
             {fb.sources.map((s) => <p key={s.label} className="font-ethiopic">[{s.label}] {s.siltigna} — {s.amharic} ({s.source_ref})</p>)}
           </div>
         )}
         {fb?.follow_up_question && <p className="mt-3 text-sm font-bold text-[var(--navy)]" dir={textDir(fb.follow_up_question)}>👉 {fb.follow_up_question}</p>}
         <span className="mt-1 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
           <span className="flex flex-wrap gap-1">
-            {fb?.correction && <ListenButton text={fb.correction} lang={lang} label="Listen to correction" />}
-            <ReportButton targetType="ai_message" targetId={msg.id} label="Report answer" />
+            {fb?.correction && <ListenButton text={fb.correction} lang={lang} label={t("Listen to correction")} />}
+            <ReportButton targetType="ai_message" targetId={msg.id} label={t("Report answer")} />
           </span>
           {timeLabel(msg.created_at)}
         </span>
@@ -304,6 +309,7 @@ const TIPS_KEY = "lisan-chat-tips-dismissed"
 
 /** "Before you start" safety and study tips. Remembered per browser; storage may be unavailable. */
 function ChatTips() {
+  const t = useT()
   const [hidden, setHidden] = useState(true)
   useEffect(() => {
     try {
@@ -318,13 +324,13 @@ function ChatTips() {
     try { window.localStorage.setItem(TIPS_KEY, "1") } catch { /* ignore */ }
   }
   return (
-    <div className="relative mb-4 rounded-[var(--radius-lg)] border border-green-200 bg-[var(--success-bg)] p-4 pr-12">
-      <button type="button" onClick={close} aria-label="Close tips" className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-[var(--green-dark)] hover:bg-white/60"><X className="h-5 w-5" /></button>
-      <p className="flex items-center gap-2 font-black text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Before you start</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-semibold text-[var(--navy)]">
-        {CHAT_TIPS.map((t) => <li key={t}>{t}</li>)}
+    <div className="relative mb-4 rounded-[var(--radius-lg)] border border-green-200 bg-[var(--success-bg)] p-4 pe-12">
+      <button type="button" onClick={close} aria-label={t("Close tips")} className="absolute end-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-[var(--green-dark)] hover:bg-white/60"><X className="h-5 w-5" /></button>
+      <p className="flex items-center gap-2 font-black text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> {t("Before you start")}</p>
+      <ul className="mt-2 list-disc space-y-1 ps-5 text-sm font-semibold text-[var(--navy)]">
+        {CHAT_TIPS.map((tip) => <li key={tip}>{t(tip)}</li>)}
       </ul>
-      <Link href="/help" className="mt-2 inline-block text-sm font-black text-[var(--orange-dark)] underline">Read the full Student Help Center</Link>
+      <Link href="/help" className="mt-2 inline-block text-sm font-black text-[var(--orange-dark)] underline">{t("Read the full Student Help Center")}</Link>
     </div>
   )
 }

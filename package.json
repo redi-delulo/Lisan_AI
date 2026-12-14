@@ -12,7 +12,8 @@
     "prestart": "npm run check:env",
     "start": "next start -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

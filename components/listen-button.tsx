@@ -9,6 +9,7 @@ import { useEffect, useState } from "react"
 import { Square, Volume2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 const BCP47: Record<string, string> = { en: "en", ar: "ar", am: "am" }
 
@@ -37,6 +38,7 @@ function useVoice(lang: string) {
 }
 
 export function ListenButton({ text, lang, className, label = "Listen" }: { text: string; lang: string; className?: string; label?: string }) {
+  const t = useT()
   const voice = useVoice(lang)
   const [speaking, setSpeaking] = useState(false)
 
@@ -44,7 +46,7 @@ export function ListenButton({ text, lang, className, label = "Listen" }: { text
 
   if (voice === undefined) return null
   if (voice === null) {
-    return <span className={cn("text-xs font-semibold text-[var(--text-muted)]", className)} title="This device has no voice for this language">🔇 No voice on this device</span>
+    return <span className={cn("text-xs font-semibold text-[var(--text-muted)]", className)} title={t("This device has no voice for this language")}>🔇 {t("No voice on this device")}</span>
   }
 
   function toggle() {
@@ -65,8 +67,8 @@ export function ListenButton({ text, lang, className, label = "Listen" }: { text
   }
 
   return (
-    <button type="button" onClick={toggle} aria-label={speaking ? "Stop" : `${label} (read aloud)`} className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[var(--navy)] hover:bg-[var(--soft-blue)]", className)}>
-      {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />} {speaking ? "Stop" : label}
+    <button type="button" onClick={toggle} aria-label={speaking ? t("Stop") : `${t(label)} (${t("read aloud")})`} className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[var(--navy)] hover:bg-[var(--soft-blue)]", className)}>
+      {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />} {speaking ? t("Stop") : t(label)}
     </button>
   )
 }

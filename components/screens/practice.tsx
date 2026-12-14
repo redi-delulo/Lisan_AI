@@ -10,6 +10,7 @@ import { ListenButton } from "@/components/listen-button"
 import { Card, EmptyState, ErrorState } from "@/components/shell"
 import { api, ApiError, LanguageCode, Level, ListeningExercise, ListeningResultOut, VocabWord } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 const LANGS: Array<[LanguageCode, string]> = [["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]
 const LEVELS: Array<[Level, string]> = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]
@@ -19,6 +20,7 @@ function errorText(e: unknown) {
 }
 
 export function PracticeScreen() {
+  const t = useT()
   const { user } = useAuth()
   const params = useSearchParams()
   const initial = params?.get("type")
@@ -37,7 +39,7 @@ export function PracticeScreen() {
 
   if (!user) return null
   if (user.is_minor && user.guardian_status !== "active") {
-    return <EmptyState title="Almost ready!" text="Your parent or guardian needs to approve your account before you can practise with AI." />
+    return <EmptyState title={t("Almost ready!")} text={t("Your parent or guardian needs to approve your account before you can practise with AI.")} />
   }
 
   const settings = { language: lang, explanation_language: explain, level, ...(topic.trim() ? { topic: topic.trim() } : {}) }
@@ -46,26 +48,26 @@ export function PracticeScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <header>
-        <h1 className="text-3xl font-black text-[var(--navy)]">Practice</h1>
-        <p className="font-semibold text-[var(--text-secondary)]">Short AI practice sets. Words and questions are made by AI and can contain mistakes.</p>
+        <h1 className="text-3xl font-black text-[var(--navy)]">{t("Practice")}</h1>
+        <p className="font-semibold text-[var(--text-secondary)]">{t("Short AI practice sets. Words and questions are made by AI and can contain mistakes.")}</p>
         {score && score.grammar_answered > 0 && (
-          <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">Last 30 days: {score.grammar_correct} of {score.grammar_answered} grammar questions correct</p>
+          <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{t("Last 30 days: {n} of {total} grammar questions correct", { n: score.grammar_correct, total: score.grammar_answered })}</p>
         )}
         {score && (score.listening_done ?? 0) > 0 && (
-          <p className="text-sm font-bold text-[var(--green-dark)]">Listening: {score.listening_questions_correct} of {(score.listening_done ?? 0) * 3} questions correct in {score.listening_done} exercise{score.listening_done === 1 ? "" : "s"}</p>
+          <p className="text-sm font-bold text-[var(--green-dark)]">{t("Listening: {n} of {total} questions correct in {count} exercises", { n: score.listening_questions_correct ?? 0, total: (score.listening_done ?? 0) * 3, count: score.listening_done ?? 0 })}</p>
         )}
       </header>
       <div className="flex flex-wrap gap-2" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === "vocabulary"} onClick={() => setMode("vocabulary")} className={cn(pill(mode === "vocabulary"), "inline-flex items-center gap-2")}><BookOpen className="h-4 w-4" /> Vocabulary</button>
-        <button type="button" role="tab" aria-selected={mode === "grammar"} onClick={() => setMode("grammar")} className={cn(pill(mode === "grammar"), "inline-flex items-center gap-2")}><SpellCheck className="h-4 w-4" /> Grammar quiz</button>
-        <button type="button" role="tab" aria-selected={mode === "listening"} onClick={() => setMode("listening")} className={cn(pill(mode === "listening"), "inline-flex items-center gap-2")}><Headphones className="h-4 w-4" /> Listening</button>
+        <button type="button" role="tab" aria-selected={mode === "vocabulary"} onClick={() => setMode("vocabulary")} className={cn(pill(mode === "vocabulary"), "inline-flex items-center gap-2")}><BookOpen className="h-4 w-4" /> {t("Vocabulary")}</button>
+        <button type="button" role="tab" aria-selected={mode === "grammar"} onClick={() => setMode("grammar")} className={cn(pill(mode === "grammar"), "inline-flex items-center gap-2")}><SpellCheck className="h-4 w-4" /> {t("Grammar quiz")}</button>
+        <button type="button" role="tab" aria-selected={mode === "listening"} onClick={() => setMode("listening")} className={cn(pill(mode === "listening"), "inline-flex items-center gap-2")}><Headphones className="h-4 w-4" /> {t("Listening")}</button>
       </div>
       <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">Language</span>{LANGS.map(([k, l]) => <button key={k} type="button" onClick={() => setLang(k)} className={pill(lang === k)}>{l}</button>)}</div>
-        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">Explain in</span>{LANGS.map(([k, l]) => <button key={k} type="button" onClick={() => setExplain(k)} className={pill(explain === k)}>{l}</button>)}</div>
-        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">Level</span>{LEVELS.map(([k, l]) => <button key={k} type="button" onClick={() => setLevel(k)} className={pill(level === k)}>{l}</button>)}</div>
-        <label className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">Topic</span>
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={60} placeholder="optional, e.g. market, school, family" className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold" />
+        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">{t("Language")}</span>{LANGS.map(([k, l]) => <button key={k} type="button" onClick={() => setLang(k)} className={pill(lang === k)}>{t(l)}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">{t("Explain in")}</span>{LANGS.map(([k, l]) => <button key={k} type="button" onClick={() => setExplain(k)} className={pill(explain === k)}>{t(l)}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">{t("Level")}</span>{LEVELS.map(([k, l]) => <button key={k} type="button" onClick={() => setLevel(k)} className={pill(level === k)}>{t(l)}</button>)}</div>
+        <label className="flex flex-wrap items-center gap-2"><span className="w-28 text-sm font-black text-[var(--navy)]">{t("Topic")}</span>
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={60} placeholder={t("optional, e.g. market, school, family")} className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold" />
         </label>
       </Card>
       {mode === "listening" ? <Listening settings={settings} onDone={(n) => setScore((s) => s && { ...s, listening_done: (s.listening_done ?? 0) + 1, listening_questions_correct: (s.listening_questions_correct ?? 0) + n })} />
@@ -77,6 +79,7 @@ export function PracticeScreen() {
 type Settings = { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }
 
 function Vocabulary({ settings }: { settings: Settings }) {
+  const t = useT()
   const [words, setWords] = useState<VocabWord[] | null>(null)
   const [flipped, setFlipped] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -98,18 +101,18 @@ function Vocabulary({ settings }: { settings: Settings }) {
   return (
     <div className="space-y-4">
       <button type="button" onClick={load} disabled={busy} className="btn-primary inline-flex items-center gap-2 px-5">
-        {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <RotateCcw className="h-5 w-5" />} {words ? "New words" : "Get 5 words"}
+        {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <RotateCcw className="h-5 w-5" />} {words ? t("New words") : t("Get 5 words")}
       </button>
       {error && <ErrorState message={error} />}
       {words && (
         <>
-          <p className="text-sm font-semibold text-[var(--text-secondary)]">Tap a card to see the meaning. Say each word out loud.</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Tap a card to see the meaning. Say each word out loud.")}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {words.map((w, i) => {
               const open = flipped.has(i)
               return (
                 <div key={w.word} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 shadow-[var(--shadow-card)]">
-                  <button type="button" onClick={() => setFlipped((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n })} aria-expanded={open} className="w-full text-left">
+                  <button type="button" onClick={() => setFlipped((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n })} aria-expanded={open} className="w-full text-start">
                     <span className={cn("block text-2xl font-black text-[var(--navy)]", settings.language === "ar" && "font-arabic", settings.language === "am" && "font-ethiopic")} dir="auto">{w.word}</span>
                     {w.part_of_speech && <span className="text-xs font-bold uppercase text-[var(--text-secondary)]">{w.part_of_speech}</span>}
                     {open ? (
@@ -117,7 +120,7 @@ function Vocabulary({ settings }: { settings: Settings }) {
                         <span className="block" dir="auto">{w.meaning}</span>
                         <span className="block italic text-[var(--text-secondary)]" dir="auto">“{w.example}”</span>
                       </span>
-                    ) : <span className="mt-2 block text-sm font-bold text-[var(--orange-dark)]">Show meaning</span>}
+                    ) : <span className="mt-2 block text-sm font-bold text-[var(--orange-dark)]">{t("Show meaning")}</span>}
                   </button>
                   <ListenButton text={open ? `${w.word}. ${w.example}` : w.word} lang={settings.language} className="mt-2" />
                 </div>
@@ -131,6 +134,7 @@ function Vocabulary({ settings }: { settings: Settings }) {
 }
 
 function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (correct: boolean) => void }) {
+  const t = useT()
   const [q, setQ] = useState<{ id: string; question: string; options: string[] } | null>(null)
   const [choice, setChoice] = useState<string | null>(null)
   const [result, setResult] = useState<{ correct: boolean; answer: string; explanation: string } | null>(null)
@@ -171,7 +175,7 @@ function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (co
     <div className="space-y-4">
       {!q && (
         <button type="button" onClick={next} disabled={busy} className="btn-primary inline-flex items-center gap-2 px-5">
-          {busy && <Loader2 className="h-5 w-5 animate-spin" />} Start quiz
+          {busy && <Loader2 className="h-5 w-5 animate-spin" />} {t("Start quiz")}
         </button>
       )}
       {error && <ErrorState message={error} />}
@@ -193,14 +197,14 @@ function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (co
             </div>
             {result ? (
               <div className={cn("rounded-xl p-4 text-sm font-semibold", result.correct ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>
-                <p className="flex items-center gap-2 text-base font-black">{result.correct ? <><CheckCircle2 className="h-5 w-5" /> Correct! Well done.</> : <><XCircle className="h-5 w-5" /> Not quite. The answer is “{result.answer}”.</>}</p>
+                <p className="flex items-center gap-2 text-base font-black">{result.correct ? <><CheckCircle2 className="h-5 w-5" /> {t("Correct! Well done.")}</> : <><XCircle className="h-5 w-5" /> {t("Not quite. The answer is “{answer}”.", { answer: result.answer })}</>}</p>
                 <p className="mt-1 text-[var(--navy)]" dir="auto">{result.explanation}</p>
               </div>
             ) : (
-              <button type="submit" disabled={!choice || busy} className="btn-primary w-full">Check answer</button>
+              <button type="submit" disabled={!choice || busy} className="btn-primary w-full">{t("Check answer")}</button>
             )}
-            {result && <button type="button" onClick={next} disabled={busy} className="btn-secondary w-full">{busy ? "Loading..." : "Next question"}</button>}
-            <p className="text-xs font-semibold text-[var(--text-secondary)]">AI-generated question — not an official exam question.</p>
+            {result && <button type="button" onClick={next} disabled={busy} className="btn-secondary w-full">{busy ? t("Loading...") : t("Next question")}</button>}
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("AI-generated question — not an official exam question.")}</p>
           </form>
         </Card>
       )}
@@ -215,6 +219,7 @@ function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (co
  * their device has no voice for the language).
  */
 function Listening({ settings, onDone }: { settings: Settings; onDone: (correct: number) => void }) {
+  const t = useT()
   const [ex, setEx] = useState<ListeningExercise | null>(null)
   const [choices, setChoices] = useState<Record<number, string>>({})
   const [result, setResult] = useState<ListeningResultOut | null>(null)
@@ -245,9 +250,9 @@ function Listening({ settings, onDone }: { settings: Settings; onDone: (correct:
     <div className="space-y-4">
       {!ex && (
         <Card className="space-y-3">
-          <p className="font-semibold text-[var(--text-secondary)]">Listen to a short story or dialogue, then answer 3 questions. Your device reads it aloud, so turn your sound on.</p>
+          <p className="font-semibold text-[var(--text-secondary)]">{t("Listen to a short story or dialogue, then answer 3 questions. Your device reads it aloud, so turn your sound on.")}</p>
           <button type="button" onClick={next} disabled={busy} className="btn-primary inline-flex items-center gap-2 px-5">
-            {busy && <Loader2 className="h-5 w-5 animate-spin" />} Start listening
+            {busy && <Loader2 className="h-5 w-5 animate-spin" />} {t("Start listening")}
           </button>
         </Card>
       )}
@@ -257,16 +262,16 @@ function Listening({ settings, onDone }: { settings: Settings; onDone: (correct:
           <form onSubmit={submit} className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--soft-blue)] p-4">
               <div>
-                <p className="text-xs font-black uppercase text-[var(--text-secondary)]">Listen</p>
+                <p className="text-xs font-black uppercase text-[var(--text-secondary)]">{t("Listen")}</p>
                 <p className={cn("text-lg font-black text-[var(--navy)]", textClass)} dir="auto">{ex.title}</p>
               </div>
-              <ListenButton text={ex.passage} lang={lang} label="Play" className="bg-white px-4 py-2 text-sm" />
+              <ListenButton text={ex.passage} lang={lang} label={t("Play")} className="bg-white px-4 py-2 text-sm" />
             </div>
             {(showText || result) ? (
               <p className={cn("rounded-xl border border-[var(--border)] p-4 font-semibold leading-relaxed text-[var(--navy)]", textClass)} dir="auto">{result?.passage ?? ex.passage}</p>
             ) : (
               <button type="button" onClick={() => setShowText(true)} className="inline-flex items-center gap-1 text-xs font-bold text-[var(--text-secondary)]">
-                <Eye className="h-4 w-4" /> Can&apos;t hear it? Show the text
+                <Eye className="h-4 w-4" /> {t("Can’t hear it? Show the text")}
               </button>
             )}
             {ex.questions.map((q, i) => {
@@ -290,13 +295,13 @@ function Listening({ settings, onDone }: { settings: Settings; onDone: (correct:
             })}
             {result ? (
               <div className={cn("rounded-xl p-4 text-base font-black", result.score === result.total ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>
-                {result.score} of {result.total} correct{result.score === result.total ? " — great listening!" : ". Listen again with the text to check."}
+                {result.score === result.total ? t("{n} of {total} correct — great listening!", { n: result.score, total: result.total }) : t("{n} of {total} correct. Listen again with the text to check.", { n: result.score, total: result.total })}
               </div>
             ) : (
-              <button type="submit" disabled={!allChosen || busy} className="btn-primary w-full">Check answers</button>
+              <button type="submit" disabled={!allChosen || busy} className="btn-primary w-full">{t("Check answers")}</button>
             )}
-            {result && <button type="button" onClick={next} disabled={busy} className="btn-secondary w-full">{busy ? "Loading..." : "New listening exercise"}</button>}
-            <p className="text-xs font-semibold text-[var(--text-secondary)]">AI-written exercise, read aloud by your device&apos;s voice — not an official exam recording.</p>
+            {result && <button type="button" onClick={next} disabled={busy} className="btn-secondary w-full">{busy ? t("Loading...") : t("New listening exercise")}</button>}
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("AI-written exercise, read aloud by your device’s voice — not an official exam recording.")}</p>
           </form>
         </Card>
       )}

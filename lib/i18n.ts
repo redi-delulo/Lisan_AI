@@ -3,6 +3,8 @@
  * that is not translated yet still works. Amharic and Arabic were written for Lisan and must be checked by
  * native speakers before launch (see docs/TRANSLATIONS.md). Arabic pages are laid out right-to-left.
  */
+import { am2, ar2 } from "./i18n-stage2"
+
 export type Locale = "en" | "am" | "ar"
 export const LOCALES: Array<[Locale, string]> = [["en", "English"], ["am", "አማርኛ"], ["ar", "العربية"]]
 export const LOCALE_COOKIE = "lisan_lang"
@@ -168,7 +170,7 @@ const ar: Dict = {
   "Send reset link": "أرسل رابط إعادة التعيين", "Back to sign in": "العودة إلى تسجيل الدخول",
 }
 
-const DICTS: Record<Locale, Dict> = { en: {}, am, ar }
+const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2 }, ar: { ...ar, ...ar2 } }
 
 export function translate(locale: Locale, text: string, vars?: Record<string, string | number>): string {
   let out = DICTS[locale][text] ?? text
@@ -178,5 +180,5 @@ export function translate(locale: Locale, text: string, vars?: Record<string, st
 
 /** For tests and the coverage report: which English keys a locale is missing. */
 export function missingKeys(locale: Locale): string[] {
-  return Object.keys(am).concat(Object.keys(ar)).filter((k, i, all) => all.indexOf(k) === i && !(k in DICTS[locale]))
+  return [...new Set([...Object.keys(DICTS.am), ...Object.keys(DICTS.ar)])].filter((k) => !(k in DICTS[locale]))
 }

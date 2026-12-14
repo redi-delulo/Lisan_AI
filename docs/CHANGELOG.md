@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc11 — Amharic and Arabic, stage 2: AI tutor and Practice (2026-12-14)
+
+- Translated the AI tutor chat (new conversation, header, hints, feedback, safety tips), Practice (vocabulary, grammar quiz, listening), the microphone (including its privacy notice and error messages) and read-aloud.
+- Shared error, success and empty messages translate their text when it is in the dictionary.
+- RTL: chat bubbles, feedback border, tips and popovers use start/end spacing.
+- New `npm run i18n:check` (also in CI): fails when any `t("…")` text has no Amharic or Arabic translation. Now: 163 texts, 0 missing.
+- Arabic wording fix: "explanations in …" uses «باللغة …».
+- Tests: browser 7/7 (stage 2), 10/10 (stage 1), and the English microphone and listening tests still pass.
+
 ## 1.0.0-rc10 — Website in Amharic and Arabic, stage 1 (2026-12-14)
 
 - New: interface languages English, አማርኛ and العربية, with a language switcher in the top bar (a compact globe icon on phones). Arabic is right-to-left, decided on the server so there is no flash.

@@ -53,6 +53,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Every interface text has Amharic and Arabic
+        run: node scripts/i18n-check.mjs
       - run: npm run build
       - name: Dependency audit (fail on high/critical)
         run: npm audit --omit=dev --audit-level=high

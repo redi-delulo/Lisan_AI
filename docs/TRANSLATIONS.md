@@ -20,14 +20,21 @@ On the sign-up form, "I speak" starts as the language the visitor is browsing in
 - Use logical spacing classes (`ps-`, `pe-`, `start-`, `text-start`) and `rtl:rotate-180` on arrows, so layouts work both ways.
 - The shared form parts (`Field`, `SelectField`, `SubmitButton`) translate their labels, hints and button text.
 
-## Translated so far (stage 1)
+## Checking coverage
+
+`npm run i18n:check` lists every `t("…")` text that has no Amharic or Arabic translation. It runs in CI, so a new screen
+text without both translations fails the build.
+
+## Translated so far
 
 | Area | Status |
 |---|---|
 | Menus, top bar, bottom bar, loading/error/sign-in states | Done |
 | Welcome, Home, Learn | Done |
 | Sign in, sign up, verify email, forgot password | Done (form labels on other pages are translated where the same wording is used) |
-| AI tutor chat, Practice, Ethio School, Exams, Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
+| AI tutor chat (setup, messages, feedback, safety tips), Practice (vocabulary, grammar quiz, listening), microphone and read-aloud | Done (stage 2) |
+| Shared error / success / empty messages | Translated when the same text is in the dictionary; messages from the server are still English |
+| Ethio School, Exams, Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
 | Mobile app | English for now — next stage |
 
 ## Before launch: native-speaker review (required)

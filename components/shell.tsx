@@ -250,22 +250,24 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   return (
     <div role="alert" className="flex items-start gap-3 rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm font-bold text-[var(--error)]">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-      <span className="flex-1">{message}</span>
+      <span className="flex-1">{t(message)}</span>
       {onRetry && <button type="button" onClick={onRetry} className="underline">{t("Try again")}</button>}
     </div>
   )
 }
 
 export function SuccessState({ message }: { message: string }) {
-  return <div role="status" className="rounded-[var(--radius-md)] border border-green-200 bg-[var(--success-bg)] p-4 text-sm font-bold text-[var(--green-dark)]">{message}</div>
+  const t = useT()
+  return <div role="status" className="rounded-[var(--radius-md)] border border-green-200 bg-[var(--success-bg)] p-4 text-sm font-bold text-[var(--green-dark)]">{t(message)}</div>
 }
 
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  const t = useT()
   return (
     <div className="mx-auto max-w-md py-10 text-center">
       <span className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-[var(--soft-blue)] text-[var(--navy)]"><Inbox className="h-10 w-10" aria-hidden /></span>
-      <h2 className="mt-4 text-xl font-black text-[var(--navy)]">{title}</h2>
-      <p className="mt-2 font-semibold text-[var(--text-secondary)]">{text}</p>
+      <h2 className="mt-4 text-xl font-black text-[var(--navy)]">{t(title)}</h2>
+      <p className="mt-2 font-semibold text-[var(--text-secondary)]">{t(text)}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   )

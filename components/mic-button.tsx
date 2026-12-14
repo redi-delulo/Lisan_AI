@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react"
 import { Mic, MicOff, Square } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 const RECOGNITION_LANG: Record<string, string> = { en: "en-US", ar: "ar-SA", am: "am-ET" }
 const NOTICE_KEY = "lisan.mic.notice"
@@ -63,6 +64,7 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
   onError: (message: string | null) => void
   className?: string
 }) {
+  const t = useT()
   const [supported, setSupported] = useState<boolean | null>(null)
   const [listening, setListening] = useState(false)
   const [notice, setNotice] = useState(false)
@@ -75,9 +77,9 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
 
   if (supported === null) return <span className={cn("h-11 w-11 shrink-0", className)} />
   if (!supported || !recognitionLang) {
-    const why = !supported ? "This browser cannot turn speech into text. Try Chrome, Edge or Safari, or type instead." : "Speaking is not available for this language yet. Please type."
+    const why = !supported ? t("This browser cannot turn speech into text. Try Chrome, Edge or Safari, or type instead.") : t("Speaking is not available for this language yet. Please type.")
     return (
-      <button type="button" disabled title={why} aria-label={`Speak (unavailable): ${why}`} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--text-muted)] disabled:cursor-not-allowed", className)}>
+      <button type="button" disabled title={why} aria-label={`${t("Speak (unavailable)")}: ${why}`} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--text-muted)] disabled:cursor-not-allowed", className)}>
         <MicOff className="h-5 w-5" />
       </button>
     )
@@ -99,7 +101,7 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
       onText(base ? `${base} ${spoken.trim()}` : spoken.trim())
     }
     r.onerror = (e) => {
-      if (e.error !== "aborted") onError(ERRORS[e.error] ?? "Speech-to-text stopped. Please try again or type instead.")
+      if (e.error !== "aborted") onError(t(ERRORS[e.error] ?? "Speech-to-text stopped. Please try again or type instead."))
     }
     r.onend = () => setListening(false)
     rec.current = r
@@ -107,7 +109,7 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
       r.start()
       setListening(true)
     } catch {
-      onError("Speech-to-text could not start. Please try again.")
+      onError(t("Speech-to-text could not start. Please try again."))
     }
   }
 
@@ -129,22 +131,21 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
         type="button"
         onClick={toggle}
         aria-pressed={listening}
-        aria-label={listening ? "Stop listening" : "Speak instead of typing"}
-        title={listening ? "Stop listening" : "Speak instead of typing"}
+        aria-label={listening ? t("Stop listening") : t("Speak instead of typing")}
+        title={listening ? t("Stop listening") : t("Speak instead of typing")}
         className={cn("grid h-11 w-11 place-items-center rounded-xl", listening ? "animate-pulse bg-[var(--orange)] text-white" : "text-[var(--navy)] hover:bg-[var(--soft-blue)]", className)}
       >
         {listening ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
       </button>
       {notice && (
-        <div role="dialog" aria-label="About speaking" className="absolute bottom-14 left-0 z-40 w-72 rounded-2xl border border-[var(--border)] bg-white p-4 text-sm shadow-[0_8px_28px_rgba(8,43,95,0.18)]">
-          <p className="font-black text-[var(--navy)]">Speak instead of typing</p>
+        <div role="dialog" aria-label={t("About speaking")} className="absolute bottom-14 start-0 z-40 w-72 rounded-2xl border border-[var(--border)] bg-white p-4 text-sm shadow-[0_8px_28px_rgba(8,43,95,0.18)]">
+          <p className="font-black text-[var(--navy)]">{t("Speak instead of typing")}</p>
           <p className="mt-1 font-semibold text-[var(--text-secondary)]">
-            Your browser turns your voice into text (Chrome uses Google, Safari uses Apple). Lisan never receives your voice, only the words.
-            The words appear in the box so you can check them before you send.
+            {t("Your browser turns your voice into text (Chrome uses Google, Safari uses Apple). Lisan never receives your voice, only the words. The words appear in the box so you can check them before you send.")}
           </p>
           <div className="mt-3 flex gap-2">
-            <button type="button" className="btn-primary flex-1 py-2" onClick={() => { rememberNotice(); setNotice(false); start() }}>Start speaking</button>
-            <button type="button" className="btn-secondary py-2" onClick={() => setNotice(false)}>Not now</button>
+            <button type="button" className="btn-primary flex-1 py-2" onClick={() => { rememberNotice(); setNotice(false); start() }}>{t("Start speaking")}</button>
+            <button type="button" className="btn-secondary py-2" onClick={() => setNotice(false)}>{t("Not now")}</button>
           </div>
         </div>
       )}
