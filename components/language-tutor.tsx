@@ -9,6 +9,7 @@ import Link from "next/link"
 import { ArrowRight, Bot, GraduationCap, Languages, ShieldCheck } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useT } from "@/components/i18n-provider"
 import { AdminScreen, ProfileScreen } from "@/components/screens/account"
 import {
   ChangePasswordScreen, ForgotPasswordScreen, ResetPasswordScreen, SignInScreen, SignUpScreen, VerifyEmailScreen,
@@ -87,40 +88,40 @@ export function LanguageTutorComponent({ screen }: { screen: string }) {
 
 function WelcomeScreen() {
   const { user } = useAuth()
+  const t = useT()
   return (
     <section className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center gap-6 py-6 text-center">
       <AppLogo centered />
       <img src="/icons/favicon.png" alt="" className="h-36 w-36 object-contain" />
       <h1 className="text-4xl font-black leading-tight tracking-tight text-[var(--navy)] sm:text-5xl">
-        Learn Smarter. <span className="text-[var(--orange)]">Practice More.</span> <span className="text-[var(--green-dark)]">Achieve More.</span>
+        {t("Learn Smarter.")} <span className="text-[var(--orange)]">{t("Practice More.")}</span> <span className="text-[var(--green-dark)]">{t("Achieve More.")}</span>
       </h1>
       <p className="max-w-xl font-semibold leading-7 text-[var(--text-secondary)]">
-        AI practice for <strong className="text-[var(--navy)]">English</strong>, <strong className="text-[var(--green-dark)]">Arabic</strong> and{" "}
-        <strong className="text-[var(--navy)]">Amharic</strong>, plus Ethiopian school learning for Grades 1–12.
+        {t("AI practice for English, Arabic and Amharic, plus Ethiopian school learning for Grades 1–12.")}
       </p>
       <div className="grid w-full gap-3 sm:grid-cols-3">
-        <Mini icon={<Bot className="h-6 w-6" />} title="AI Tutor" text="Practise anytime" />
-        <Mini icon={<GraduationCap className="h-6 w-6" />} title="Ethio School" text="Grades 1–12" />
-        <Mini icon={<Languages className="h-6 w-6" />} title="Amharic help" text="Explanations in Amharic" />
+        <Mini icon={<Bot className="h-6 w-6" />} title={t("AI Tutor")} text={t("Practise anytime")} />
+        <Mini icon={<GraduationCap className="h-6 w-6" />} title={t("Ethio School")} text={t("Grades 1–12")} />
+        <Mini icon={<Languages className="h-6 w-6" />} title={t("Amharic help")} text={t("Explanations in Amharic")} />
       </div>
       <div className="grid w-full gap-3 sm:grid-cols-2">
         {user ? (
-          <Link href="/home" className="btn-primary flex items-center justify-center gap-2 sm:col-span-2">Continue learning <ArrowRight className="h-5 w-5" /></Link>
+          <Link href="/home" className="btn-primary flex items-center justify-center gap-2 sm:col-span-2">{t("Continue learning")} <ArrowRight className="h-5 w-5 rtl:rotate-180" /></Link>
         ) : (
           <>
-            <Link href="/signup" className="btn-primary flex items-center justify-center gap-2">Get Started <ArrowRight className="h-5 w-5" /></Link>
-            <Link href="/signin" className="btn-secondary flex items-center justify-center">Sign In</Link>
+            <Link href="/signup" className="btn-primary flex items-center justify-center gap-2">{t("Get Started")} <ArrowRight className="h-5 w-5 rtl:rotate-180" /></Link>
+            <Link href="/signin" className="btn-secondary flex items-center justify-center">{t("Sign In")}</Link>
           </>
         )}
       </div>
-      <p className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> No ads. <Link href="/help" className="text-[var(--orange-dark)] underline">Read the Student Help Center</Link></p>
+      <p className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> {t("No ads.")} <Link href="/help" className="text-[var(--orange-dark)] underline">{t("Read the Student Help Center")}</Link></p>
     </section>
   )
 }
 
 function Mini({ title, text, icon }: { title: string; text: string; icon: React.JSX.Element }) {
   return (
-    <Card className="flex items-center gap-3 p-3 text-left">
+    <Card className="flex items-center gap-3 p-3 text-start">
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--navy)] text-white">{icon}</span>
       <span>
         <strong className="block text-sm font-black text-[var(--navy)]">{title}</strong>

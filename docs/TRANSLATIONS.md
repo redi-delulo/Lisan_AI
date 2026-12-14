@@ -1,0 +1,43 @@
+# Interface translations (English, Amharic, Arabic)
+
+The website's menus and screens can be shown in English, Amharic (አማርኛ) or Arabic (العربية).
+Arabic pages are laid out right-to-left.
+
+## How the language is chosen
+
+1. The language switcher (globe icon in the top bar) — remembered in the `lisan_lang` cookie for a year.
+2. Otherwise, a signed-in person's "I speak" language from sign-up or Profile.
+3. Otherwise English.
+
+The server reads the cookie, so an Arabic page is sent already right-to-left, without a flash of English layout.
+On the sign-up form, "I speak" starts as the language the visitor is browsing in.
+
+## How it works for developers
+
+- All text lives in `lib/i18n.ts`. The **English text is the key**: `t("Learn a Language")`.
+- A missing translation shows the English text, so nothing breaks while translation is in progress.
+- Placeholders: `t("Grade {n}", { n: 7 })`.
+- Use logical spacing classes (`ps-`, `pe-`, `start-`, `text-start`) and `rtl:rotate-180` on arrows, so layouts work both ways.
+- The shared form parts (`Field`, `SelectField`, `SubmitButton`) translate their labels, hints and button text.
+
+## Translated so far (stage 1)
+
+| Area | Status |
+|---|---|
+| Menus, top bar, bottom bar, loading/error/sign-in states | Done |
+| Welcome, Home, Learn | Done |
+| Sign in, sign up, verify email, forgot password | Done (form labels on other pages are translated where the same wording is used) |
+| AI tutor chat, Practice, Ethio School, Exams, Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
+| Mobile app | English for now — next stage |
+
+## Before launch: native-speaker review (required)
+
+The Amharic and Arabic text was written for Lisan but **has not been checked by native speakers**.
+Before launch, ask one Amharic and one Arabic speaker to read every line in `lib/i18n.ts` and the screens, especially:
+
+- the slogans ("Learn Smarter. Practice More. Achieve More.");
+- safety and legal sentences (age rules, parent approval, terms and privacy);
+- school words (grade, subject names such as ሥነ ዜጋ / التربية المدنية);
+- the Arabic name used for Siltigna (السلطية).
+
+The AI tutor's own answers are not affected: they follow the language chosen in each conversation.

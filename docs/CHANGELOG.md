@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc10 — Website in Amharic and Arabic, stage 1 (2026-12-14)
+
+- New: interface languages English, አማርኛ and العربية, with a language switcher in the top bar (a compact globe icon on phones). Arabic is right-to-left, decided on the server so there is no flash.
+- Without a choice, a signed-in person sees their "I speak" language. On sign-up, "I speak" starts as the language they are browsing in.
+- Translated: menus, shared states, Welcome, Home, Learn, sign in / sign up / verify email / forgot password. Untranslated screens stay in English (see docs/TRANSLATIONS.md).
+- Translations still need native-speaker review before launch.
+- Fixes: Home's "Live Tutors — Coming soon" card is now "Human Tutors" → Find a tutor (booking has worked since Phase 7); the sign-up note "Teachers can apply when the tutor marketplace opens" now says how to apply.
+- Tests: browser 10/10 (translations) and 14/14 (main suite).
+
 ## 1.0.0-rc9 — Platinum price and AI provider terms (2026-12-14)
 
 - Platinum plan: 300 Birr per 30 days (confirmed by the owner). Migration 0016 changes the price only if it still has the old seeded 3,000, so a price set by an admin is kept.

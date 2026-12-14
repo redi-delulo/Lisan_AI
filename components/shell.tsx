@@ -10,6 +10,8 @@ import { ReactNode } from "react"
 import { AlertCircle, ArrowLeft, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useT } from "@/components/i18n-provider"
+import { LanguageSwitcher } from "@/components/language-switcher"
 import { MfaCodeForm } from "@/components/mfa-code-form"
 import { cn } from "@/lib/utils"
 
@@ -104,8 +106,9 @@ export function Avatar({ name, size = "md", photoUrl }: { name: string; size?: "
 
 function DesktopNavbar({ active }: { active: NavKey }) {
   const { user, loading } = useAuth()
+  const t = useT()
   return (
-    <nav className="sticky top-0 z-40 hidden bg-[var(--navy)] text-white shadow-md lg:block" aria-label="Main navigation">
+    <nav className="sticky top-0 z-40 hidden bg-[var(--navy)] text-white shadow-md lg:block" aria-label={t("Main navigation")}>
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-6 px-6">
         <AppLogo light compact />
         <div className="flex items-center gap-1">
@@ -119,28 +122,29 @@ function DesktopNavbar({ active }: { active: NavKey }) {
                 active === item.key ? "bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white" : "text-white/90 hover:bg-white/10",
               )}
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </div>
         <div className="flex min-w-[150px] items-center justify-end gap-3">
-          <Link href="/help" aria-label="Student Help Center" title="Help" className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", active === "help" && "bg-white/15")}>
+          <LanguageSwitcher light />
+          <Link href="/help" aria-label={t("Student Help Center")} title={t("Help")} className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", active === "help" && "bg-white/15")}>
             <CircleHelp className="h-6 w-6" />
           </Link>
           {loading ? (
-            <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label="Loading" />
+            <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label={t("Loading...")} />
           ) : user ? (
-            <Link href="/profile" className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 hover:bg-white/10">
+            <Link href="/profile" className="flex items-center gap-3 rounded-full py-1 ps-1 pe-3 hover:bg-white/10">
               <Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} />
               <span className="leading-tight">
                 <span className="block max-w-[140px] truncate text-sm font-bold">{user.profile.full_name}</span>
-                <span className="block text-xs text-white/70">{roleLabel(user.roles)}</span>
+                <span className="block text-xs text-white/70">{t(roleLabel(user.roles))}</span>
               </span>
             </Link>
           ) : (
             <>
-              <Link href="/signin" className="text-sm font-bold text-white hover:underline">Login</Link>
-              <Link href="/signup" className="btn-primary inline-flex h-10 min-h-0 items-center px-4 text-sm">Sign Up</Link>
+              <Link href="/signin" className="text-sm font-bold text-white hover:underline">{t("Login")}</Link>
+              <Link href="/signup" className="btn-primary inline-flex h-10 min-h-0 items-center px-4 text-sm">{t("Sign Up")}</Link>
             </>
           )}
         </div>
@@ -159,8 +163,9 @@ export function roleLabel(roles: string[]): string {
 }
 
 function BottomNav({ active }: { active: NavKey }) {
+  const t = useT()
   return (
-    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-white/95 px-2 pt-1.5 shadow-[0_-8px_24px_rgba(8,43,95,0.08)] backdrop-blur lg:hidden" aria-label="Mobile navigation">
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-white/95 px-2 pt-1.5 shadow-[0_-8px_24px_rgba(8,43,95,0.08)] backdrop-blur lg:hidden" aria-label={t("Mobile navigation")}>
       <div className="mx-auto grid max-w-md grid-cols-5">
         {mobileNav.map((item) => {
           const Icon = item.icon
@@ -168,7 +173,7 @@ function BottomNav({ active }: { active: NavKey }) {
           return (
             <Link key={item.key} href={item.href} aria-current={on ? "page" : undefined} className={cn("grid min-h-14 place-items-center gap-0.5 rounded-xl text-[12px] font-bold", on ? "text-[var(--orange-dark)]" : "text-[var(--text-secondary)]")}>
               <Icon className="h-6 w-6" aria-hidden />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
               <span className={cn("h-1 w-8 rounded-full", on ? "bg-[var(--orange)]" : "bg-transparent")} />
             </Link>
           )
@@ -180,15 +185,17 @@ function BottomNav({ active }: { active: NavKey }) {
 
 function MobileTopBar() {
   const { user } = useAuth()
+  const t = useT()
   return (
     <header className="mb-4 flex items-center justify-between gap-3 lg:hidden">
       <AppLogo compact />
-      <div className="flex items-center gap-2">
-        <Link href="/help" aria-label="Student Help Center" className="grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]"><CircleHelp className="h-6 w-6" /></Link>
+      <div className="flex items-center gap-1">
+        <LanguageSwitcher compact />
+        <Link href="/help" aria-label={t("Student Help Center")} className="grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]"><CircleHelp className="h-6 w-6" /></Link>
         {user ? (
-          <Link href="/profile" aria-label="Open profile"><Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} /></Link>
+          <Link href="/profile" aria-label={t("Open profile")}><Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} /></Link>
         ) : (
-          <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">Login</Link>
+          <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">{t("Login")}</Link>
         )}
       </div>
     </header>
@@ -214,10 +221,11 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
   const router = useRouter()
+  const t = useT()
   return (
     <header className="mb-5 flex items-center justify-between gap-3">
-      <button type="button" onClick={() => router.back()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[var(--navy)] shadow-[var(--shadow-card)]" aria-label="Go back">
-        <ArrowLeft className="h-5 w-5" />
+      <button type="button" onClick={() => router.back()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[var(--navy)] shadow-[var(--shadow-card)]" aria-label={t("Go back")}>
+        <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
       </button>
       <div className="min-w-0 flex-1 text-center">
         <h1 className="truncate text-2xl font-black text-[var(--navy)]">{title}</h1>
@@ -229,19 +237,21 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
 }
 
 export function LoadingState({ label = "Loading..." }: { label?: string }) {
+  const t = useT()
   return (
     <div role="status" className="flex items-center justify-center gap-3 py-16 font-bold text-[var(--text-secondary)]">
-      <Loader2 className="h-6 w-6 animate-spin text-[var(--orange)]" /> {label}
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--orange)]" /> {t(label)}
     </div>
   )
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const t = useT()
   return (
     <div role="alert" className="flex items-start gap-3 rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm font-bold text-[var(--error)]">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
       <span className="flex-1">{message}</span>
-      {onRetry && <button type="button" onClick={onRetry} className="underline">Try again</button>}
+      {onRetry && <button type="button" onClick={onRetry} className="underline">{t("Try again")}</button>}
     </div>
   )
 }
@@ -263,22 +273,24 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
 
 /** A clearly marked feature that is not built yet (master prompt rule 16). */
 export function SoonBadge() {
-  return <span className="inline-block whitespace-nowrap rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">Coming soon</span>
+  const t = useT()
+  return <span className="inline-block whitespace-nowrap rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">{t("Coming soon")}</span>
 }
 
 export function RequireSignIn({ children, next }: { children: ReactNode; next: string }) {
   const { user, loading, offline, refresh } = useAuth()
+  const t = useT()
   if (loading) return <LoadingState />
-  if (offline) return <ErrorState message="Cannot reach the server right now." onRetry={() => void refresh()} />
+  if (offline) return <ErrorState message={t("Cannot reach the server right now.")} onRetry={() => void refresh()} />
   if (!user) {
     return (
       <EmptyState
-        title="Please sign in"
-        text="Sign in or create a free account to continue."
+        title={t("Please sign in")}
+        text={t("Sign in or create a free account to continue.")}
         action={
           <div className="flex justify-center gap-3">
-            <Link href={`/signin?next=${encodeURIComponent(next)}`} className="btn-primary inline-flex items-center px-6">Sign In</Link>
-            <Link href="/signup" className="btn-secondary inline-flex items-center px-6">Create Account</Link>
+            <Link href={`/signin?next=${encodeURIComponent(next)}`} className="btn-primary inline-flex items-center px-6">{t("Sign In")}</Link>
+            <Link href="/signup" className="btn-secondary inline-flex items-center px-6">{t("Create Account")}</Link>
           </div>
         }
       />

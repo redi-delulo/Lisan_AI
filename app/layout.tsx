@@ -18,7 +18,11 @@ import "@fontsource-variable/noto-sans-arabic"
 import "@fontsource-variable/noto-naskh-arabic"
 import "./globals.css"
 
+import { cookies } from "next/headers"
+
 import { AuthProvider } from "@/components/auth-provider"
+import { I18nProvider } from "@/components/i18n-provider"
+import { dirOf, isLocale, LOCALE_COOKIE } from "@/lib/i18n"
 
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
@@ -33,11 +37,14 @@ export const viewport: Viewport = {
   themeColor: "#082B5F",
 }
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The interface language is read on the server, so Arabic pages arrive right-to-left without a flash.
+  const saved = (await cookies()).get(LOCALE_COOKIE)?.value
+  const locale = isLocale(saved) ? saved : "en"
   return (
-    <html lang="en" data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
+    <html lang={locale} dir={dirOf(locale)} data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
       <body className="antialiased">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider><I18nProvider initial={locale} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
       </body>
     </html>
   )
