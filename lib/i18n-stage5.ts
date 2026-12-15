@@ -25,7 +25,7 @@ export const am5: Record<string, string> = {
   "We haven't received confirmation yet. It can take a few minutes — refresh later.": "እስካሁን ማረጋገጫ አልደረሰንም። ጥቂት ደቂቃዎች ሊወስድ ይችላል — ቆይተው ገጹን ያድሱ።",
   "Plans": "ዕቅዶች",
   "Ethio School, exam practice and the Siltigna dictionary are free for everyone. Plans give you more AI tutor time. Each plan lasts 30 days — there is no automatic renewal.": "ኢትዮ ትምህርት ቤት፣ የፈተና ልምምድ እና የስልጥኛ መዝገበ ቃላት ለሁሉም ነፃ ናቸው። ዕቅዶች ተጨማሪ የAI አስተማሪ ጊዜ ይሰጡዎታል። እያንዳንዱ ዕቅድ 30 ቀን ይቆያል — በራሱ አይታደስም።",
-  "Your plan: {name}": "ዕቅድዎ፦ {name}", "until {date}": "እስከ {date}", "AI used today: {used} of {limit}": "ዛሬ የተጠቀሙት AI፦ ከ{limit} {used}",
+  "Your plan: {name}": "ዕቅድዎ፦ {name}", "until {date}": "እስከ {date}", "AI used today: {used} of {limit}": "ዛሬ የተጠቀሙት AI፦ ከ{limit} ውስጥ {used}",
   "Buy for": "የሚገዛለት", "Me": "እኔ", "Ask your parent or guardian to choose a plan for you.": "ወላጅዎ ወይም አሳዳጊዎ ዕቅድ እንዲመርጡልዎ ይጠይቁ።",
   "Current": "የአሁኑ", "Popular": "ተወዳጅ", "Free": "ነፃ", "{n} days": "{n} ቀን", "Included": "ተካትቷል", "Start free": "በነፃ ጀምር",
   "Sign in to buy": "ለመግዛት ይግቡ", "Renew (+30 days)": "አድስ (+30 ቀን)", "Available after {name} ends": "{name} ካለቀ በኋላ ይገኛል", "Pay {amount}": "{amount} ክፈል",

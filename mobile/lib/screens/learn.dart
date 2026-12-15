@@ -5,11 +5,25 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'report.dart';
 
 const langs = {'en': 'English', 'ar': 'Arabic (العربية)', 'am': 'Amharic (አማርኛ)'};
+/// Language names in the app language (the keys of [langs]).
+String langName(String? code) => switch (code) {
+      'en' => tr('English'),
+      'ar' => tr('Arabic (العربية)'),
+      'am' => tr('Amharic (አማርኛ)'),
+      _ => code ?? '',
+    };
+String levelName(String? level) => switch (level) {
+      'beginner' => tr('Beginner'),
+      'intermediate' => tr('Intermediate'),
+      'advanced' => tr('Advanced'),
+      _ => level ?? '',
+    };
 const ttsLang = {'en': 'en-US', 'ar': 'ar-SA', 'am': 'am-ET'};
 
 class LearnScreen extends StatefulWidget {
@@ -32,17 +46,17 @@ class _LearnScreenState extends State<LearnScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const H('New practice'),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(initialValue: learn, decoration: const InputDecoration(labelText: 'I want to practise'),
-                items: [for (final e in langs.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => set(() => learn = v!)),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(initialValue: explain, decoration: const InputDecoration(labelText: 'Explain to me in'),
-                items: [for (final e in langs.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => set(() => explain = v!)),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(initialValue: level, decoration: const InputDecoration(labelText: 'My level'),
-                items: const [DropdownMenuItem(value: 'beginner', child: Text('Beginner')), DropdownMenuItem(value: 'intermediate', child: Text('Intermediate')), DropdownMenuItem(value: 'advanced', child: Text('Advanced'))],
+            DropdownButtonFormField<String>(initialValue: learn, decoration: InputDecoration(labelText: tr('I want to practise')),
+                items: [for (final e in langs.entries) DropdownMenuItem(value: e.key, child: Text(langName(e.key)))], onChanged: (v) => set(() => learn = v!)),
+            SizedBox(height: 10),
+            DropdownButtonFormField<String>(initialValue: explain, decoration: InputDecoration(labelText: tr('Explain to me in')),
+                items: [for (final e in langs.entries) DropdownMenuItem(value: e.key, child: Text(langName(e.key)))], onChanged: (v) => set(() => explain = v!)),
+            SizedBox(height: 10),
+            DropdownButtonFormField<String>(initialValue: level, decoration: InputDecoration(labelText: tr('My level')),
+                items: [DropdownMenuItem(value: 'beginner', child: Text(tr('Beginner'))), DropdownMenuItem(value: 'intermediate', child: Text(tr('Intermediate'))), DropdownMenuItem(value: 'advanced', child: Text(tr('Advanced')))],
                 onChanged: (v) => set(() => level = v!)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Start'))),
           ]),
         ),
       ),
@@ -62,13 +76,13 @@ class _LearnScreenState extends State<LearnScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Tutor')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _newChat, icon: const Icon(Icons.add), label: const Text('New practice'), backgroundColor: Brand.orange, foregroundColor: Colors.white),
+      appBar: AppBar(title: Text(tr('AI Tutor'))),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _newChat, icon: const Icon(Icons.add), label: Text(tr('New practice')), backgroundColor: Brand.orange, foregroundColor: Colors.white),
       body: Loader<List<dynamic>>(
         key: ValueKey(_version),
         load: () async {
           final status = await s.api.get('/ai/status');
-          if (status['available'] != true) throw ApiError(503, 'The AI tutor is not available right now. Please try again later.');
+          if (status['available'] != true) throw ApiError(503, tr('The AI tutor is not available right now. Please try again later.'));
           return await s.api.get('/ai/conversations') as List<dynamic>;
         },
         builder: (context, list, reload) => list.isEmpty
@@ -89,7 +103,7 @@ class _LearnScreenState extends State<LearnScreen> {
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(c['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Muted('${langs[c['learning_language']] ?? c['learning_language']} · ${c['level']}', size: 12),
+                        Muted([langName(c['learning_language'] as String?), levelName(c['level'] as String?)].join(' · '), size: 12),
                       ])),
                       const Icon(Icons.chevron_right),
                     ]),
@@ -162,18 +176,17 @@ class _ChatScreenState extends State<ChatScreen> {
     if (await store.read(key: 'mic_notice') != '1') {
       if (!mounted) return;
       final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-            title: const Text('Speak instead of typing'),
-            content: const Text('Your phone turns your voice into text with its own speech service (Google or Apple). Lisan never receives your voice, only the words. '
-                'The words appear in the box so you can check them before you send.'),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start speaking'))],
+            title: Text(tr('Speak instead of typing')),
+            content: Text(tr('Your phone turns your voice into text with its own speech service (Google or Apple). Lisan never receives your voice, only the words. The words appear in the box so you can check them before you send.')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Not now'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Start speaking')))],
           ));
       if (ok != true) return;
       await store.write(key: 'mic_notice', value: '1');
     }
     final ready = await _speech.initialize(
       onStatus: (s) { if ((s == 'done' || s == 'notListening') && mounted) setState(() => _listening = false); },
-      onError: (e) { if (mounted) { setState(() => _listening = false); toast(context, e.errorMsg == 'error_no_match' || e.errorMsg == 'error_speech_timeout' ? 'We did not hear anything. Tap the microphone and speak again.' : 'Speech-to-text stopped. Please try again or type.', error: true); } },
+      onError: (e) { if (mounted) { setState(() => _listening = false); toast(context, e.errorMsg == 'error_no_match' || e.errorMsg == 'error_speech_timeout' ? tr('We did not hear anything. Tap the microphone and speak again.') : tr('Speech-to-text stopped. Please try again or type.'), error: true); } },
     );
     if (!mounted) return;
     if (!ready) {
@@ -248,7 +261,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     final mine = m['role'] == 'user';
                     final fb = (m['feedback'] as Map?)?.cast<String, dynamic>();
                     return Align(
-                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                       child: Container(
                         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
                         margin: const EdgeInsets.only(bottom: 10),
@@ -264,9 +277,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           if (!mine && fb != null) ..._feedback(fb),
                           if (!mine)
                             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              TextButton.icon(onPressed: () => _speak((fb?['correction'] as String?) ?? (m['content'] as String)), icon: const Icon(Icons.volume_up, size: 18), label: const Text('Listen')),
+                              TextButton.icon(onPressed: () => _speak((fb?['correction'] as String?) ?? (m['content'] as String)), icon: const Icon(Icons.volume_up, size: 18), label: Text(tr('Listen'))),
                               TextButton.icon(onPressed: () => reportContent(context, 'ai_message', m['id'] as String), icon: const Icon(Icons.flag_outlined, size: 16, color: Brand.textSecondary),
-                                  label: const Text('Report', style: TextStyle(color: Brand.textSecondary))),
+                                  label: Text(tr('Report'), style: TextStyle(color: Brand.textSecondary))),
                             ]),
                         ]),
                       ),
@@ -280,10 +293,10 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(children: [
-              IconButton(key: const Key('mic'), onPressed: _toggleMic, tooltip: _listening ? 'Stop listening' : 'Speak instead of typing',
+              IconButton(key: const Key('mic'), onPressed: _toggleMic, tooltip: _listening ? tr('Stop listening') : tr('Speak instead of typing'),
                   icon: Icon(_listening ? Icons.stop_circle : Icons.mic, color: _listening ? Brand.orange : Brand.navy)),
               Expanded(child: TextField(key: const Key('chat-input'), controller: _input, minLines: 1, maxLines: 4, maxLength: 4000, textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Type your message…', counterText: ''))),
+                  onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: tr('Type your message…'), counterText: ''))),
               const SizedBox(width: 8),
               IconButton.filled(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
                   style: IconButton.styleFrom(backgroundColor: Brand.orange)),
@@ -303,9 +316,9 @@ class _ChatScreenState extends State<ChatScreen> {
             decoration: BoxDecoration(color: c.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
             child: Text.rich(TextSpan(children: [TextSpan(text: '$label  ', style: TextStyle(fontWeight: FontWeight.w900, color: c)), TextSpan(text: v)]))));
     return [
-      row('✓ Better:', fb['correction'] as String?, Brand.green),
-      row('Why:', fb['explanation'] as String?, Brand.navy),
-      row('Tip:', fb['tip'] as String?, Brand.orangeDark),
+      row(tr('✓ Better:'), fb['correction'] as String?, Brand.green),
+      row(tr('Why:'), fb['explanation'] as String?, Brand.navy),
+      row(tr('Tip:'), fb['tip'] as String?, Brand.orangeDark),
       row('👉', fb['follow_up_question'] as String?, Brand.navy),
     ];
   }

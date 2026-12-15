@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc15 — Mobile app in Amharic and Arabic, stage 1 (2026-12-15)
+
+- New in the app: choose English, አማርኛ or العربية (globe on the welcome screen, "App language" card on Profile). The choice is kept on the phone; without a choice the app follows the account's "I speak" language. Arabic is right to left.
+- Translated: bottom tabs, welcome, sign in, sign up (with its age checks), Home, AI tutor list, new practice, chat (microphone notices and errors, feedback labels, read aloud, report), Profile, Family list, delete account.
+- One set of translations: the app uses the website dictionaries through a generated file (`mobile/lib/i18n_data.dart`). CI checks that every app text has Amharic and Arabic and that the file is up to date.
+- Bundled Noto Sans Ethiopic and Noto Sans Arabic fonts (SIL OFL) so Amharic, Siltigna and Arabic letters never show as empty boxes.
+- Dates in the app follow the chosen language. iOS now lists English, Amharic and Arabic as app languages.
+- Amharic wording fix (website too): "AI used today" now reads «ከ20 ውስጥ 3».
+- Tests: app 13/13 (3 new), app in a browser 8/8 (Arabic and Amharic) and 6/6 (English, real backend).
+
 ## 1.0.0-rc14 — Amharic and Arabic, stage 5: competitions, Siltigna, Help and plans (2026-12-15)
 
 - Translated Competitions (list, registering, start, results table), the Siltigna page (dictionary, word cards, proverbs, quiz, suggest a word), Pricing (plans, prices in Birr, buying for a child, payment messages), Reading settings and 2-step verification.

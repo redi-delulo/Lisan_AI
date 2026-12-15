@@ -1,6 +1,12 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'i18n.dart';
+
+// The small text widgets below (H, Muted, Pill, Empty, ErrorBox, toast) translate the English text they
+// are given, so `const H('My progress')` shows in the chosen language. Texts already translated, or that
+// come from the server, pass through unchanged when they are not in the dictionary.
 
 class Brand {
   static const navy = Color(0xFF082B5F);
@@ -14,11 +20,13 @@ class Brand {
 }
 
 ThemeData lisanTheme() {
-  final base = ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Brand.orange, primary: Brand.orange, secondary: Brand.navy));
+  // Bundled Noto fonts are the fallback for Ethiopic (Amharic, Siltigna) and Arabic letters.
+  final base = ThemeData(useMaterial3: true, fontFamilyFallback: const ['NotoSansEthiopic', 'NotoSansArabic'],
+      colorScheme: ColorScheme.fromSeed(seedColor: Brand.orange, primary: Brand.orange, secondary: Brand.navy));
   return base.copyWith(
     scaffoldBackgroundColor: Brand.softBlue,
     appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Brand.navy, elevation: 0, centerTitle: false,
-        titleTextStyle: TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w900)),
+        titleTextStyle: TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w900, fontFamilyFallback: ['NotoSansEthiopic', 'NotoSansArabic'])),
     textTheme: base.textTheme.apply(bodyColor: Brand.navy, displayColor: Brand.navy),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: Brand.orange, foregroundColor: Colors.white,
         minimumSize: const Size(48, 48), textStyle: const TextStyle(fontWeight: FontWeight.w800), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
@@ -45,7 +53,7 @@ class H extends StatelessWidget {
   final String text;
   final double size;
   @override
-  Widget build(BuildContext context) => Text(text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: Brand.navy));
+  Widget build(BuildContext context) => Text(tr(text), style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: Brand.navy));
 }
 
 class Muted extends StatelessWidget {
@@ -53,7 +61,7 @@ class Muted extends StatelessWidget {
   final String text;
   final double size;
   @override
-  Widget build(BuildContext context) => Text(text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: Brand.textSecondary));
+  Widget build(BuildContext context) => Text(tr(text), style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: Brand.textSecondary));
 }
 
 class Pill extends StatelessWidget {
@@ -65,7 +73,7 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)));
+      child: Text(tr(text), style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)));
 }
 
 class Empty extends StatelessWidget {
@@ -81,7 +89,7 @@ class Empty extends StatelessWidget {
         const SizedBox(height: 10),
         H(title),
         const SizedBox(height: 6),
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Brand.textSecondary, fontWeight: FontWeight.w600)),
+        Text(tr(text), textAlign: TextAlign.center, style: const TextStyle(color: Brand.textSecondary, fontWeight: FontWeight.w600)),
       ]));
 }
 
@@ -95,8 +103,8 @@ class ErrorBox extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
-        Expanded(child: Text(message, style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700))),
-        if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Try again')),
+        Expanded(child: Text(tr(message), style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700))),
+        if (onRetry != null) TextButton(onPressed: onRetry, child: Text(tr('Try again'))),
       ]));
 }
 
@@ -122,17 +130,28 @@ class _LoaderState<T> extends State<Loader<T>> {
       });
 }
 
-String errorText(Object? e) => e is ApiError ? e.message : 'Something went wrong. Please try again.';
+String errorText(Object? e) => e is ApiError ? e.message : tr('Something went wrong. Please try again.');
 
 void toast(BuildContext context, String text, {bool error = false}) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? Brand.error : Brand.navy));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(text)), backgroundColor: error ? Brand.error : Brand.navy));
 
-String birr(num amount) => '${amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2)} Birr';
+String birr(num amount) => tr('{n} Birr', {'n': amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2)});
 
+/// A date and time like "Tue 15 Dec, 3:30 PM", in the app language.
 String when(String iso) {
   final d = DateTime.parse(iso).toLocal();
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+  try {
+    return DateFormat('EEE d MMM, h:mm a', Lang.instance.code).format(d);
+  } catch (_) {
+    return DateFormat('EEE d MMM, h:mm a', 'en').format(d);
+  }
 }
+
+/// Plan names come from the server; the four standard ones are translated.
+String planName(String? name) => switch (name) {
+      'Free' => tr('Free'),
+      'Standard' => tr('Standard'),
+      'Premium' => tr('Premium'),
+      'Platinum' => tr('Platinum'),
+      _ => name ?? '',
+    };

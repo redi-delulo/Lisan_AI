@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
+import 'package:lisan_ai/i18n.dart';
 import 'package:lisan_ai/main.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
@@ -78,7 +79,11 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
     });
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    Lang.instance.reset();
+    (user['profile'] as Map).remove('preferred_language');
+  });
 
   test('login uses the mobile client, stores the token and sends it as Bearer', () async {
     final seen = <http.Request>[];
@@ -233,5 +238,60 @@ void main() {
     await tester.pumpAndSettle();
     final reg = seen.lastWhere((r) => r.url.path == '/api/v1/competitions/C1/register');
     expect(jsonDecode(reg.body), {'show_name': true});
+  });
+
+  test('tr: English is the key, {name} parts are filled, unknown texts stay as they are', () {
+    expect(tr('Selam, {name}!', {'name': 'Sara'}), 'Selam, Sara!');
+    Lang.instance.code = 'am';
+    expect(tr('Selam, {name}!', {'name': 'ሳራ'}), 'ሰላም፣ ሳራ!');
+    expect(tr('A text that is not in the dictionary'), 'A text that is not in the dictionary');
+    Lang.instance.code = 'ar';
+    expect(tr('AI used today: {used} of {limit}', {'used': 3, 'limit': 20}), contains('3'));
+    expect(Lang.instance.rtl, isTrue);
+  });
+
+  testWidgets('Arabic chosen on the welcome screen: right-to-left, Arabic sign-in and home', (tester) async {
+    final session = Session(Api(client: fakeBackend([])));
+    await session.start();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية').last);
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(find.byType(ListView).first)), TextDirection.rtl);
+    expect(find.text('أنشئ حسابًا'), findsOneWidget);
+    // The choice is kept on the phone.
+    expect(await const FlutterSecureStorage().read(key: 'lisan_lang'), 'ar');
+    await tester.tap(find.text('تسجيل الدخول').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('login')), 'sara@example.com');
+    await tester.enterText(find.byKey(const Key('password')), 'right-password');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('أهلًا يا Sara!'), findsOneWidget);
+    expect(find.text('ماذا تريد أن تتعلّم اليوم؟'), findsOneWidget);
+    expect(find.text('المعلم الذكي'), findsWidgets); // tab and tile
+    expect(find.text('الباقة مجانية'), findsOneWidget);
+  });
+
+  testWidgets('Without a choice on the phone, the app follows the account language; Profile can change it', (tester) async {
+    (user['profile'] as Map)['preferred_language'] = 'am';
+    final session = Session(Api(client: fakeBackend([])));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    expect(Lang.instance.code, 'am');
+    expect(Lang.instance.chosen, isFalse);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pumpAndSettle();
+    expect(find.text('ሰላም፣ Sara!'), findsOneWidget);
+    await tester.tap(find.text('መገለጫ'));
+    await tester.pumpAndSettle();
+    expect(find.text('የመተግበሪያው ቋንቋ'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lang-en')));
+    await tester.pumpAndSettle();
+    expect(Lang.instance.chosen, isTrue);
+    expect(find.text('App language'), findsOneWidget); // still on Profile after the rebuild
+    expect(await const FlutterSecureStorage().read(key: 'lisan_lang'), 'en');
   });
 }

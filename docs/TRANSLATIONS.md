@@ -44,7 +44,16 @@ text without both translations fails the build.
 | Plan names, descriptions and features | Come from the database. The default texts are translated; texts an administrator changes show in English until they are added to the dictionary |
 | Siltigna sounds guide | Served by the backend in English, Amharic or Arabic (`/siltigna/guide?lang=am`). Ethiopic examples and transcriptions are never translated. Same CC BY-SA 4.0 attribution |
 | Admin and staff screens (Admin, Content, Review, Finance, Tutor checks, exam writing), tutor tools (Teach, Earnings), Privacy and Terms | English for now. Privacy and Terms need a lawyer-checked translation |
-| Mobile app | English for now — next stage |
+| Mobile app: language choice (globe on the welcome screen, "App language" on Profile), tabs, welcome, sign in, sign up, Home, AI tutor list and chat (microphone, feedback, report), Profile, Family list, delete account | Done (mobile stage 1). Arabic is right to left |
+| Mobile app: School, exams, tutors and lessons, progress, competitions, Siltigna, listening | English for now (shared widgets already show texts that are in the dictionary) — next mobile stage |
+
+### Mobile app
+
+- The app uses the website dictionaries. `node scripts/export-i18n-dart.mjs` writes the texts the app uses into `mobile/lib/i18n_data.dart` (generated, do not edit). Texts only the app needs are in `lib/i18n-mobile.ts`.
+- In Dart, write `tr('English text')` or `tr('Hello {name}', {'name': n})`. Never put `$` inside `tr()`. `H`, `Muted`, `Pill`, `Empty`, `ErrorBox` and `toast` translate the text they are given.
+- CI runs the exporter with `--check`: it fails if a text has no Amharic or Arabic, or if `i18n_data.dart` is out of date.
+- The choice is kept on the phone. Without a choice, the app follows the account's "I speak" language.
+- Noto Sans Ethiopic and Noto Sans Arabic (SIL Open Font License) are bundled in `mobile/assets/fonts`, so letters show correctly without internet.
 
 ## Before launch: native-speaker review (required)
 

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../i18n.dart';
+import '../language.dart';
 import '../photo.dart';
 import '../session.dart';
 import '../ui.dart';
@@ -23,7 +25,7 @@ class ProfileScreen extends StatelessWidget {
             child: Row(children: [Icon(icon, color: Brand.orange), const SizedBox(width: 12), Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800))), const Icon(Icons.chevron_right)])));
     void web(String path) => launchUrl(Uri.parse('$webBaseUrl$path'), mode: LaunchMode.externalApplication);
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(tr('Profile'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           InkWell(
@@ -34,38 +36,39 @@ class ProfileScreen extends StatelessWidget {
             },
             child: Stack(children: [
               PhotoAvatar(name: s.name, photoUrl: u['profile']?['photo_url'] as String?),
-              const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: Colors.white, child: Icon(Icons.photo_camera, size: 14, color: Brand.navy))),
+              const PositionedDirectional(end: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: Colors.white, child: Icon(Icons.photo_camera, size: 14, color: Brand.navy))),
             ]),
           ),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [H(s.name, size: 20), Muted((u['email'] ?? '@${u['username']}') as String, size: 13)])),
         ]),
         const SizedBox(height: 16),
+        const Padding(padding: EdgeInsets.only(bottom: 8), child: LanguageCard()),
         Loader<dynamic>(
           load: () => s.api.get('/membership/me'),
           builder: (context, m, _) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Box(child: Row(children: [
             const Icon(Icons.workspace_premium, color: Brand.orange),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              H('${m['me']['plan_name']} plan', size: 16),
-              Muted('AI today: ${m['me']['ai_used_today']} of ${m['me']['ai_limit_today']}', size: 12),
+              H(tr('{name} plan', {'name': planName(m['me']['plan_name'] as String?)}), size: 16),
+              Muted(tr('AI used today: {used} of {limit}', {'used': m['me']['ai_used_today'], 'limit': m['me']['ai_limit_today']}), size: 12),
             ])),
-            if (m['can_buy_for_self'] == true || (m['children'] as List).isNotEmpty) TextButton(onPressed: () => web('/pricing'), child: const Text('Plans')),
+            if (m['can_buy_for_self'] == true || (m['children'] as List).isNotEmpty) TextButton(onPressed: () => web('/pricing'), child: Text(tr('Plans'))),
           ]))),
         ),
-        link(Icons.trending_up, 'My progress report', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
-        if (s.can('bookings:create')) link(Icons.event, 'My lessons', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen()))),
-        if (s.can('family:manage')) link(Icons.family_restroom, 'Family', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()))),
-        if (s.can('tutor:apply') || s.can('tutor:teach')) link(Icons.school, 'Teach on Lisan (website)', () => web('/teach')),
-        link(Icons.help_outline, 'Help Center (website)', () => web('/help')),
-        link(Icons.privacy_tip_outlined, 'Privacy policy', () => web('/privacy')),
-        link(Icons.description_outlined, 'Terms of use', () => web('/terms')),
-        link(Icons.download_outlined, 'Download my data (website)', () => web('/profile')),
+        link(Icons.trending_up, tr('My progress report'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
+        if (s.can('bookings:create')) link(Icons.event, tr('My lessons'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen()))),
+        if (s.can('family:manage')) link(Icons.family_restroom, tr('Family'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()))),
+        if (s.can('tutor:apply') || s.can('tutor:teach')) link(Icons.school, tr('Teach on Lisan (website)'), () => web('/teach')),
+        link(Icons.help_outline, tr('Help Center (website)'), () => web('/help')),
+        link(Icons.privacy_tip_outlined, tr('Privacy policy'), () => web('/privacy')),
+        link(Icons.description_outlined, tr('Terms of use'), () => web('/terms')),
+        link(Icons.download_outlined, tr('Download my data (website)'), () => web('/profile')),
         const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: s.logout, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+        OutlinedButton.icon(onPressed: s.logout, icon: const Icon(Icons.logout), label: Text(tr('Sign out'))),
         const SizedBox(height: 8),
         TextButton.icon(onPressed: () => deleteMyAccount(context), icon: const Icon(Icons.delete_forever, color: Brand.error),
-            label: const Text('Delete my account', style: TextStyle(color: Brand.error))),
+            label: Text(tr('Delete my account'), style: TextStyle(color: Brand.error))),
         const SizedBox(height: 8),
         const Center(child: Muted('Teachers, reviewers and administrators: use the website for those tools.', size: 12)),
       ]),
@@ -79,7 +82,7 @@ class FamilyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Family')),
+      appBar: AppBar(title: Text(tr('Family'))),
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/family/children') as List<dynamic>,
         builder: (context, kids, reload) => kids.isEmpty
@@ -118,7 +121,7 @@ class ChildScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(title: Text(child['full_name'] as String),
-            bottom: const TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: 'Weekly report'), Tab(text: 'Tutor lessons')])),
+            bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Weekly report')), Tab(text: tr('Tutor lessons'))])),
         body: TabBarView(children: [
           ReportView(header: AchievementsCard(forChild: true, load: () => api.get('/family/children/$id/achievements')), load: (d) => api.get('/family/children/$id/report?days=$d')),
           Loader<List<dynamic>>(
@@ -141,7 +144,7 @@ class ChildScreen extends StatelessWidget {
                             } catch (e) {
                               if (context.mounted) toast(context, errorText(e), error: true);
                             }
-                          }, child: const Text('Approve'))),
+                          }, child: Text(tr('Approve')))),
                           const SizedBox(width: 8),
                           Expanded(child: OutlinedButton(onPressed: () async {
                             try {
@@ -150,7 +153,7 @@ class ChildScreen extends StatelessWidget {
                             } catch (e) {
                               if (context.mounted) toast(context, errorText(e), error: true);
                             }
-                          }, child: const Text('Decline'))),
+                          }, child: Text(tr('Decline')))),
                         ]),
                       ));
                     },
@@ -176,27 +179,27 @@ Future<void> deleteMyAccount(BuildContext context) async {
   if (!context.mounted) return;
   if (check['can_delete'] != true) {
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Before you can delete your account'),
+      title: Text(tr('Before you can delete your account')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
           children: [for (final p in check['problems'] as List) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('• $p'))]),
-      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ));
     return;
   }
   final password = TextEditingController();
   final typed = TextEditingController();
   final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
-    title: const Text('Delete my account', style: TextStyle(color: Brand.error)),
+    title: Text(tr('Delete my account'), style: TextStyle(color: Brand.error)),
     content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Your name, email, sign-in, AI chats, practice and results are deleted for good. Payment records are kept without your name. This cannot be undone.'),
+      Text(tr('Your name, email, sign-in, AI chats, practice and results are deleted for good. Payment records are kept without your name. This cannot be undone.')),
       const SizedBox(height: 12),
-      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Your password')),
+      TextField(controller: password, obscureText: true, decoration: InputDecoration(labelText: tr('Your password'))),
       const SizedBox(height: 8),
-      TextField(controller: typed, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Type DELETE to confirm')),
+      TextField(controller: typed, onChanged: (_) => set(() {}), decoration: InputDecoration(labelText: tr('Type DELETE to confirm'))),
     ])),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-      FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: typed.text == 'DELETE' ? () => Navigator.pop(ctx, true) : null, child: const Text('Delete forever')),
+      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+      FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: typed.text == 'DELETE' ? () => Navigator.pop(ctx, true) : null, child: Text(tr('Delete forever'))),
     ],
   )));
   if (ok != true || !context.mounted) return;

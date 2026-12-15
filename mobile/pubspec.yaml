@@ -13,6 +13,7 @@ dependencies:
   flutter_tts: ^4.2.5
   http: ^1.6.0
   image_picker: ^1.2.4
+  intl: ^0.20.3
   material_ui: ^1.1.0
   provider: ^6.1.5+1
   speech_to_text: ^7.5.0
@@ -28,6 +29,17 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+  fonts:
+    - family: NotoSansEthiopic
+      fonts:
+        - asset: assets/fonts/NotoSansEthiopic-Regular.ttf
+        - asset: assets/fonts/NotoSansEthiopic-Bold.ttf
+          weight: 700
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

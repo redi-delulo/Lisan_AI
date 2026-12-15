@@ -55,6 +55,8 @@ jobs:
       - run: npm run typecheck
       - name: Every interface text has Amharic and Arabic
         run: node scripts/i18n-check.mjs
+      - name: Mobile app texts are translated and the app dictionary is up to date
+        run: node scripts/export-i18n-dart.mjs --check
       - run: npm run build
       - name: Dependency audit (fail on high/critical)
         run: npm audit --omit=dev --audit-level=high
