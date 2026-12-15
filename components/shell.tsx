@@ -63,8 +63,9 @@ const mobileNav: Array<{ key: NavKey; href: string; label: string; icon: typeof 
 ]
 
 export function AppLogo({ centered = false, light = false, compact = false }: { centered?: boolean; light?: boolean; compact?: boolean }) {
+  const t = useT()
   return (
-    <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")} aria-label="Lisan AI Tutor home">
+    <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")} aria-label={t("Lisan AI Tutor home")}>
       <img src={assets.logoMark} alt="" className={cn("shrink-0 object-contain", compact ? "h-10 w-10" : "h-12 w-12")} />
       <span className="min-w-0 leading-none">
         <span className={cn("block truncate font-black tracking-tight", compact ? "text-xl" : "text-2xl", light ? "text-white" : "text-[var(--navy)]")}>

@@ -6,9 +6,17 @@ import { join } from "node:path"
 const files = []
 const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : p.endsWith(".tsx") && files.push(p) })
 walk("components")
+// Screens that are fully translated: plain English given to shared components (EmptyState title/text, ErrorState
+// message, Field label/hint, ...) is translated inside those components, so it must be in the dictionary too.
+const TRANSLATED = ["shell.tsx", "home.tsx", "auth.tsx", "chat.tsx", "practice.tsx", "school.tsx", "exams.tsx", "mic-button.tsx", "listen-button.tsx", "language-tutor.tsx"]
 const used = new Map()
 for (const f of files) {
-  for (const m of readFileSync(f, "utf8").matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) used.set(JSON.parse(`"${m[1]}"`), f)
+  const src = readFileSync(f, "utf8")
+  for (const m of src.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) used.set(JSON.parse(`"${m[1]}"`), f)
+  if (TRANSLATED.some((n) => f.endsWith(n))) {
+    for (const m of src.matchAll(/\b(?:title|text|message|label|hint|subtitle|placeholder)="([^"]*[A-Za-z][^"]*)"/g)) used.set(m[1], f)
+    for (const m of src.matchAll(/\b(?:title|text|message)=\{[^}]*?\?\s*"([^"]+)"\s*:\s*"([^"]+)"/g)) { used.set(m[1], f); used.set(m[2], f) }
+  }
 }
 const dictSrc = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts"].map((p) => { try { return readFileSync(p, "utf8") } catch { return "" } }).join("\n")
 const keysOf = (name) => {

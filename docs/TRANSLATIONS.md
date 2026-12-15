@@ -22,7 +22,8 @@ On the sign-up form, "I speak" starts as the language the visitor is browsing in
 
 ## Checking coverage
 
-`npm run i18n:check` lists every `t("…")` text that has no Amharic or Arabic translation. It runs in CI, so a new screen
+`npm run i18n:check` lists every `t("…")` text that has no Amharic or Arabic translation. For screens listed as
+translated in the script, it also checks English passed to shared components (`title=`, `text=`, `message=`, `label=` …). It runs in CI, so a new screen
 text without both translations fails the build.
 
 ## Translated so far
@@ -34,7 +35,9 @@ text without both translations fails the build.
 | Sign in, sign up, verify email, forgot password | Done (form labels on other pages are translated where the same wording is used) |
 | AI tutor chat (setup, messages, feedback, safety tips), Practice (vocabulary, grammar quiz, listening), microphone and read-aloud | Done (stage 2) |
 | Shared error / success / empty messages | Translated when the same text is in the dictionary; messages from the server are still English |
-| Ethio School, Exams, Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
+| Ethio School (grades, textbooks, chapters, "Ask the AI") and Exams (list, timer warning, taking, results) | Done (stage 3). Subject names follow the curriculum table's Amharic names |
+| Reset / change password pages | Done (stage 3) |
+| Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
 | Mobile app | English for now — next stage |
 
 ## Before launch: native-speaker review (required)
@@ -47,4 +50,5 @@ Before launch, ask one Amharic and one Arabic speaker to read every line in `lib
 - school words (grade, subject names such as ሥነ ዜጋ / التربية المدنية);
 - the Arabic name used for Siltigna (السلطية).
 
+Content written by people (exam questions, textbooks, lessons) stays in the language it was written in.
 The AI tutor's own answers are not affected: they follow the language chosen in each conversation.

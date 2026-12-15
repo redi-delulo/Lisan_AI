@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc12 — Amharic and Arabic, stage 3: Ethio School and exams (2026-12-15)
+
+- Translated Ethio School (grades, subjects, textbooks, chapters, lessons, "Ask the AI" with its textbook / AI labels) and exams (list, filters, timer warning, taking an exam, saving, submitting, results and progress).
+- Subject names use the curriculum's own Amharic names; in Amharic the subject is no longer shown twice.
+- Also translated the reset / change password pages and the logo's screen-reader label (missed in stage 1).
+- Coverage check now also checks English given to shared components on translated screens: 287 texts, 0 missing.
+- Clearer: "No practice questions for this chapter yet." (was "Practice questions coming soon").
+- Tests: browser 9/9 (stage 3, real published exam, Arabic and Amharic); older English tests still pass (Ethio School 14/14, exams 15/15, competitions 9/9).
+
 ## 1.0.0-rc11 — Amharic and Arabic, stage 2: AI tutor and Practice (2026-12-14)
 
 - Translated the AI tutor chat (new conversation, header, hints, feedback, safety tips), Practice (vocabulary, grammar quiz, listening), the microphone (including its privacy notice and error messages) and read-aloud.

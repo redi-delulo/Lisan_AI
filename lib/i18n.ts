@@ -4,6 +4,7 @@
  * native speakers before launch (see docs/TRANSLATIONS.md). Arabic pages are laid out right-to-left.
  */
 import { am2, ar2 } from "./i18n-stage2"
+import { am3, ar3 } from "./i18n-stage3"
 
 export type Locale = "en" | "am" | "ar"
 export const LOCALES: Array<[Locale, string]> = [["en", "English"], ["am", "አማርኛ"], ["ar", "العربية"]]
@@ -42,7 +43,7 @@ const am: Dict = {
   "Words & proverbs checked by native speakers": "በአፍ መፍቻ ተናጋሪዎች የተረጋገጡ ቃላትና ምሳሌዎች",
   "Ethiopian School Learning": "የኢትዮጵያ ትምህርት ቤት ትምህርት", "Study by grade, subject and textbook.": "በክፍል፣ በትምህርት ዓይነት እና በመማሪያ መጽሐፍ ይማሩ።",
   "Grade {n}": "{n}ኛ ክፍል", "Popular Subjects": "ተወዳጅ የትምህርት ዓይነቶች",
-  "Mathematics": "ሒሳብ", "Science": "ሳይንስ", "Biology": "ባዮሎጂ", "Geography": "ጂኦግራፊ", "Civics": "ሥነ ዜጋ", "ICT": "አይሲቲ",
+  "Mathematics": "ሒሳብ", "Science": "ሳይንስ", "Biology": "ባዮሎጂ", "Geography": "ጂኦግራፊ", "Civics": "ዜግነት", "ICT": "አይሲቲ",
   "My Family": "ቤተሰቤ", "Add children, set learning limits and see their practice.": "ልጆችን ያክሉ፣ የመማሪያ ገደቦችን ያስቀምጡ እና ልምምዳቸውን ይመልከቱ።",
   "New here? Read the Student Help Center": "አዲስ ነዎት? የተማሪ እገዛ ማዕከልን ያንብቡ",
   "How to use the AI tutor, learn well and stay safe online.": "AI አስተማሪውን እንዴት እንደሚጠቀሙ፣ በደንብ እንደሚማሩ እና በኢንተርኔት ደህንነትዎን እንደሚጠብቁ።",
@@ -170,7 +171,7 @@ const ar: Dict = {
   "Send reset link": "أرسل رابط إعادة التعيين", "Back to sign in": "العودة إلى تسجيل الدخول",
 }
 
-const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2 }, ar: { ...ar, ...ar2 } }
+const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2, ...am3 }, ar: { ...ar, ...ar2, ...ar3 } }
 
 export function translate(locale: Locale, text: string, vars?: Record<string, string | number>): string {
   let out = DICTS[locale][text] ?? text
