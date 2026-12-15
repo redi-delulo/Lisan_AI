@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'report.dart';
@@ -12,8 +13,8 @@ class TutorsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Find Tutors'), actions: [
-        TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())), icon: const Icon(Icons.event), label: const Text('My lessons')),
+      appBar: AppBar(title: Text(tr('Find Tutors')), actions: [
+        TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())), icon: const Icon(Icons.event), label: Text(tr('My lessons'))),
       ]),
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/tutors') as List<dynamic>,
@@ -40,9 +41,9 @@ class TutorsScreen extends StatelessWidget {
                           Text(birr(t['hourly_rate'] as num), style: const TextStyle(fontWeight: FontWeight.w900)),
                         ]),
                         const SizedBox(height: 8),
-                        Wrap(spacing: 6, runSpacing: 6, children: [for (final s in t['subjects'] as List) Pill(s as String)]),
+                        Wrap(spacing: 6, runSpacing: 6, children: [for (final s in t['subjects'] as List) Pill(tr(s as String))]),
                         const SizedBox(height: 6),
-                        Muted(t['rating'] == null ? 'New tutor · no reviews yet' : '★ ${t['rating']} (${t['reviews']} reviews)', size: 12),
+                        Muted(t['rating'] == null ? tr('New tutor · no reviews yet') : '★ ${t['rating']} (${tr('{n} reviews', {'n': t['reviews']})})', size: 12),
                       ]),
                     );
                   },
@@ -73,7 +74,7 @@ class _TutorScreenState extends State<TutorScreen> {
     try {
       final b = await context.read<Session>().api.post('/bookings', {'tutor_id': widget.id, 'start_at': _start, 'duration_minutes': _duration, 'subject': _subject, 'note': _note.text});
       if (!mounted) return;
-      toast(context, b['status'] == 'pending_guardian' ? 'Request sent to your parent or guardian for approval.' : 'Request sent. The tutor will answer soon.');
+      toast(context, b['status'] == 'pending_guardian' ? tr('Request sent to your parent or guardian for approval.') : tr('Request sent. The tutor will answer soon.'));
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LessonsScreen()));
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
@@ -85,7 +86,7 @@ class _TutorScreenState extends State<TutorScreen> {
   Widget build(BuildContext context) {
     final s = context.read<Session>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Tutor')),
+      appBar: AppBar(title: Text(tr('Tutor'))),
       body: Loader<dynamic>(
         load: () => s.api.get('/tutors/${widget.id}'),
         builder: (context, t, _) {
@@ -94,14 +95,14 @@ class _TutorScreenState extends State<TutorScreen> {
             Row(children: [Flexible(child: H(t['name'] as String, size: 22)), const SizedBox(width: 6), const Icon(Icons.verified, color: Brand.green)]),
             Muted(t['headline'] as String),
             const SizedBox(height: 6),
-            Text('${birr(t['hourly_rate'] as num)} per hour', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            Text(tr('{price} per hour', {'price': birr(t['hourly_rate'] as num)}), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 10),
             Text(t['bio'] as String, style: const TextStyle(height: 1.5)),
             const SizedBox(height: 8),
-            Text('Identity checked by Lisan${t['teaches_minors'] == true ? ' · background check done for students under 18' : ''}',
+            Text('${tr('Identity checked by Lisan')}${t['teaches_minors'] == true ? ' · ${tr('background check done for students under 18')}' : ''}',
                 style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700)),
-            Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => reportContent(context, 'tutor', widget.id),
-                icon: const Icon(Icons.flag_outlined, size: 16), label: const Text('Report this tutor'))),
+            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => reportContent(context, 'tutor', widget.id),
+                icon: const Icon(Icons.flag_outlined, size: 16), label: Text(tr('Report this tutor')))),
             const Divider(height: 28),
             const H('Request a lesson'),
             const SizedBox(height: 8),
@@ -109,7 +110,7 @@ class _TutorScreenState extends State<TutorScreen> {
             else ...[
               Wrap(spacing: 6, children: [
                 for (final d in [30, 60, 90, 120])
-                  ChoiceChip(label: Text('$d min · ${birr(((t['hourly_rate'] as num) * d / 60).round())}'), selected: _duration == d, onSelected: (_) => setState(() {
+                  ChoiceChip(label: Text('${tr('{n} min', {'n': d})} · ${birr(((t['hourly_rate'] as num) * d / 60).round())}'), selected: _duration == d, onSelected: (_) => setState(() {
                         _duration = d;
                         _start = null;
                       })),
@@ -129,20 +130,20 @@ class _TutorScreenState extends State<TutorScreen> {
                       ),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(initialValue: _subject, decoration: const InputDecoration(labelText: 'Subject'),
+              DropdownButtonFormField<String>(initialValue: _subject, decoration: InputDecoration(labelText: tr('Subject')),
                   items: [for (final x in t['subjects'] as List) DropdownMenuItem(value: x as String, child: Text(x))], onChanged: (v) => setState(() => _subject = v)),
               const SizedBox(height: 10),
-              TextField(controller: _note, maxLength: 1000, maxLines: 2, decoration: const InputDecoration(hintText: 'What do you want help with? (optional)')),
+              TextField(controller: _note, maxLength: 1000, maxLines: 2, decoration: InputDecoration(hintText: tr('What do you want help with? (optional)'))),
               const Muted('You pay after the tutor accepts. Cancel at least 24 hours before for a full refund. Don’t share phone numbers or pay outside Lisan.', size: 12),
               const SizedBox(height: 10),
-              FilledButton(onPressed: _start == null || _busy ? null : _book, child: Text(_start == null ? 'Choose a time' : 'Send request for ${when(_start!)}')),
+              FilledButton(onPressed: _start == null || _busy ? null : _book, child: Text(_start == null ? tr('Choose a time') : tr('Send request for {when}', {'when': when(_start!)}))),
             ],
             if ((t['recent_reviews'] as List).isNotEmpty) ...[
               const Divider(height: 28),
               const H('Reviews from completed lessons'),
               for (final r in t['recent_reviews'] as List)
                 ListTile(contentPadding: EdgeInsets.zero, title: Text('${'★' * (r['rating'] as int)}  ${r['student']}'), subtitle: Text(r['comment'] as String),
-                    trailing: IconButton(icon: const Icon(Icons.flag_outlined, size: 18), tooltip: 'Report review', onPressed: () => reportContent(context, 'review', r['id'] as String))),
+                    trailing: IconButton(icon: const Icon(Icons.flag_outlined, size: 18), tooltip: tr('Report review'), onPressed: () => reportContent(context, 'review', r['id'] as String))),
             ],
           ]);
         },
@@ -151,10 +152,10 @@ class _TutorScreenState extends State<TutorScreen> {
   }
 }
 
-const statusLabel = {
-  'pending_guardian': 'Waiting for parent approval', 'requested': 'Waiting for the tutor', 'accepted': 'Confirmed', 'declined': 'Declined',
-  'cancelled': 'Cancelled', 'completed': 'Completed', 'expired': 'Expired',
-};
+Map<String, String> get statusLabel => {
+      'pending_guardian': tr('Waiting for parent approval'), 'requested': tr('Waiting for the tutor'), 'accepted': tr('Confirmed'), 'declined': tr('Declined'),
+      'cancelled': tr('Cancelled'), 'completed': tr('Completed'), 'expired': tr('Expired'),
+    };
 
 /// One booking card with pay / join / cancel actions. Used in My lessons and in Family.
 class BookingCard extends StatelessWidget {
@@ -167,19 +168,19 @@ class BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     final awaiting = b['status'] == 'accepted' && b['payment_status'] == 'awaiting_payment';
-    final label = awaiting ? 'Accepted — waiting for payment' : statusLabel[b['status']] ?? b['status'];
+    final label = awaiting ? tr('Accepted — waiting for payment') : statusLabel[b['status']] ?? b['status'];
     return Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: H('${b['subject']} · ${when(b['start_at'] as String)}', size: 15)),
+        Expanded(child: H('${tr(b['subject'] as String)} · ${when(b['start_at'] as String)}', size: 15)),
       ]),
-      Muted('${b['role'] == 'tutor' ? 'Student: ${b['student_name']}' : 'Tutor: ${b['tutor_name']}'} · ${birr(b['price_amount'] as num)} · ${b['duration_minutes']} min', size: 12),
+      Muted('${b['role'] == 'tutor' ? tr('Student: {name}', {'name': b['student_name']}) : tr('Tutor: {name}', {'name': b['tutor_name']})} · ${birr(b['price_amount'] as num)} · ${tr('{n} min', {'n': b['duration_minutes']})}', size: 12),
       const SizedBox(height: 6),
       Pill(label as String, color: awaiting || b['status'] == 'requested' || b['status'] == 'pending_guardian' ? Brand.orangeDark : Brand.navy),
       if ((b['status_reason'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(b['status_reason'] as String, size: 12)),
       if (b['can_pay'] == true)
         Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton.icon(
           icon: const Icon(Icons.payment),
-          label: Text('Pay ${birr(b['price_amount'] as num)}'),
+          label: Text(tr('Pay {amount}', {'amount': birr(b['price_amount'] as num)})),
           onPressed: () async {
             try {
               final p = await api.post('/payments/bookings/${b['id']}/checkout');
@@ -193,14 +194,14 @@ class BookingCard extends StatelessWidget {
       if (b['meeting_url'] != null)
         Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
           icon: const Icon(Icons.videocam, color: Brand.orange),
-          label: const Text('Join the lesson'),
+          label: Text(tr('Join the lesson')),
           onPressed: () => launchUrl(Uri.parse(b['meeting_url'] as String), mode: LaunchMode.externalApplication),
         )),
       if (b['role'] == 'student' && ['pending_guardian', 'requested', 'accepted'].contains(b['status']) && DateTime.parse(b['start_at'] as String).isAfter(DateTime.now()))
         TextButton(onPressed: () async {
           final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-            content: const Text('Cancel this lesson? Paid lessons are refunded in full only if you cancel at least 24 hours before.'),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cancel lesson'))],
+            content: Text(tr('Cancel this lesson? Paid lessons are refunded in full only if you cancel at least 24 hours before.')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep it'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Cancel lesson')))],
           ));
           if (ok != true) return;
           try {
@@ -209,7 +210,7 @@ class BookingCard extends StatelessWidget {
           } catch (e) {
             if (context.mounted) toast(context, errorText(e), error: true);
           }
-        }, child: const Text('Cancel', style: TextStyle(color: Brand.error))),
+        }, child: Text(tr('Cancel'), style: TextStyle(color: Brand.error))),
       ?extra,
     ]));
   }
@@ -221,7 +222,7 @@ class LessonsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('My lessons')),
+      appBar: AppBar(title: Text(tr('My lessons'))),
       body: Loader<List<dynamic>>(
         load: () async => (await api.get('/bookings') as List<dynamic>).where((b) => b['role'] == 'student').toList(),
         builder: (context, list, reload) => RefreshIndicator(

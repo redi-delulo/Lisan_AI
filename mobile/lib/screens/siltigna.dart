@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -14,16 +15,16 @@ class SiltignaScreen extends StatelessWidget {
         length: 4,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('ስልጥኘ · Siltigna'),
-            bottom: const TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
-                tabs: [Tab(text: 'Sounds & spelling'), Tab(text: 'Dictionary'), Tab(text: 'Proverbs'), Tab(text: 'Word cards')]),
+            title: Text(Lang.instance.code == 'am' ? 'ስልጥኛ' : 'ስልጥኘ · ${tr('Siltigna')}'),
+            bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
+                tabs: [Tab(text: tr('Sounds & spelling')), Tab(text: tr('Dictionary')), Tab(text: tr('Proverbs')), Tab(text: tr('Word cards'))]),
           ),
           floatingActionButton: context.read<Session>().can('content:suggest')
-              ? FloatingActionButton.extended(onPressed: () => suggestWord(context), icon: const Icon(Icons.add_comment), label: const Text('Suggest a word'),
+              ? FloatingActionButton.extended(onPressed: () => suggestWord(context), icon: const Icon(Icons.add_comment), label: Text(tr('Suggest a word')),
                   backgroundColor: Brand.orange, foregroundColor: Colors.white)
               : null,
-          body: const TabBarView(children: [_Guide(), _Dictionary(), _EntryList(path: '/siltigna/proverbs?count=10', empty: 'No checked proverbs yet.'),
-            _EntryList(path: '/siltigna/flashcards?count=15', empty: 'No checked words yet.')]),
+          body: TabBarView(children: [const _Guide(), const _Dictionary(), _EntryList(path: '/siltigna/proverbs?count=10', empty: tr('No checked proverbs yet.')),
+            _EntryList(path: '/siltigna/flashcards?count=15', empty: tr('No checked words yet.'))]),
         ),
       );
 }
@@ -34,7 +35,7 @@ class _Guide extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Loader<dynamic>(
-      load: () => api.get('/siltigna/guide'),
+      load: () => api.get('/siltigna/guide?lang=${Lang.instance.code}'),
       builder: (context, g, _) => ListView(padding: const EdgeInsets.all(16), children: [
         Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const H('How Siltigna sounds and is written', size: 16),
@@ -94,7 +95,7 @@ class _DictionaryState extends State<_Dictionary> {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: _q, textInputAction: TextInputAction.search, onSubmitted: (_) => _search(),
-            decoration: InputDecoration(hintText: 'Search in Siltigna, Amharic or English', suffixIcon: IconButton(onPressed: _busy ? null : _search, icon: const Icon(Icons.search)))),
+            decoration: InputDecoration(hintText: tr('Search in Siltigna, Amharic or English'), suffixIcon: IconButton(onPressed: _busy ? null : _search, icon: const Icon(Icons.search)))),
         const SizedBox(height: 12),
         if (_error != null) ErrorBox(_error!),
         if (_results != null && _results!.isEmpty)
@@ -129,12 +130,12 @@ class EntryCard extends StatelessWidget {
   Widget build(BuildContext context) => Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(e['siltigna_text'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if ((e['amharic_text'] as String?)?.isNotEmpty ?? false) Text('አማርኛ: ${e['amharic_text']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-        if ((e['english_text'] as String?)?.isNotEmpty ?? false) Text('English: ${e['english_text']}', style: const TextStyle(color: Brand.textSecondary)),
+        if ((e['english_text'] as String?)?.isNotEmpty ?? false) Text(tr('English: {text}', {'text': e['english_text']}), style: const TextStyle(color: Brand.textSecondary)),
         if ((e['example_siltigna'] as String?)?.isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 6), child: Text('“${e['example_siltigna']}”', style: const TextStyle(fontStyle: FontStyle.italic))),
         const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: Muted('Source: ${e['source_title']}', size: 11)),
-          TextButton(onPressed: () => suggestWord(context, entryId: e['id'] as String), child: const Text('Suggest a correction')),
+          Expanded(child: Muted(tr('Source: {name}', {'name': e['source_title']}), size: 11)),
+          TextButton(onPressed: () => suggestWord(context, entryId: e['id'] as String), child: Text(tr('Suggest a correction'))),
         ]),
       ]));
 }
@@ -151,13 +152,13 @@ Future<void> suggestWord(BuildContext context, {String? entryId}) async {
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         H(entryId == null ? 'Suggest a Siltigna word' : 'Suggest a correction'),
         const SizedBox(height: 10),
-        TextField(controller: silt, maxLength: 500, decoration: const InputDecoration(labelText: 'Siltigna (ስልጥኘ)')),
-        TextField(controller: am, maxLength: 500, decoration: const InputDecoration(labelText: 'Amharic meaning')),
-        TextField(controller: en, maxLength: 500, decoration: const InputDecoration(labelText: 'English meaning (optional)')),
-        TextField(controller: note, maxLength: 1000, maxLines: 2, decoration: const InputDecoration(labelText: 'Note: dialect, example, why (optional)')),
+        TextField(controller: silt, maxLength: 500, decoration: InputDecoration(labelText: tr('Siltigna (ስልጥኘ)'))),
+        TextField(controller: am, maxLength: 500, decoration: InputDecoration(labelText: tr('Amharic meaning'))),
+        TextField(controller: en, maxLength: 500, decoration: InputDecoration(labelText: tr('English meaning (optional)'))),
+        TextField(controller: note, maxLength: 1000, maxLines: 2, decoration: InputDecoration(labelText: tr('Note: dialect, example, why (optional)'))),
         CheckboxListTile(value: agree, onChanged: (v) => set(() => agree = v ?? false), contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('This is my own knowledge, and I agree that Lisan may publish it after a reviewer checks it.', style: TextStyle(fontSize: 13))),
-        FilledButton(onPressed: agree ? () => Navigator.pop(ctx, true) : null, child: const Text('Send')),
+            title: Text(tr('This is my own knowledge, and I agree that Lisan may publish it after a reviewer checks it.'), style: TextStyle(fontSize: 13))),
+        FilledButton(onPressed: agree ? () => Navigator.pop(ctx, true) : null, child: Text(tr('Send'))),
       ])),
     )),
   );

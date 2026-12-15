@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'exams.dart';
+
+/// Subject names arrive from the server in English; listed so the app dictionary includes them.
+const i18nServerTexts = ['Mathematics', 'English', 'Amharic', 'Physics', 'Chemistry', 'Biology', 'Geography', 'History', 'Citizenship / Civics', 'ICT', 'General Science', 'Environmental Science', 'Social Studies'];
 
 class SchoolScreen extends StatelessWidget {
   const SchoolScreen({super.key});
@@ -11,8 +15,8 @@ class SchoolScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ethio School'), actions: [
-        TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen())), icon: const Icon(Icons.assignment_turned_in), label: const Text('Exams')),
+      appBar: AppBar(title: Text(tr('Ethio School')), actions: [
+        TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen())), icon: const Icon(Icons.assignment_turned_in), label: Text(tr('Exams'))),
       ]),
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/school/grades') as List<dynamic>,
@@ -28,9 +32,9 @@ class SchoolScreen extends StatelessWidget {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GradeScreen(number: g['number'] as int, name: g['name'] as String))),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 H('${g['number']}', size: 26),
-                Text(g['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                Text(tr('Grade {n}', {'n': g['number']}), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                 const SizedBox(height: 4),
-                Muted(books == 0 ? 'Coming soon' : '$books book${books == 1 ? '' : 's'}', size: 11),
+                Muted(books == 0 ? tr('Coming soon') : books == 1 ? tr('{n} book', {'n': books}) : tr('{n} books', {'n': books}), size: 11),
               ]),
             );
           },
@@ -55,7 +59,7 @@ class GradeScreen extends StatelessWidget {
             ? const Center(child: Empty('No textbooks yet', 'Books appear here after they are licensed and checked by teachers.', icon: Icons.menu_book_outlined))
             : ListView(padding: const EdgeInsets.all(16), children: [
                 for (final s in subjects) ...[
-                  H('${s['subject']}  ·  ${s['subject_am']}', size: 16),
+                  H(Lang.instance.code == 'am' ? '${s['subject_am']}' : Lang.instance.code == 'ar' ? tr(s['subject'] as String) : '${s['subject']}  ·  ${s['subject_am']}', size: 16),
                   const SizedBox(height: 8),
                   if ((s['textbooks'] as List).isEmpty) const Padding(padding: EdgeInsets.only(bottom: 12), child: Muted('Textbook coming soon', size: 13)),
                   for (final b in s['textbooks'] as List)
@@ -86,13 +90,13 @@ class BookScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Textbook')),
+      appBar: AppBar(title: Text(tr('Textbook'))),
       body: Loader<dynamic>(
         load: () => api.get('/school/textbooks/$id'),
         builder: (context, b, _) => ListView(padding: const EdgeInsets.all(16), children: [
-          Muted('Grade ${b['grade']} · ${b['subject']}', size: 13),
+          Muted('${tr('Grade {n}', {'n': b['grade']})} · ${tr(b['subject'] as String)}', size: 13),
           H(b['title'] as String, size: 20),
-          Muted('Source: ${b['source']}', size: 12),
+          Muted('${tr('Source:')} ${b['source']}', size: 12),
           const SizedBox(height: 14),
           for (final c in b['chapters'] as List)
             Padding(
@@ -104,7 +108,7 @@ class BookScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(c['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (c['start_page'] != null) Muted('Pages ${c['start_page']}–${c['end_page'] ?? '?'}', size: 12),
+                    if (c['start_page'] != null) Muted(tr('Pages {from}–{to}', {'from': c['start_page'], 'to': c['end_page'] ?? '?'}), size: 12),
                   ])),
                   const Icon(Icons.chevron_right),
                 ]),
@@ -156,20 +160,20 @@ class _ChapterScreenState extends State<ChapterScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: Text('${ch['number']}. ${ch['title']}'),
-            bottom: const TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: 'Ask the AI'), Tab(text: 'Lessons'), Tab(text: 'Read')]),
+            bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Ask the AI')), Tab(text: tr('Lessons')), Tab(text: tr('Read the textbook'))]),
           ),
           body: TabBarView(children: [
             ListView(padding: const EdgeInsets.all(16), children: [
               if (s.can('exams:take')) _PracticeButton(chapterId: widget.id),
-              TextField(controller: _q, minLines: 2, maxLines: 4, maxLength: 1000, decoration: const InputDecoration(hintText: 'Ask about this chapter…')),
+              TextField(controller: _q, minLines: 2, maxLines: 4, maxLength: 1000, decoration: InputDecoration(hintText: tr('Ask about this chapter…'))),
               Row(children: [
-                const Muted('Explain in:', size: 13),
+                const Muted('Explain in', size: 13),
                 const SizedBox(width: 8),
                 for (final e in {'en': 'English', 'am': 'አማርኛ', 'ar': 'العربية'}.entries)
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(e.value), selected: _explain == e.key, onSelected: (_) => setState(() => _explain = e.key))),
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(label: Text(e.value), selected: _explain == e.key, onSelected: (_) => setState(() => _explain = e.key))),
               ]),
               const SizedBox(height: 10),
-              FilledButton(onPressed: _asking ? null : _ask, child: _asking ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Ask')),
+              FilledButton(onPressed: _asking ? null : _ask, child: _asking ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Ask'))),
               const SizedBox(height: 12),
               if (_error != null) ErrorBox(_error!),
               if (_answer != null) _AnswerView(_answer!),
@@ -188,7 +192,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
             ListView(padding: const EdgeInsets.all(16), children: [
               for (final p in ch['passages'] as List)
                 Padding(padding: const EdgeInsets.only(bottom: 12), child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (p['page'] != null) Pill('Page ${p['page']}'),
+                  if (p['page'] != null) Pill(tr('Page {n}', {'n': p['page']})),
                   const SizedBox(height: 6),
                   Text(p['text'] as String, style: const TextStyle(height: 1.5)),
                 ]))),
@@ -238,7 +242,7 @@ class _PracticeButton extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 14),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.quiz, color: Brand.orange),
-                label: Text('Practice (${(r['questions'] as int).clamp(0, 5)} questions)'),
+                label: Text(tr('Practice ({n} questions)', {'n': (r['questions'] as int).clamp(0, 5)})),
                 onPressed: () async {
                   try {
                     final att = await api.post('/exams/chapters/$chapterId/practice');

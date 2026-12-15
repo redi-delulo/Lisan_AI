@@ -19,19 +19,23 @@ class Brand {
   static const error = Color(0xFFE53935);
 }
 
+/// Bundled fonts for Ethiopic and Arabic letters. Button and app bar styles do not inherit the theme's
+/// fallback, so they name it too.
+const _fallback = ['NotoSansEthiopic', 'NotoSansArabic'];
+
 ThemeData lisanTheme() {
   // Bundled Noto fonts are the fallback for Ethiopic (Amharic, Siltigna) and Arabic letters.
-  final base = ThemeData(useMaterial3: true, fontFamilyFallback: const ['NotoSansEthiopic', 'NotoSansArabic'],
+  final base = ThemeData(useMaterial3: true, fontFamilyFallback: _fallback,
       colorScheme: ColorScheme.fromSeed(seedColor: Brand.orange, primary: Brand.orange, secondary: Brand.navy));
   return base.copyWith(
     scaffoldBackgroundColor: Brand.softBlue,
     appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Brand.navy, elevation: 0, centerTitle: false,
-        titleTextStyle: TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w900, fontFamilyFallback: ['NotoSansEthiopic', 'NotoSansArabic'])),
+        titleTextStyle: TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w900, fontFamilyFallback: _fallback)),
     textTheme: base.textTheme.apply(bodyColor: Brand.navy, displayColor: Brand.navy),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: Brand.orange, foregroundColor: Colors.white,
-        minimumSize: const Size(48, 48), textStyle: const TextStyle(fontWeight: FontWeight.w800), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+        minimumSize: const Size(48, 48), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontFamilyFallback: _fallback), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: Brand.navy, minimumSize: const Size(48, 44),
-        side: const BorderSide(color: Brand.border), textStyle: const TextStyle(fontWeight: FontWeight.w800), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+        side: const BorderSide(color: Brand.border), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontFamilyFallback: _fallback), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
     inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Brand.border)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Brand.border))),
     cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero,

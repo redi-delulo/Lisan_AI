@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'i18n.dart';
 import 'session.dart';
 import 'ui.dart';
 
@@ -54,9 +55,9 @@ Future<bool> changePhoto(BuildContext context, {required String uploadPath, requ
     builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Padding(padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
           child: Muted('Only you, a linked parent and Lisan support can see this photo. We keep a small square copy without hidden details such as location.', size: 12)),
-      ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take a photo'), onTap: () => Navigator.pop(ctx, 'camera')),
-      ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(ctx, 'gallery')),
-      if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline, color: Brand.error), title: const Text('Remove photo'), onTap: () => Navigator.pop(ctx, 'remove')),
+      ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tr('Take a photo')), onTap: () => Navigator.pop(ctx, 'camera')),
+      ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr('Choose from gallery')), onTap: () => Navigator.pop(ctx, 'gallery')),
+      if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline, color: Brand.error), title: Text(tr('Remove photo')), onTap: () => Navigator.pop(ctx, 'remove')),
     ])),
   );
   if (choice == null || !context.mounted) return false;
@@ -69,7 +70,7 @@ Future<bool> changePhoto(BuildContext context, {required String uploadPath, requ
       if (file == null) return false;
       await api.putFile(uploadPath, await file.readAsBytes(), file.name);
     }
-    if (context.mounted) toast(context, choice == 'remove' ? 'Photo removed.' : 'Photo saved.');
+    if (context.mounted) toast(context, choice == 'remove' ? tr('Photo removed.') : tr('Photo saved.'));
     return true;
   } catch (e) {
     if (context.mounted) toast(context, errorText(e), error: true);

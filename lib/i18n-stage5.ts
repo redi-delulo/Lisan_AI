@@ -42,7 +42,7 @@ export const am5: Record<string, string> = {
   "Siltigna dictionary and proverbs": "የስልጥኛ መዝገበ ቃላትና ምሳሌያዊ አነጋገሮች",
   "Book verified human tutors (lessons paid separately)": "የተረጋገጡ የሰው አስጠኚዎችን ይያዙ (ትምህርቶች ለብቻ ይከፈላሉ)",
   // Reading settings
-  "Reading: fonts and text size": "ንባብ፦ ፊደሎችና የጽሑፍ መጠን", "Amharic and Siltigna font": "የአማርኛና የስልጥኛ ፊደል", "Arabic font": "የዓረብኛ ፊደል",
+  "Reading: fonts and text size": "ንባብ፦ ፊደሎችና የጽሑፍ መጠን", "Amharic and Siltigna font": "የአማርኛና የስልጥኛ ፊደል", "Arabic font": "የዐረብኛ ፊደል",
   "Text size": "የጽሑፍ መጠን", "Preview": "ቅድመ እይታ", "English text stays in Inter.": "የእንግሊዝኛ ጽሑፍ በInter ፊደል ይቀራል።",
   "Clear and modern (default)": "ግልጽና ዘመናዊ (ነባሪ)", "Book style with small strokes": "ትናንሽ ጭረቶች ያሉት የመጽሐፍ ዓይነት",
   "Traditional style, like printed books": "ባህላዊ ዓይነት፣ እንደ ታተሙ መጻሕፍት", "Rounded and friendly": "ክብና ተግባቢ",

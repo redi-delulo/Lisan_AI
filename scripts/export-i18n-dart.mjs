@@ -29,14 +29,14 @@ const dicts = { am: dict("am"), ar: dict("ar") }
 const files = []
 const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : p.endsWith(".dart") && !p.endsWith("i18n_data.dart") && files.push(p) })
 walk("mobile/lib")
-// Fully translated screens: the English given to the shared widgets that translate their own text
-// (H, Muted, Pill, Empty, ErrorBox, toast in ui.dart) must be in the dictionary too.
-const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart"]
-const STR = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`
-const WIDGET_TEXT = [new RegExp(String.raw`\b(?:H|Muted|Pill|ErrorBox)\(\s*` + STR, "g"), new RegExp(String.raw`\bEmpty\(\s*` + STR + String.raw`\s*,\s*` + STR, "g"), new RegExp(String.raw`\btoast\(\s*\w+\s*,\s*` + STR, "g")]
 const undart = (s) => s.replace(/\\(.)/g, (_, c) => ({ n: "\n", t: "\t" })[c] ?? c)
 const used = new Map()
 let problems = 0
+// Fully translated screens: the English given to the shared widgets that translate their own text
+// (H, Muted, Pill, Empty, ErrorBox, toast in ui.dart) must be in the dictionary too.
+const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart", "screens/school.dart", "screens/exams.dart", "screens/tutors.dart", "screens/progress.dart", "screens/competitions.dart", "screens/siltigna.dart", "screens/listening.dart", "photo.dart"]
+const STR = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`
+const WIDGET_TEXT = [new RegExp(String.raw`\b(?:H|Muted|Pill|ErrorBox)\(\s*` + STR, "g"), new RegExp(String.raw`\bEmpty\(\s*` + STR + String.raw`\s*,\s*` + STR, "g"), new RegExp(String.raw`\btoast\(\s*\w+\s*,\s*` + STR, "g")]
 for (const f of files) {
   const code = readFileSync(f, "utf8")
   for (const m of code.matchAll(/\btr\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) {
@@ -44,14 +44,30 @@ for (const f of files) {
     if (/(^|[^\\])\$/.test(raw)) { problems++; console.log(`uses $ inside tr() (use {name} instead): ${raw}  (${f})`); continue }
     used.set(undart(raw), f)
   }
+  // Texts that come from the server in English, listed in a Dart `const i18nServerTexts = [...]`.
+  for (const block of code.matchAll(/const i18nServerTexts = \[([\s\S]*?)\];/g))
+    for (const m of block[1].matchAll(new RegExp(STR, "g"))) used.set(undart(m[1] ?? m[2]), f)
   if (TRANSLATED.some((n) => f.replaceAll("\\", "/").endsWith("/" + n))) {
     for (const re of WIDGET_TEXT) for (const m of code.matchAll(re)) {
       for (const raw of m.slice(1).filter((x) => x !== undefined)) {
-        if (/(^|[^\\])\$/.test(raw)) { problems++; console.log(`text with $ given to a translating widget (use tr('… {name}', {...})): ${raw}  (${f})`); continue }
-        used.set(undart(raw), f)
+        if (!/(^|[^\\])\$/.test(raw)) { used.set(undart(raw), f); continue }
+        // An interpolated text: look at the whole literal; fine if only data and tr(...) parts are inside.
+        const start = m.index + m[0].length - raw.length - 2
+        if (/[A-Za-z]{2,}/.test(literalText(code, start))) { problems++; console.log(`English inside an interpolated text given to a translating widget (use tr('… {name}', {...})): ${raw.slice(0, 60)}  (${f})`) }
       }
     }
   }
+}
+// The text of the Dart string literal starting at `i` (a quote), without its ${...} parts.
+function literalText(code, i) {
+  const q = code[i]; let out = ""; i++
+  while (i < code.length && code[i] !== q) {
+    if (code[i] === "\\") { out += code[i + 1]; i += 2; continue }
+    if (code[i] === "$" && code[i + 1] === "{") { let depth = 1; i += 2; while (i < code.length && depth) { if (code[i] === "{") depth++; else if (code[i] === "}") depth--; i++ } continue }
+    if (code[i] === "$") { i++; while (/\w/.test(code[i])) i++; continue }
+    out += code[i]; i++
+  }
+  return out
 }
 for (const [text, f] of used) {
   const gaps = ["am", "ar"].filter((l) => !(text in dicts[l]))

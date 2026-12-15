@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc16 — Mobile app in Amharic and Arabic, stage 2: the whole app (2026-12-15)
+
+- Translated the rest of the app: School (grades, subjects with the curriculum's Amharic names, textbooks, chapters, Ask the AI, chapter practice), exams (list, timer, taking, results and explanations), tutors and lessons (profile, booking, status, paying), progress (report, streak, badges), competitions, Siltigna, listening and profile photos.
+- The Siltigna guide comes in the app language (`?lang=`), and listening explanations follow the app language.
+- Badge names and school subjects from the server are translated.
+- Fixes: Arabic text on buttons showed as empty boxes (button styles did not get the bundled fonts); competition dates use the app's date format; lesson length chips read "60 دقيقة · 400 بِر" instead of mixing English.
+- One Amharic spelling for "Arabic" everywhere: ዐረብኛ.
+- Tests: app 15/15 (2 new); app in a browser: Arabic school and tutors 3/3, languages 8/8, English 6/6.
+
 ## 1.0.0-rc15 — Mobile app in Amharic and Arabic, stage 1 (2026-12-15)
 
 - New in the app: choose English, አማርኛ or العربية (globe on the welcome screen, "App language" card on Profile). The choice is kept on the phone; without a choice the app follows the account's "I speak" language. Arabic is right to left.

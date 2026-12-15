@@ -294,4 +294,34 @@ void main() {
     expect(find.text('App language'), findsOneWidget); // still on Profile after the rebuild
     expect(await const FlutterSecureStorage().read(key: 'lisan_lang'), 'en');
   });
+
+  testWidgets('Amharic: Siltigna asks the server for the Amharic guide; tabs in Amharic', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    Lang.instance.code = 'am';
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: SiltignaScreen())));
+    await tester.pumpAndSettle();
+    expect(seen.any((r) => r.url.path == '/api/v1/siltigna/guide' && r.url.queryParameters['lang'] == 'am'), isTrue);
+    expect(find.text('ድምፆችና አጻጻፍ'), findsOneWidget);
+    expect(find.text('መዝገበ ቃላት'), findsOneWidget);
+    expect(find.text('ስልጥኛ እንዴት እንደሚነበብና እንደሚጻፍ'), findsOneWidget);
+  });
+
+  testWidgets('Arabic: competitions and badges show translated labels and server texts', (tester) async {
+    final session = Session(Api(client: fakeBackend([])));
+    await session.api.login('sara@example.com', 'right-password');
+    await session.start();
+    Lang.instance.code = 'ar';
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: CompetitionsScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('المسابقات'), findsOneWidget);
+    expect(find.textContaining('الرياضيات · الصفوف 6–8'), findsOneWidget);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session,
+        child: MaterialApp(home: Scaffold(body: ListView(children: [AchievementsCard(load: () => session.api.get('/achievements/me'))])))));
+    await tester.pumpAndSettle();
+    expect(find.text('سلسلة 3 أيام'), findsWidgets); // badge title from the server, translated
+    expect(find.text('الشارات · 1 من 2'), findsOneWidget);
+  });
 }

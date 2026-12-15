@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -19,7 +20,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Exam practice')),
+      appBar: AppBar(title: Text(tr('Exam practice'))),
       body: Loader<List<dynamic>>(
         key: ValueKey(_v),
         load: () async => await api.get('/exams/assessments') as List<dynamic>,
@@ -33,23 +34,23 @@ class _ExamsScreenState extends State<ExamsScreen> {
                   final c = list[i];
                   final limit = c['time_limit_minutes'];
                   return Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Muted('Grade ${c['grade']} · ${c['subject']} · ${c['kind'] == 'mock_exam' ? 'Mock exam' : 'Quiz'}', size: 12),
+                    Muted('${tr('Grade {n}', {'n': c['grade']})} · ${tr(c['subject'] as String)} · ${c['kind'] == 'mock_exam' ? tr('Mock exam') : tr('Quiz')}', size: 12),
                     H(c['title'] as String, size: 16),
                     const SizedBox(height: 6),
                     Wrap(spacing: 6, runSpacing: 6, children: [
-                      Pill('${c['questions']} questions'),
-                      Pill(limit == null ? 'No time limit' : '$limit min'),
-                      Pill('Pass ${c['pass_percent']}%'),
-                      if (c['best_percent'] != null) Pill('Best ${c['best_percent']}%', color: Brand.green, bg: const Color(0xFFE8F5E9)),
+                      Pill(tr('{n} questions', {'n': c['questions']})),
+                      Pill(limit == null ? tr('No time limit') : tr('{n} min', {'n': limit})),
+                      Pill(tr('Pass: {n}%', {'n': c['pass_percent']})),
+                      if (c['best_percent'] != null) Pill(tr('Best: {n}%', {'n': c['best_percent']}), color: Brand.green, bg: const Color(0xFFE8F5E9)),
                     ]),
                     const SizedBox(height: 10),
                     SizedBox(width: double.infinity, child: FilledButton(
                       onPressed: () async {
                         if (c['in_progress_attempt_id'] == null && limit != null) {
                           final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-                            title: const Text('Start the timer?'),
-                            content: Text('This exam has a $limit-minute timer. It keeps running even if you leave the app.'),
-                            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start'))],
+                            title: Text(tr('Start the timer?')),
+                            content: Text(tr('This exam has a {n}-minute timer. It starts now and keeps running even if you leave. Start?', {'n': limit})),
+                            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Not now'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Start')))],
                           ));
                           if (ok != true) return;
                         }
@@ -62,7 +63,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
                           if (context.mounted) toast(context, errorText(e), error: true);
                         }
                       },
-                      child: Text(c['in_progress_attempt_id'] != null ? 'Continue' : (c['attempts'] as int) > 0 ? 'Try again' : 'Start'),
+                      child: Text(c['in_progress_attempt_id'] != null ? tr('Continue') : (c['attempts'] as int) > 0 ? tr('Try again') : tr('Start')),
                     )),
                   ]));
                 },
@@ -185,17 +186,17 @@ class _AttemptScreenState extends State<AttemptScreen> {
               color: Colors.white,
               padding: const EdgeInsets.all(12),
               child: SafeArea(top: false, child: Row(children: [
-                Expanded(child: Muted('${qs.length - unanswered}/${qs.length} answered · saved automatically', size: 13)),
+                Expanded(child: Muted(tr('{n}/{total} answered · saved automatically', {'n': qs.length - unanswered, 'total': qs.length}), size: 13)),
                 FilledButton(onPressed: _submitting ? null : () async {
                   if (unanswered > 0) {
                     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-                      content: Text('$unanswered question(s) have no answer. Submit anyway?'),
-                      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep going')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
+                      content: Text(tr('{n} question(s) have no answer. Submit anyway?', {'n': unanswered})),
+                      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep going'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Submit')))],
                     ));
                     if (ok != true) return;
                   }
                   _submit();
-                }, child: const Text('Submit')),
+                }, child: Text(tr('Submit'))),
               ])),
             ),
     );
@@ -222,14 +223,14 @@ class _AttemptScreenState extends State<AttemptScreen> {
       Text('$n. ${q['stem']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
       if (q['kind'] == 'single_choice')
         for (var i = 0; i < (q['options'] as List).length; i++) choice('${String.fromCharCode(65 + i)}.  ${q['options'][i]}', val?['index'] == i, () => _save(id, {'index': i})),
-      if (q['kind'] == 'true_false') ...[choice('True', val?['value'] == true, () => _save(id, {'value': true})), choice('False', val?['value'] == false, () => _save(id, {'value': false}))],
+      if (q['kind'] == 'true_false') ...[choice(tr('True'), val?['value'] == true, () => _save(id, {'value': true})), choice(tr('False'), val?['value'] == false, () => _save(id, {'value': false}))],
       if (q['kind'] == 'short_answer')
         Padding(padding: const EdgeInsets.only(top: 8), child: Focus(
           onFocusChange: (f) {
             final t = _text[id]!.text.trim();
             if (!f && t.isNotEmpty && t != val?['text']) _save(id, {'text': t});
           },
-          child: TextField(controller: _text[id], enabled: !_closed, maxLength: 300, decoration: const InputDecoration(hintText: 'Type your answer', counterText: '')),
+          child: TextField(controller: _text[id], enabled: !_closed, maxLength: 300, decoration: InputDecoration(hintText: tr('Type your answer'), counterText: '')),
         )),
       if (_closed && !q.containsKey('is_correct'))
         const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Marks for each question appear when the competition ends.', size: 12)),
@@ -240,10 +241,10 @@ class _AttemptScreenState extends State<AttemptScreen> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: q['is_correct'] == true ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(10)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(q['is_correct'] == true ? '✓ Correct' : q['response'] == null ? 'No answer' : '✗ Not correct${q['correct_answer'] != null ? ' — correct answer: ${q['correct_answer']}' : ''}',
+            Text(q['is_correct'] == true ? '✓ ${tr('Correct')}' : q['response'] == null ? tr('No answer') : '✗ ${tr('Not correct')}${q['correct_answer'] != null ? ' — ${tr('correct answer:')} ${q['correct_answer']}' : ''}',
                 style: const TextStyle(fontWeight: FontWeight.w900)),
             if ((q['explanation'] as String?)?.isNotEmpty ?? false) Text(q['explanation'] as String),
-            if (q['source_page'] != null) Muted('See the textbook, page ${q['source_page']}.', size: 12),
+            if (q['source_page'] != null) Muted(tr('See the textbook, page {n}.', {'n': q['source_page']}), size: 12),
           ]),
         ),
       ],
@@ -262,7 +263,7 @@ class _Result extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             H('${a['score']}/${a['max_score']}  (${a['percent']}%)', size: 22),
-            Muted(a['status'] == 'expired' ? 'Time ran out — your saved answers were marked.' : a['passed'] == true ? 'You passed. Well done!' : a['passed'] == false ? 'Not passed yet. Read the explanations and try again.' : 'Read the explanations below.', size: 13),
+            Muted(a['status'] == 'expired' ? tr('Time ran out — your saved answers were marked.') : a['passed'] == true ? tr('You passed. Well done!') : a['passed'] == false ? tr('Not passed yet. Read the explanations below and try again.') : tr('Read the explanations below to learn from each question.'), size: 13),
           ])),
         ])),
       );
