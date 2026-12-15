@@ -12,7 +12,7 @@ export function LanguageSwitcher({ light = false, compact = false, className }: 
   if (compact) {
     // Phones: a globe button; the real (invisible) select on top keeps the native picker and screen-reader support.
     return (
-      <label className={cn("relative grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]", className)} title={t("Language")}>
+      <label className={cn("relative grid h-11 w-11 place-items-center rounded-full", light ? "text-white hover:bg-white/10" : "text-[var(--navy)]", className)} title={t("Language")}>
         <Globe aria-hidden className="h-6 w-6" />
         <span className="sr-only">{t("Language")}</span>
         <select value={locale} onChange={(e) => { if (isLocale(e.target.value)) setLocale(e.target.value) }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">

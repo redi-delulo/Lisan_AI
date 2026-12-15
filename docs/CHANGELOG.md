@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc17 — Amharic and Arabic, stage 6: tutor tools and review screens (2026-12-15)
+
+- Translated Teach on Lisan (application, private documents, weekly times with Amharic and Arabic weekday names), Earnings (amounts in ብር / بِر, payout account, payouts, statuses), Siltigna review (queue, statuses, edit fields, suggestions, sources and licences) and Tutor verification.
+- Top menu: on screens narrower than 1280 px the language picker becomes a globe button; in Amharic and Arabic the menu shows the logo mark without the name, so the longer labels never overlap or wrap. Sign-in and sign-up buttons no longer wrap.
+- Coverage check: 718 texts, 0 missing.
+- Tests: browser 8/8 (stage 6: Amharic tutor on a phone, Arabic reviewer and admin); older tests still pass (Siltigna 12/12, tutors 18/18, lessons 13/13, pricing 9/9, account 7/7, Ethio School 14/14, exams 15/15, main 14/14, translations 10/10, 12/12, 16/16).
+
 ## 1.0.0-rc16 — Mobile app in Amharic and Arabic, stage 2: the whole app (2026-12-15)
 
 - Translated the rest of the app: School (grades, subjects with the curriculum's Amharic names, textbooks, chapters, Ask the AI, chapter practice), exams (list, timer, taking, results and explanations), tutors and lessons (profile, booking, status, paying), progress (report, streak, badges), competitions, Siltigna, listening and profile photos.

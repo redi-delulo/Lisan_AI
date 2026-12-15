@@ -43,7 +43,10 @@ text without both translations fails the build.
 | Help Center content | Kept as data in `lib/help-content.ts`, `help-content-am.ts`, `help-content-ar.ts`. `npm run i18n:check` fails if the three do not have the same sections, blocks and items. Practice example sentences stay in the language being practised |
 | Plan names, descriptions and features | Come from the database. The default texts are translated; texts an administrator changes show in English until they are added to the dictionary |
 | Siltigna sounds guide | Served by the backend in English, Amharic or Arabic (`/siltigna/guide?lang=am`). Ethiopic examples and transcriptions are never translated. Same CC BY-SA 4.0 attribution |
-| Admin and staff screens (Admin, Content, Review, Finance, Tutor checks, exam writing), tutor tools (Teach, Earnings), Privacy and Terms | English for now. Privacy and Terms need a lawyer-checked translation |
+| Tutor tools: Teach (application, documents, weekly times) and Earnings (payout account, payouts) | Done (stage 6) |
+| Staff: Siltigna review (queue, suggestions, sources and licences) and Tutor verification | Done (stage 6) |
+| Admin, Content, Finance, exam writing, AI settings | English for now — next stage |
+| Privacy and Terms | English. They need a lawyer-checked translation |
 | Mobile app: language choice (globe on the welcome screen, "App language" on Profile), tabs, welcome, sign in, sign up, Home, AI tutor list and chat (microphone, feedback, report), Profile, Family list, delete account | Done (mobile stage 1). Arabic is right to left |
 | Mobile app: School (grades, subjects, textbooks, chapters, Ask the AI, chapter practice), exams (list, timer, taking, results), tutors and lessons (booking, paying, status), progress (report, streak, badges), competitions, Siltigna (guide in the app language, dictionary, proverbs, word cards, suggestions), listening, profile photo | Done (mobile stage 2) |
 

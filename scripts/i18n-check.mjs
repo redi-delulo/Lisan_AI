@@ -8,7 +8,7 @@ const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSy
 walk("components")
 // Screens that are fully translated: plain English given to shared components (EmptyState title/text, ErrorState
 // message, Field label/hint, ...) is translated inside those components, so it must be in the dictionary too.
-const TRANSLATED = ["shell.tsx", "home.tsx", "auth.tsx", "chat.tsx", "practice.tsx", "school.tsx", "exams.tsx", "mic-button.tsx", "listen-button.tsx", "language-tutor.tsx", "tutors.tsx", "bookings.tsx", "family.tsx", "delete-account.tsx", "report-button.tsx", "achievements.tsx", "progress.tsx", "competitions.tsx", "siltigna.tsx", "help.tsx", "pricing.tsx", "reading-prefs.tsx", "security.tsx"]
+const TRANSLATED = ["shell.tsx", "home.tsx", "auth.tsx", "chat.tsx", "practice.tsx", "school.tsx", "exams.tsx", "mic-button.tsx", "listen-button.tsx", "language-tutor.tsx", "tutors.tsx", "bookings.tsx", "family.tsx", "delete-account.tsx", "report-button.tsx", "achievements.tsx", "progress.tsx", "competitions.tsx", "siltigna.tsx", "help.tsx", "pricing.tsx", "reading-prefs.tsx", "security.tsx", "teach.tsx", "earnings.tsx", "review.tsx", "tutor-verification.tsx"]
 const used = new Map()
 for (const f of files) {
   const src = readFileSync(f, "utf8")
@@ -18,7 +18,7 @@ for (const f of files) {
     for (const m of src.matchAll(/\b(?:title|text|message)=\{[^}]*?\?\s*"([^"]+)"\s*:\s*"([^"]+)"/g)) { used.set(m[1], f); used.set(m[2], f) }
   }
 }
-const dictSrc = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts"].map((p) => { try { return readFileSync(p, "utf8") } catch { return "" } }).join("\n")
+const dictSrc = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts"].map((p) => { try { return readFileSync(p, "utf8") } catch { return "" } }).join("\n")
 const keysOf = (name) => {
   const set = new Set()
   for (const block of dictSrc.split(/\n(?:export )?const /).filter((b) => b.startsWith(name))) {
@@ -26,8 +26,8 @@ const keysOf = (name) => {
   }
   return set
 }
-const am = new Set([...keysOf("am:"), ...keysOf("am2"), ...keysOf("am3"), ...keysOf("am4"), ...keysOf("am5")])
-const ar = new Set([...keysOf("ar:"), ...keysOf("ar2"), ...keysOf("ar3"), ...keysOf("ar4"), ...keysOf("ar5")])
+const am = new Set([...keysOf("am:"), ...keysOf("am2"), ...keysOf("am3"), ...keysOf("am4"), ...keysOf("am5"), ...keysOf("am6")])
+const ar = new Set([...keysOf("ar:"), ...keysOf("ar2"), ...keysOf("ar3"), ...keysOf("ar4"), ...keysOf("ar5"), ...keysOf("ar6")])
 let missing = 0
 for (const [text, file] of used) {
   const gaps = [!am.has(text) && "am", !ar.has(text) && "ar"].filter(Boolean)

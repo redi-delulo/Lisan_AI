@@ -10,7 +10,7 @@ import { ReactNode } from "react"
 import { AlertCircle, ArrowLeft, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
-import { useT } from "@/components/i18n-provider"
+import { useI18n, useT } from "@/components/i18n-provider"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { MfaCodeForm } from "@/components/mfa-code-form"
 import { cn } from "@/lib/utils"
@@ -62,12 +62,13 @@ const mobileNav: Array<{ key: NavKey; href: string; label: string; icon: typeof 
   { key: "profile", href: "/profile", label: "Profile", icon: User },
 ]
 
-export function AppLogo({ centered = false, light = false, compact = false }: { centered?: boolean; light?: boolean; compact?: boolean }) {
-  const t = useT()
+export function AppLogo({ centered = false, light = false, compact = false, wideOnly = false }: { centered?: boolean; light?: boolean; compact?: boolean; wideOnly?: boolean }) {
+  const { locale, t } = useI18n()
   return (
     <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")} aria-label={t("Lisan AI Tutor home")}>
       <img src={assets.logoMark} alt="" className={cn("shrink-0 object-contain", compact ? "h-10 w-10" : "h-12 w-12")} />
-      <span className="min-w-0 leading-none">
+      {/* wideOnly: the name shows only on wide screens, so the menu has room for long Amharic and Arabic labels. */}
+      <span className={cn("min-w-0 leading-none", wideOnly && (locale === "en" ? "hidden xl:block" : "hidden"))}>
         <span className={cn("block truncate font-black tracking-tight", compact ? "text-xl" : "text-2xl", light ? "text-white" : "text-[var(--navy)]")}>
           Lisan <span className="text-[var(--orange)]">AI</span> Tutor
         </span>
@@ -110,8 +111,8 @@ function DesktopNavbar({ active }: { active: NavKey }) {
   const t = useT()
   return (
     <nav className="sticky top-0 z-40 hidden bg-[var(--navy)] text-white shadow-md lg:block" aria-label={t("Main navigation")}>
-      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-6 px-6">
-        <AppLogo light compact />
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 xl:gap-6 xl:px-6">
+        <AppLogo light compact wideOnly />
         <div className="flex items-center gap-1">
           {desktopNav.map((item) => (
             <Link
@@ -119,7 +120,7 @@ function DesktopNavbar({ active }: { active: NavKey }) {
               href={item.href}
               aria-current={active === item.key ? "page" : undefined}
               className={cn(
-                "rounded-full px-4 py-2 text-sm font-bold transition-colors",
+                "whitespace-nowrap rounded-full px-3 py-2 text-sm font-bold transition-colors xl:px-4",
                 active === item.key ? "bg-gradient-to-br from-[var(--orange-light)] to-[var(--orange-dark)] text-white" : "text-white/90 hover:bg-white/10",
               )}
             >
@@ -127,8 +128,10 @@ function DesktopNavbar({ active }: { active: NavKey }) {
             </Link>
           ))}
         </div>
-        <div className="flex min-w-[150px] items-center justify-end gap-3">
-          <LanguageSwitcher light />
+        <div className="flex min-w-[150px] shrink-0 items-center justify-end gap-2 xl:gap-3">
+          {/* Full picker on wide screens; a globe button where the menu is tight (long Amharic/Arabic labels). */}
+          <LanguageSwitcher light className="hidden xl:inline-flex" />
+          <LanguageSwitcher light compact className="xl:hidden" />
           <Link href="/help" aria-label={t("Student Help Center")} title={t("Help")} className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", active === "help" && "bg-white/15")}>
             <CircleHelp className="h-6 w-6" />
           </Link>
@@ -137,15 +140,15 @@ function DesktopNavbar({ active }: { active: NavKey }) {
           ) : user ? (
             <Link href="/profile" className="flex items-center gap-3 rounded-full py-1 ps-1 pe-3 hover:bg-white/10">
               <Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} />
-              <span className="leading-tight">
+              <span className="hidden leading-tight xl:block">
                 <span className="block max-w-[140px] truncate text-sm font-bold">{user.profile.full_name}</span>
                 <span className="block text-xs text-white/70">{t(roleLabel(user.roles))}</span>
               </span>
             </Link>
           ) : (
             <>
-              <Link href="/signin" className="text-sm font-bold text-white hover:underline">{t("Login")}</Link>
-              <Link href="/signup" className="btn-primary inline-flex h-10 min-h-0 items-center px-4 text-sm">{t("Sign Up")}</Link>
+              <Link href="/signin" className="whitespace-nowrap text-sm font-bold text-white hover:underline">{t("Login")}</Link>
+              <Link href="/signup" className="btn-primary inline-flex h-10 min-h-0 items-center whitespace-nowrap px-4 text-sm">{t("Sign Up")}</Link>
             </>
           )}
         </div>
