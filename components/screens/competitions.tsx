@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation"
 import { Calculator, Clock, Code2, FlaskConical, Languages, Medal, Trophy, Users } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, AssessmentInfo, Competition, CompetitionInput, CompetitionResults } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils"
 const ICON = { math: Calculator, science: FlaskConical, english: Languages, coding: Code2, other: Trophy }
 const CATEGORY = { math: "Mathematics", science: "Science", english: "English", coding: "Coding", other: "General" }
 const WHEN = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+const whenIn = (locale: string) => new Intl.DateTimeFormat(locale === "am" ? "am-ET" : locale === "ar" ? "ar" : undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
 const PHASE: Record<string, [string, string]> = {
   open: ["Open now", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
   upcoming: ["Upcoming", "bg-[var(--soft-blue)] text-[var(--navy)]"],
@@ -27,12 +29,14 @@ const PHASE: Record<string, [string, string]> = {
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.")
 
 export function PhaseBadge({ phase }: { phase: string }) {
+  const t = useT()
   const [label, cls] = PHASE[phase] ?? [phase, ""]
-  return <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-black", cls)}>{label}</span>
+  return <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-black", cls)}>{t(label)}</span>
 }
 
 export function CompetitionsScreen() {
   const { user } = useAuth()
+  const t = useT()
   const [list, setList] = useState<Competition[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [results, setResults] = useState<CompetitionResults | null>(null)
@@ -42,12 +46,12 @@ export function CompetitionsScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <header>
-        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><Trophy className="h-8 w-8 text-[var(--orange)]" /> Competitions</h1>
-        <p className="mt-1 font-semibold text-[var(--text-secondary)]">Maths, science, English and coding challenges run by Lisan. One try each, marked on the server, ranked by score and then by time.</p>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><Trophy className="h-8 w-8 text-[var(--orange)]" /> {t("Competitions")}</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Maths, science, English and coding challenges run by Lisan. One try each, marked on the server, ranked by score and then by time.")}</p>
       </header>
       {error && <ErrorState message={error} />}
-      {!list && !error && <LoadingState label="Loading competitions…" />}
-      {list && list.length === 0 && <Card><EmptyState title="No competitions yet" text="When Lisan announces a competition, it appears here. You can register before it starts." /></Card>}
+      {!list && !error && <LoadingState label={t("Loading competitions…")} />}
+      {list && list.length === 0 && <Card><EmptyState title={t("No competitions yet")} text={t("When Lisan announces a competition, it appears here. You can register before it starts.")} /></Card>}
       {list?.map((c) => <CompetitionCard key={c.id} c={c} minor={user.is_minor} onChanged={(n) => setList((l) => l?.map((x) => (x.id === n.id ? n : x)) ?? l)} onResults={setResults} />)}
     </div>
   )
@@ -55,6 +59,8 @@ export function CompetitionsScreen() {
 
 function CompetitionCard({ c, minor, onChanged, onResults }: { c: Competition; minor: boolean; onChanged: (c: Competition) => void; onResults: (r: CompetitionResults) => void }) {
   const router = useRouter()
+  const { locale, t } = useI18n()
+  const when = whenIn(locale)
   const [showName, setShowName] = useState(c.show_name)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -70,15 +76,15 @@ function CompetitionCard({ c, minor, onChanged, onResults }: { c: Competition; m
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--warning-bg)] text-[var(--orange-dark)]"><Icon className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-black text-[var(--navy)]">{c.title}</h2><PhaseBadge phase={c.phase} /></div>
-          <p className="text-sm font-bold text-[var(--text-secondary)]">{CATEGORY[c.category]} · Grades {c.grade_min}–{c.grade_max} · {c.questions} questions{c.time_limit_minutes ? ` · ${c.time_limit_minutes} min` : ""}</p>
+          <p className="text-sm font-bold text-[var(--text-secondary)]">{t(CATEGORY[c.category])} · {t("Grades {a}–{b}", { a: c.grade_min, b: c.grade_max })} · {t("{n} questions", { n: c.questions })}{c.time_limit_minutes ? ` · ${t("{n} min", { n: c.time_limit_minutes })}` : ""}</p>
         </div>
       </div>
       {c.description && <p className="text-sm font-semibold text-[var(--navy)]">{c.description}</p>}
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-[var(--text-secondary)]">
-        <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {WHEN.format(new Date(c.starts_at))} – {WHEN.format(new Date(c.ends_at))}</span>
-        <span className="inline-flex items-center gap-1"><Users className="h-4 w-4" /> {c.entrants} registered</span>
+        <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {when.format(new Date(c.starts_at))} – {when.format(new Date(c.ends_at))}</span>
+        <span className="inline-flex items-center gap-1"><Users className="h-4 w-4" /> {t("{n} registered", { n: c.entrants })}</span>
       </p>
-      {c.rules && <details className="text-sm"><summary className="cursor-pointer font-bold text-[var(--navy)]">Rules</summary><p className="mt-1 whitespace-pre-line font-semibold text-[var(--text-secondary)]">{c.rules}</p></details>}
+      {c.rules && <details className="text-sm"><summary className="cursor-pointer font-bold text-[var(--navy)]">{t("Rules")}</summary><p className="mt-1 whitespace-pre-line font-semibold text-[var(--text-secondary)]">{c.rules}</p></details>}
       {error && <p role="alert" className="text-sm font-bold text-[var(--error)]">{error}</p>}
       {c.phase !== "cancelled" && (
         <div className="flex flex-wrap items-center gap-3">
@@ -87,46 +93,47 @@ function CompetitionCard({ c, minor, onChanged, onResults }: { c: Competition; m
               {!minor && (
                 <label className="flex items-center gap-2 text-sm font-semibold text-[var(--navy)]">
                   <input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} className="h-4 w-4 accent-[var(--orange)]" />
-                  Show my name on the results (e.g. “Sara A.”)
+                  {t("Show my name on the results (e.g. “Sara A.”)")}
                 </label>
               )}
-              <button type="button" disabled={busy} className="btn-primary px-5" onClick={() => run(async () => onChanged(await api.registerCompetition(c.id, showName)))}>Register</button>
+              <button type="button" disabled={busy} className="btn-primary px-5" onClick={() => run(async () => onChanged(await api.registerCompetition(c.id, showName)))}>{t("Register")}</button>
             </>
           )}
-          {c.registered && !finished && c.phase === "upcoming" && <SuccessState message="You are registered. Come back when it opens." />}
+          {c.registered && !finished && c.phase === "upcoming" && <SuccessState message={t("You are registered. Come back when it opens.")} />}
           {c.registered && !finished && c.phase === "open" && (
             <button type="button" disabled={busy} className="btn-primary px-5" onClick={() => run(async () => { const a = await api.startCompetition(c.id); router.push(`/exams?attempt=${a.id}`) })}>
-              {c.my_attempt_id ? "Continue" : "Start now"}
+              {c.my_attempt_id ? t("Continue") : t("Start now")}
             </button>
           )}
-          {finished && <p className="text-sm font-bold text-[var(--green-dark)]">You have taken this competition.{c.phase !== "closed" ? " Answers and results come after it ends." : ""}</p>}
+          {finished && <p className="text-sm font-bold text-[var(--green-dark)]">{t("You have taken this competition.")}{c.phase !== "closed" ? ` ${t("Answers and results come after it ends.")}` : ""}</p>}
           {c.phase === "closed" && (c.results_published
-            ? <button type="button" disabled={busy} className="btn-secondary px-5" onClick={() => run(async () => onResults(await api.competitionResults(c.id)))}><Medal className="mr-1 inline h-4 w-4" /> See results</button>
-            : <p className="text-sm font-semibold text-[var(--text-secondary)]">Results will be published soon.</p>)}
+            ? <button type="button" disabled={busy} className="btn-secondary px-5" onClick={() => run(async () => onResults(await api.competitionResults(c.id)))}><Medal className="me-1 inline h-4 w-4" /> {t("See results")}</button>
+            : <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Results will be published soon.")}</p>)}
         </div>
       )}
-      {minor && !c.registered && <p className="text-xs font-semibold text-[var(--text-muted)]">For your safety, children are never shown by name on results.</p>}
+      {minor && !c.registered && <p className="text-xs font-semibold text-[var(--text-muted)]">{t("For your safety, children are never shown by name on results.")}</p>}
     </Card>
   )
 }
 
 function ResultsView({ r, onBack }: { r: CompetitionResults; onBack: () => void }) {
+  const t = useT()
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <button type="button" onClick={onBack} className="font-bold text-[var(--navy)]">← All competitions</button>
-      <h1 className="text-2xl font-black text-[var(--navy)]">{r.competition.title} — results</h1>
-      <p className="font-semibold text-[var(--text-secondary)]">{r.participants} took part. Ranked by score, then by time taken.</p>
-      {r.my_row && <Card className="bg-[var(--warning-bg)]"><p className="text-lg font-black text-[var(--navy)]">Your place: {r.my_row.rank} of {r.participants} · {r.my_row.score}/{r.my_row.max_score} ({r.my_row.percent}%)</p></Card>}
+      <button type="button" onClick={onBack} className="font-bold text-[var(--navy)]"><span aria-hidden className="inline-block rtl:rotate-180">←</span> {t("All competitions")}</button>
+      <h1 className="text-2xl font-black text-[var(--navy)]">{t("{title} — results", { title: r.competition.title })}</h1>
+      <p className="font-semibold text-[var(--text-secondary)]">{t("{n} took part. Ranked by score, then by time taken.", { n: r.participants })}</p>
+      {r.my_row && <Card className="bg-[var(--warning-bg)]"><p className="text-lg font-black text-[var(--navy)]">{t("Your place: {rank} of {n}", { rank: r.my_row.rank, n: r.participants })} · {r.my_row.score}/{r.my_row.max_score} ({r.my_row.percent}%)</p></Card>}
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-[var(--border)] text-left text-xs uppercase text-[var(--text-secondary)]"><th className="p-3">#</th><th className="p-3">Name</th><th className="p-3">Score</th><th className="p-3">Time</th></tr></thead>
+          <thead><tr className="border-b border-[var(--border)] text-start text-xs uppercase text-[var(--text-secondary)]"><th className="p-3">#</th><th className="p-3">{t("Name")}</th><th className="p-3">{t("Score")}</th><th className="p-3">{t("Time")}</th></tr></thead>
           <tbody>
             {r.rows.map((row, i) => (
               <tr key={i} className={cn("border-b border-[var(--border)] last:border-0", row.is_me && "bg-[var(--warning-bg)] font-black")}>
                 <td className="p-3 font-black text-[var(--navy)]">{row.rank <= 3 ? ["🥇", "🥈", "🥉"][row.rank - 1] : row.rank}</td>
-                <td className="p-3 font-bold text-[var(--navy)]">{row.name}{row.is_me ? " (you)" : ""}</td>
+                <td className="p-3 font-bold text-[var(--navy)]">{row.name}{row.is_me ? ` ${t("(you)")}` : ""}</td>
                 <td className="p-3 font-bold">{row.score}/{row.max_score}</td>
-                <td className="p-3 font-semibold text-[var(--text-secondary)]">{row.minutes} min</td>
+                <td className="p-3 font-semibold text-[var(--text-secondary)]">{t("{n} min", { n: row.minutes })}</td>
               </tr>
             ))}
           </tbody>

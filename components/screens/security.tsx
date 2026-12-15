@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react"
 import { ShieldCheck } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useT } from "@/components/i18n-provider"
 import { Field, SubmitButton } from "@/components/screens/auth"
 import { Card, ErrorState, SuccessState } from "@/components/shell"
 import { api, ApiError } from "@/lib/api"
@@ -13,6 +14,7 @@ const STAFF_ROLES = ["support_agent", "finance_admin", "school_admin", "platform
 
 export function SecurityCard() {
   const { user, refresh } = useAuth()
+  const t = useT()
   const [setup, setSetup] = useState<{ secret: string; qr_svg_data_uri: string } | null>(null)
   const [codes, setCodes] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -64,44 +66,44 @@ export function SecurityCard() {
 
   return (
     <Card className="space-y-4">
-      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> 2-step verification</h2>
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> {t("2-step verification")}</h2>
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       {codes && (
         <div className="rounded-xl border border-green-200 bg-[var(--success-bg)] p-4">
-          <p className="font-black text-[var(--green-dark)]">2-step verification is on. Save these recovery codes now.</p>
-          <p className="text-sm font-semibold text-[var(--navy)]">Each code works once if you lose your phone. They will not be shown again.</p>
+          <p className="font-black text-[var(--green-dark)]">{t("2-step verification is on. Save these recovery codes now.")}</p>
+          <p className="text-sm font-semibold text-[var(--navy)]">{t("Each code works once if you lose your phone. They will not be shown again.")}</p>
           <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-sm font-bold text-[var(--navy)]">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
       {user.mfa_enabled && !codes && (
         staff ? (
-          <p className="text-sm font-semibold text-[var(--text-secondary)]">On. Staff accounts must keep 2-step verification on.</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("On. Staff accounts must keep 2-step verification on.")}</p>
         ) : (
           <form onSubmit={disable} className="space-y-3">
-            <p className="text-sm font-semibold text-[var(--text-secondary)]">On. To turn it off, enter your password and a current code.</p>
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("On. To turn it off, enter your password and a current code.")}</p>
             <Field label="Password" name="password" type="password" autoComplete="current-password" required />
             <Field label="Code from your app" name="code" inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} />
-            <SubmitButton busy={busy}>Turn off</SubmitButton>
+            <SubmitButton busy={busy}>{t("Turn off")}</SubmitButton>
           </form>
         )
       )}
       {!user.mfa_enabled && !setup && (
         <>
           <p className="text-sm font-semibold text-[var(--text-secondary)]">
-            {staff ? "Required for admin tools. " : "Recommended for parents. "}Sign-in will also ask for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…).
+            {staff ? t("Required for admin tools.") : t("Recommended for parents.")} {t("Sign-in will also ask for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…).")}
           </p>
-          <button type="button" onClick={start} className="btn-primary w-full">Turn on 2-step verification</button>
+          <button type="button" onClick={start} className="btn-primary w-full">{t("Turn on 2-step verification")}</button>
         </>
       )}
       {setup && (
         <form onSubmit={enable} className="space-y-3">
-          <p className="text-sm font-semibold text-[var(--navy)]">1. Scan this QR code with your authenticator app.</p>
-          <img src={setup.qr_svg_data_uri} alt="QR code for your authenticator app" className="mx-auto h-48 w-48 rounded-xl border border-[var(--border)] bg-white p-2" />
-          <p className="break-all text-center text-xs font-semibold text-[var(--text-secondary)]">Can't scan? Enter this key: <span className="font-mono font-bold text-[var(--navy)]">{setup.secret}</span></p>
-          <p className="text-sm font-semibold text-[var(--navy)]">2. Enter the 6-digit code the app shows.</p>
+          <p className="text-sm font-semibold text-[var(--navy)]">{t("1. Scan this QR code with your authenticator app.")}</p>
+          <img src={setup.qr_svg_data_uri} alt={t("QR code for your authenticator app")} className="mx-auto h-48 w-48 rounded-xl border border-[var(--border)] bg-white p-2" />
+          <p className="break-all text-center text-xs font-semibold text-[var(--text-secondary)]">{t("Can't scan? Enter this key:")} <span className="font-mono font-bold text-[var(--navy)]">{setup.secret}</span></p>
+          <p className="text-sm font-semibold text-[var(--navy)]">{t("2. Enter the 6-digit code the app shows.")}</p>
           <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} />
-          <SubmitButton busy={busy}>Turn on</SubmitButton>
+          <SubmitButton busy={busy}>{t("Turn on")}</SubmitButton>
         </form>
       )}
     </Card>

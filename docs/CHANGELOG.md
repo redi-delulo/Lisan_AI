@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc14 — Amharic and Arabic, stage 5: competitions, Siltigna, Help and plans (2026-12-15)
+
+- Translated Competitions (list, registering, start, results table), the Siltigna page (dictionary, word cards, proverbs, quiz, suggest a word), Pricing (plans, prices in Birr, buying for a child, payment messages), Reading settings and 2-step verification.
+- The whole Student Help Center is now in Amharic and Arabic. Practice example sentences stay in English or Arabic on purpose. A new check keeps the three versions in step.
+- The Siltigna sounds and spelling guide now comes from the backend in Amharic and Arabic too (`?lang=am|ar`), with the same CC BY-SA 4.0 attribution.
+- Default plan names and texts (for example "AI tutor: 100 messages or practice sets a day") are translated.
+- Fixed in Help: "Is Lisan free?" still said "Paid plans will come later". It now explains the plans. New answer: how to use the website in Amharic or Arabic.
+- RTL: Help arrows, list indents, results table and search icon follow the reading direction.
+- Coverage check: 590 texts, 0 missing; Help: 9 sections in step.
+- Tests: browser 16/16 (stage 5); backend 171 passed; older tests still pass (Siltigna 12/12, guide 3/3, competitions 9/9, pricing 9/9, account 7/7, main 14/14, translations 10/10 and 12/12).
+
 ## 1.0.0-rc13 — Amharic and Arabic, stage 4: tutors, lessons, Profile and Family (2026-12-15)
 
 - Translated Find tutors, tutor profiles and booking, My lessons (status and payment labels, parent approval, paying, cancelling), the report button, Profile (photo, settings, weekly email, download your data, delete account), Family (adding children, rules, approvals), streaks and badges, and the progress report.

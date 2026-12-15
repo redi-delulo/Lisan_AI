@@ -263,6 +263,20 @@ def test_guide_is_public_and_attributed():
     assert any("5 short and 5 long vowels" in f for f in g["facts"])
 
 
+def test_guide_in_amharic_and_arabic_keeps_examples():
+    from app.siltigna.guide import FACTS, VOWEL_ORDERS
+    from tests.conftest import make_client
+
+    c = make_client()
+    for lang, word in (("am", "አናባቢዎች"), ("ar", "حركات")):
+        g = c.get(f"/api/v1/siltigna/guide?lang={lang}").json()
+        assert g["lang"] == lang and len(g["facts"]) == len(FACTS) and any(word in f for f in g["facts"])
+        assert g["attribution"]["license"] == "CC BY-SA 4.0" and "wikipedia.org" in g["attribution"]["url"]
+        for v, en in zip(g["vowel_orders"], VOWEL_ORDERS):
+            assert [(e, tr) for e, tr, _ in v["examples"]] == [(e, tr) for e, tr, _ in en["examples"]]  # Ethiopic + transcription unchanged
+    assert c.get("/api/v1/siltigna/guide?lang=xx").json()["lang"] == "en"
+
+
 def test_ai_gets_spelling_facts_but_still_no_invented_words():
     from app.ai.tutor import siltigna_block
 

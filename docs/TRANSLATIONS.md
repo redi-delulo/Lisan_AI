@@ -39,7 +39,11 @@ text without both translations fails the build.
 | Reset / change password pages | Done (stage 3) |
 | Find tutors, tutor profiles, My lessons (requests, approval, payment), report button | Done (stage 4) |
 | Profile (photo, settings, weekly email, your data, delete account), Family (children, rules, approvals), streaks and badges, progress report | Done (stage 4). Admin parts of the account page are still English |
-| Competitions, Siltigna, Help, Admin | English for now — next stages |
+| Competitions (list, registering, results), Siltigna (guide, dictionary, word cards, proverbs, quiz, suggest a word), Help Center, Pricing and plans, Reading settings, 2-step verification | Done (stage 5) |
+| Help Center content | Kept as data in `lib/help-content.ts`, `help-content-am.ts`, `help-content-ar.ts`. `npm run i18n:check` fails if the three do not have the same sections, blocks and items. Practice example sentences stay in the language being practised |
+| Plan names, descriptions and features | Come from the database. The default texts are translated; texts an administrator changes show in English until they are added to the dictionary |
+| Siltigna sounds guide | Served by the backend in English, Amharic or Arabic (`/siltigna/guide?lang=am`). Ethiopic examples and transcriptions are never translated. Same CC BY-SA 4.0 attribution |
+| Admin and staff screens (Admin, Content, Review, Finance, Tutor checks, exam writing), tutor tools (Teach, Earnings), Privacy and Terms | English for now. Privacy and Terms need a lawyer-checked translation |
 | Mobile app | English for now — next stage |
 
 ## Before launch: native-speaker review (required)

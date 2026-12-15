@@ -2,8 +2,8 @@
  * Student Help Center content, written in simple English for learners whose
  * first language is not English (master prompt rule 17).
  *
- * Kept as data so it can be translated into Amharic and Arabic later. Every
- * translation must be checked by a qualified reviewer before it is published.
+ * Kept as data. The Amharic and Arabic versions are in help-content-am.ts and help-content-ar.ts and must
+ * have the same sections and blocks (checked by scripts/i18n-check.mjs). They still need a native-speaker review.
  */
 
 export type HelpBlock =
@@ -185,7 +185,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         type: "qa",
         items: [
-          { q: "Is Lisan AI Tutor free?", a: "Yes, you can practise with the AI tutor for free, with a daily limit. Paid plans will come later." },
+          { q: "Is Lisan AI Tutor free?", a: "Yes. You can practise with the AI tutor for free, with a daily limit. The Standard, Premium and Platinum plans give you more AI time each day (see Pricing). Ethio School, exam practice and the Siltigna dictionary are free for everyone." },
+          { q: "Can I use Lisan in Amharic or Arabic?", a: "Yes. Tap the globe button at the top of the page and choose English, አማርኛ or العربية. A few pages are still being translated and show English for now." },
           { q: "I did not get the verification email.", a: "Check your spam or junk folder. On the Verify email page, tap Send a new link." },
           { q: "The tutor says it is \"not available right now\".", a: "The AI service is busy or not set up. Your message is not lost — it stays in the box. Wait a few minutes and tap Send again." },
           { q: "Can the tutor speak or listen?", a: "Yes. It can read corrections and words aloud (tap 🔊 Listen), and you can tap the microphone to speak instead of typing in English, Arabic or Amharic. Your words appear in the box so you can check them before sending. Your browser's speech service turns your voice into text; Lisan never receives the audio." },

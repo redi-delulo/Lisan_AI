@@ -542,7 +542,7 @@ export const api = {
   adminOverview: (days: 7 | 30 | 90) => request<Overview>("GET", `/admin/overview?days=${days}`),
 
   // Your data
-  siltignaGuide: () => request<SiltignaGuide>("GET", "/siltigna/guide"),
+  siltignaGuide: (lang = "en") => request<SiltignaGuide>("GET", `/siltigna/guide?lang=${encodeURIComponent(lang)}`),
   deletionCheck: () => request<{ can_delete: boolean; problems: string[] }>("GET", "/me/deletion-check"),
   deleteAccount: (password: string) => request<void>("POST", "/me/delete", { password, confirm: "DELETE" }),
   deleteChildAccount: (childId: string, password: string) => request<void>("POST", `/family/children/${encodeURIComponent(childId)}/delete`, { password, confirm: "DELETE" }),

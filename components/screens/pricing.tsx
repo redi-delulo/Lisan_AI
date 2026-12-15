@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Check, Crown, Loader2, Sparkles } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useI18n } from "@/components/i18n-provider"
 import { Card, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, MemberStatus, MyMembership, Plan } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -17,6 +18,8 @@ function errorText(e: unknown) {
 
 export function PricingScreen() {
   const { user } = useAuth()
+  const { locale, t } = useI18n()
+  const birr = (n: number) => t("{n} Birr", { n: n.toLocaleString(locale) })
   const params = useSearchParams()
   const paymentId = params?.get("payment")
   const [plans, setPlans] = useState<Plan[] | null>(null)
@@ -37,10 +40,10 @@ export function PricingScreen() {
       try {
         const p = await api.paymentStatus(paymentId)
         if (stop) return
-        if (p.status === "paid") { setMsg({ text: "Payment received. Your plan is active now.", ok: true }); loadMine(); return }
-        if (p.status === "failed") { setMsg({ text: `The payment did not go through. ${p.failure_reason}`, ok: false }); return }
+        if (p.status === "paid") { setMsg({ text: t("Payment received. Your plan is active now."), ok: true }); loadMine(); return }
+        if (p.status === "failed") { setMsg({ text: `${t("The payment did not go through.")} ${p.failure_reason}`, ok: false }); return }
         if (++tries < 6) window.setTimeout(() => void check(), 2500)
-        else setMsg({ text: "We haven't received confirmation yet. It can take a few minutes — refresh later.", ok: false })
+        else setMsg({ text: t("We haven't received confirmation yet. It can take a few minutes — refresh later."), ok: false })
       } catch (e) {
         setMsg({ text: errorText(e), ok: false })
       }
@@ -69,25 +72,25 @@ export function PricingScreen() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-3xl font-black text-[var(--navy)]">Plans</h1>
-        <p className="mt-1 font-semibold text-[var(--text-secondary)]">Ethio School, exam practice and the Siltigna dictionary are free for everyone. Plans give you more AI tutor time. Each plan lasts 30 days — there is no automatic renewal.</p>
+        <h1 className="text-3xl font-black text-[var(--navy)]">{t("Plans")}</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Ethio School, exam practice and the Siltigna dictionary are free for everyone. Plans give you more AI tutor time. Each plan lasts 30 days — there is no automatic renewal.")}</p>
       </header>
       {msg && (msg.ok ? <SuccessState message={msg.text} /> : <ErrorState message={msg.text} />)}
       {error && <ErrorState message={error} />}
       {mine && (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <p className="font-black text-[var(--navy)]">Your plan: {mine.me.plan_name}{mine.me.ends_at && ` · until ${new Date(mine.me.ends_at).toLocaleDateString()}`}</p>
-            <p className="text-sm font-semibold text-[var(--text-secondary)]">AI used today: {mine.me.ai_used_today} of {mine.me.ai_limit_today}</p>
+            <p className="font-black text-[var(--navy)]">{t("Your plan: {name}", { name: t(mine.me.plan_name) })}{mine.me.ends_at && ` · ${t("until {date}", { date: new Date(mine.me.ends_at).toLocaleDateString(locale) })}`}</p>
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("AI used today: {used} of {limit}", { used: mine.me.ai_used_today, limit: mine.me.ai_limit_today })}</p>
           </div>
           {people.length > 1 && (
-            <label className="text-sm font-bold text-[var(--navy)]">Buy for
-              <select value={forId} onChange={(e) => setForId(e.target.value)} className="ml-2 h-10 rounded-lg border border-[var(--border)] px-2 font-semibold">
-                {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === mine.me.user_id ? "Me" : p.name} ({p.plan_name})</option>)}
+            <label className="text-sm font-bold text-[var(--navy)]">{t("Buy for")}
+              <select value={forId} onChange={(e) => setForId(e.target.value)} className="ms-2 h-10 rounded-lg border border-[var(--border)] px-2 font-semibold">
+                {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === mine.me.user_id ? t("Me") : p.name} ({t(p.plan_name)})</option>)}
               </select>
             </label>
           )}
-          {user && people.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)]">Ask your parent or guardian to choose a plan for you.</p>}
+          {user && people.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)]">{t("Ask your parent or guardian to choose a plan for you.")}</p>}
         </Card>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -98,30 +101,30 @@ export function PricingScreen() {
             <Card key={p.key} className={cn("flex flex-col", p.key === "premium" && "ring-2 ring-[var(--orange)]")}>
               <div className="flex items-center justify-between">
                 {p.key === "platinum" ? <Crown className="h-7 w-7 text-[var(--orange)]" /> : <Sparkles className="h-7 w-7 text-[var(--orange)]" />}
-                {current && <span className="rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-xs font-black text-[var(--green-dark)]">Current</span>}
-                {!current && p.key === "premium" && <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">Popular</span>}
+                {current && <span className="rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-xs font-black text-[var(--green-dark)]">{t("Current")}</span>}
+                {!current && p.key === "premium" && <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">{t("Popular")}</span>}
               </div>
-              <h2 className="mt-3 text-xl font-black text-[var(--navy)]">{p.name}</h2>
-              <p className="mt-1 text-3xl font-black text-[var(--navy)]">{p.price_birr === 0 ? "Free" : `${p.price_birr.toLocaleString()} Birr`}{p.price_birr > 0 && <span className="text-sm font-bold text-[var(--text-secondary)]"> / {p.period_days} days</span>}</p>
-              <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{p.description}</p>
+              <h2 className="mt-3 text-xl font-black text-[var(--navy)]">{t(p.name)}</h2>
+              <p className="mt-1 text-3xl font-black text-[var(--navy)]">{p.price_birr === 0 ? t("Free") : birr(p.price_birr)}{p.price_birr > 0 && <span className="text-sm font-bold text-[var(--text-secondary)]"> / {t("{n} days", { n: p.period_days })}</span>}</p>
+              <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{t(p.description)}</p>
               <ul className="mt-3 flex-1 space-y-1.5">
-                {p.features.map((f) => <li key={f} className="flex gap-2 text-sm font-semibold text-[var(--navy)]"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green)]" /> {f}</li>)}
+                {p.features.map((f) => <li key={f} className="flex gap-2 text-sm font-semibold text-[var(--navy)]"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green)]" /> {t(f)}</li>)}
               </ul>
               {p.price_birr === 0 ? (
-                user ? <span className="btn-secondary mt-5 flex items-center justify-center opacity-70">Included</span> : <Link href="/signup" className="btn-primary mt-5 flex items-center justify-center">Start free</Link>
+                user ? <span className="btn-secondary mt-5 flex items-center justify-center opacity-70">{t("Included")}</span> : <Link href="/signup" className="btn-primary mt-5 flex items-center justify-center">{t("Start free")}</Link>
               ) : !user ? (
-                <Link href={`/signin?next=${encodeURIComponent("/pricing")}`} className="btn-primary mt-5 flex items-center justify-center">Sign in to buy</Link>
+                <Link href={`/signin?next=${encodeURIComponent("/pricing")}`} className="btn-primary mt-5 flex items-center justify-center">{t("Sign in to buy")}</Link>
               ) : (
                 <button type="button" disabled={!canBuy || !!otherActive || busy !== null} onClick={() => void buy(p)} className="btn-primary mt-5 inline-flex items-center justify-center gap-2">
                   {busy === p.key && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {current ? "Renew (+30 days)" : otherActive ? `Available after ${target?.plan_name} ends` : `Pay ${p.price_birr.toLocaleString()} Birr`}
+                  {current ? t("Renew (+30 days)") : otherActive ? t("Available after {name} ends", { name: t(target?.plan_name ?? "") }) : t("Pay {amount}", { amount: birr(p.price_birr) })}
                 </button>
               )}
             </Card>
           )
         })}
       </div>
-      <p className="text-xs font-semibold text-[var(--text-muted)]">Secure payment with Chapa (Telebirr, bank or card). The AI limit counts tutor messages, practice sets and textbook questions, and resets every day. Tutor lessons are paid separately.</p>
+      <p className="text-xs font-semibold text-[var(--text-muted)]">{t("Secure payment with Chapa (Telebirr, bank or card). The AI limit counts tutor messages, practice sets and textbook questions, and resets every day. Tutor lessons are paid separately.")}</p>
     </div>
   )
 }

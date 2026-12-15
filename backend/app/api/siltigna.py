@@ -77,11 +77,11 @@ def _learner(ctx: AuthContext = Depends(current_auth)) -> AuthContext:
 
 # --- Learners -------------------------------------------------------------------------------
 @router.get("/guide")
-def silt_guide() -> dict:
-    """Public sound-and-spelling guide (facts with attribution; not dictionary data)."""
+def silt_guide(lang: str = Query("en", max_length=5)) -> dict:
+    """Public sound-and-spelling guide (facts with attribution; not dictionary data), in en, am or ar."""
     from app.siltigna.guide import guide
 
-    return guide()
+    return guide(lang)
 
 
 @router.get("/status")
