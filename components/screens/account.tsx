@@ -17,30 +17,33 @@ import { SecurityCard } from "@/components/screens/security"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 /** Profile photo with Change / Remove. The server re-saves it as a square JPEG without hidden data (like GPS). */
 export function PhotoPicker({ name, photoUrl, onPick, onRemove }: { name: string; photoUrl: string | null; onPick: (f: File) => Promise<void>; onRemove: () => Promise<void> }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   async function run(job: () => Promise<void>) {
     setBusy(true); setErr(null)
-    try { await job() } catch (e) { setErr(e instanceof ApiError ? e.message : "Could not change the photo.") } finally { setBusy(false) }
+    try { await job() } catch (e) { setErr(e instanceof ApiError ? e.message : t("Could not change the photo.")) } finally { setBusy(false) }
   }
   return (
     <div className="flex shrink-0 flex-col items-center gap-1">
       <Avatar name={name} size="lg" photoUrl={photoUrl} />
       <label className={cn("cursor-pointer text-xs font-bold text-[var(--orange-dark)]", busy && "pointer-events-none opacity-60")}>
-        {busy ? "Saving…" : photoUrl ? "Change photo" : "Add photo"}
+        {busy ? t("Saving…") : photoUrl ? t("Change photo") : t("Add photo")}
         <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run(() => onPick(f)) }} />
       </label>
-      {photoUrl && !busy && <button type="button" className="text-xs font-bold text-[var(--text-secondary)]" onClick={() => void run(onRemove)}>Remove</button>}
+      {photoUrl && !busy && <button type="button" className="text-xs font-bold text-[var(--text-secondary)]" onClick={() => void run(onRemove)}>{t("Remove")}</button>}
       {err && <p role="alert" className="max-w-28 text-center text-[11px] font-bold text-[var(--error)]">{err}</p>}
     </div>
   )
 }
 
 export function ProfileScreen() {
+  const t = useT()
   const { user, setUser, signOut } = useAuth()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -69,7 +72,7 @@ export function ProfileScreen() {
       setUser(updated)
       setMessage("Your profile is saved.")
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not save your profile.")
+      setError(e instanceof ApiError ? e.message : t("Could not save your profile."))
     } finally {
       setBusy(false)
     }
@@ -89,13 +92,13 @@ export function ProfileScreen() {
           <h1 className="truncate text-2xl font-black text-[var(--navy)]">{user.profile.full_name}</h1>
           <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email ?? (user.username ? `@${user.username}` : "")}</p>
           <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{roleLabel(user.roles)}{user.email_verified ? " · Email verified" : ""}</p>
-          {!user.email_verified && user.email && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">Verify your email</Link>}
+          {!user.email_verified && user.email && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">{t("Verify your email")}</Link>}
         </div>
       </Card>
 
       <Card>
         <form onSubmit={save} className="space-y-4">
-          <h2 className="text-lg font-black text-[var(--navy)]">My details</h2>
+          <h2 className="text-lg font-black text-[var(--navy)]">{t("My details")}</h2>
           {message && <SuccessState message={message} />}
           {error && <ErrorState message={error} />}
           <Field label="Full name" name="full_name" defaultValue={user.profile.full_name} required minLength={2} maxLength={120} />
@@ -105,8 +108,8 @@ export function ProfileScreen() {
             <SelectField label="My level" name="level" value={level} onChange={setLevel} options={[["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]} />
             <Field label="Country code" name="country" defaultValue={user.profile.country ?? ""} placeholder="ET" maxLength={2} hint="Two letters, e.g. ET, US, SA." />
           </div>
-          <p className="flex items-start gap-2 text-xs font-semibold text-[var(--text-muted)]"><Camera className="mt-0.5 h-4 w-4 shrink-0" /> Your photo is private: only you, a linked parent, and Lisan support can see it. We save a small square copy and remove hidden details such as location.</p>
-          <SubmitButton busy={busy}>Save Changes</SubmitButton>
+          <p className="flex items-start gap-2 text-xs font-semibold text-[var(--text-muted)]"><Camera className="mt-0.5 h-4 w-4 shrink-0" /> {t("Your photo is private: only you, a linked parent, and Lisan support can see it. We save a small square copy and remove hidden details such as location.")}</p>
+          <SubmitButton busy={busy}>{t("Save Changes")}</SubmitButton>
         </form>
       </Card>
 
@@ -117,20 +120,20 @@ export function ProfileScreen() {
       <SecurityCard />
 
       <Card className="space-y-3">
-        {user.permissions.includes("family:manage") && <Link href="/family" className="btn-primary flex items-center justify-center gap-2"><Users className="h-5 w-5" /> My Family — children and controls</Link>}
-        {["content:create", "content:review", "curriculum:manage"].some((p) => user.permissions.includes(p)) && <Link href="/content" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> School content (textbooks & lessons)</Link>}
-        {user.permissions.includes("bookings:create") && <Link href="/bookings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My lessons with tutors</Link>}
-        {(user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach")) && <Link href="/teach" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Teach on Lisan</Link>}
-        {user.permissions.includes("tutor:teach") && <Link href="/earnings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Earnings and payouts</Link>}
-        <Link href="/pricing" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My plan and AI limit</Link>
-        {(user.permissions.includes("finance:read") || user.permissions.includes("plans:manage")) && <Link href="/finance" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Finance</Link>}
-        {user.permissions.includes("tutors:verify") && <Link href="/tutor-verification" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Tutor verification</Link>}
-        {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Siltigna content review</Link>}
-        <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> Student Help Center</Link>
-        <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> Change password</Link>
-        <Link href="/progress" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> My progress report</Link>
-        {["users:read", "moderation:manage", "reports:read"].some((p) => user.permissions.includes(p)) && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> Admin portal</Link>}
-        <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 text-[var(--error)]"><LogOut className="h-5 w-5" /> Sign out</button>
+        {user.permissions.includes("family:manage") && <Link href="/family" className="btn-primary flex items-center justify-center gap-2"><Users className="h-5 w-5" /> {t("My Family — children and controls")}</Link>}
+        {["content:create", "content:review", "curriculum:manage"].some((p) => user.permissions.includes(p)) && <Link href="/content" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("School content (textbooks & lessons)")}</Link>}
+        {user.permissions.includes("bookings:create") && <Link href="/bookings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("My lessons with tutors")}</Link>}
+        {(user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach")) && <Link href="/teach" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Teach on Lisan")}</Link>}
+        {user.permissions.includes("tutor:teach") && <Link href="/earnings" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Earnings and payouts")}</Link>}
+        <Link href="/pricing" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("My plan and AI limit")}</Link>
+        {(user.permissions.includes("finance:read") || user.permissions.includes("plans:manage")) && <Link href="/finance" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Finance")}</Link>}
+        {user.permissions.includes("tutors:verify") && <Link href="/tutor-verification" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Tutor verification")}</Link>}
+        {user.permissions.includes("content:review") && <Link href="/review" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Siltigna content review")}</Link>}
+        <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> {t("Student Help Center")}</Link>
+        <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> {t("Change password")}</Link>
+        <Link href="/progress" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("My progress report")}</Link>
+        {["users:read", "moderation:manage", "reports:read"].some((p) => user.permissions.includes(p)) && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Admin portal")}</Link>}
+        <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 text-[var(--error)]"><LogOut className="h-5 w-5" /> {t("Sign out")}</button>
       </Card>
     </div>
   )
@@ -310,6 +313,7 @@ function Pager({ total, offset, size, onPage }: { total: number; offset: number;
 }
 
 function WeeklyEmailCard() {
+  const t = useT()
   const { user, setUser } = useAuth()
   const [busy, setBusy] = useState(false)
   if (!user) return null
@@ -321,18 +325,19 @@ function WeeklyEmailCard() {
   return (
     <Card className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 className="text-lg font-black text-[var(--navy)]">Weekly report email</h2>
-        <p className="text-sm font-semibold text-[var(--text-secondary)]">Once a week we email a short summary of each child's learning.</p>
+        <h2 className="text-lg font-black text-[var(--navy)]">{t("Weekly report email")}</h2>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Once a week we email a short summary of each child's learning.")}</p>
       </div>
       <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => void toggle()} className={cn("relative h-8 w-14 rounded-full transition", on ? "bg-[var(--green)]" : "bg-gray-300")}>
         <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", on ? "left-7" : "left-1")} />
-        <span className="sr-only">Weekly report email</span>
+        <span className="sr-only">{t("Weekly report email")}</span>
       </button>
     </Card>
   )
 }
 
 function YourDataCard() {
+  const t = useT()
   const { setUser } = useAuth()
   const [check, setCheck] = useState<{ can_delete: boolean; problems: string[] } | null>(null)
   const [open, setOpen] = useState(false)
@@ -343,19 +348,19 @@ function YourDataCard() {
   }
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-black text-[var(--navy)]">Your data</h2>
-      <p className="text-sm font-semibold text-[var(--text-secondary)]">Download a copy of everything we keep about you, or delete your account. Read our <Link href="/privacy" className="underline">privacy policy</Link>.</p>
+      <h2 className="text-lg font-black text-[var(--navy)]">{t("Your data")}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Download a copy of everything we keep about you, or delete your account.")} <Link href="/privacy" className="underline">{t("Privacy policy")}</Link>.</p>
       <div className="flex flex-wrap gap-2">
-        <a href={api.exportUrl()} download="lisan-my-data.json" className="btn-secondary inline-flex min-h-0 items-center px-4 py-2 text-sm">Download my data</a>
-        <button type="button" onClick={() => void startDelete()} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">Delete my account</button>
+        <a href={api.exportUrl()} download="lisan-my-data.json" className="btn-secondary inline-flex min-h-0 items-center px-4 py-2 text-sm">{t("Download my data")}</a>
+        <button type="button" onClick={() => void startDelete()} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">{t("Delete my account")}</button>
       </div>
       {check && !check.can_delete && (
         <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-dark)]">
-          <p className="font-black">Before you can delete your account:</p>
+          <p className="font-black">{t("Before you can delete your account:")}</p>
           <ul className="mt-1 list-disc pl-5">{check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
-      {open && <DeleteAccountDialog title="Delete my account" explain={DELETE_EXPLAIN} onClose={() => setOpen(false)}
+      {open && <DeleteAccountDialog title={t("Delete my account")} explain={DELETE_EXPLAIN} onClose={() => setOpen(false)}
         onDelete={async (pw) => { await api.deleteAccount(pw); setUser(null); window.location.assign("/home?deleted=1") }} />}
     </Card>
   )

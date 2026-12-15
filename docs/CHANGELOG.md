@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc13 — Amharic and Arabic, stage 4: tutors, lessons, Profile and Family (2026-12-15)
+
+- Translated Find tutors, tutor profiles and booking, My lessons (status and payment labels, parent approval, paying, cancelling), the report button, Profile (photo, settings, weekly email, download your data, delete account), Family (adding children, rules, approvals), streaks and badges, and the progress report.
+- Dates on these screens follow the chosen language.
+- Clearer: Family's approval rule now says "you pay for the lessons you approve" (it still said "payments open soon"). The invite sentence is now one sentence, so it translates properly.
+- Coverage check: 482 texts, 0 missing.
+- Tests: browser 12/12 (stage 4, Arabic and Amharic). Older English tests still pass: tutors 18/18, lessons 13/13, pricing 9/9 (now 300 Birr Platinum), account 7/7, streaks 6/6, photos 8/8, Siltigna review 12/12 (its dropdown is now picked by its options, not its position).
+
 ## 1.0.0-rc12 — Amharic and Arabic, stage 3: Ethio School and exams (2026-12-15)
 
 - Translated Ethio School (grades, subjects, textbooks, chapters, lessons, "Ask the AI" with its textbook / AI labels) and exams (list, filters, timer warning, taking an exam, saving, submitting, results and progress).

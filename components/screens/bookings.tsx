@@ -10,6 +10,7 @@ import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/comp
 import { money } from "@/components/screens/tutors"
 import { api, ApiError, Booking } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
@@ -32,6 +33,7 @@ const PAY: Record<Booking["payment_status"], string> = {
 
 /** Sends the payer to the secure Chapa checkout page. */
 export function PayButton({ b }: { b: Booking }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function go() {
@@ -50,7 +52,7 @@ export function PayButton({ b }: { b: Booking }) {
       <button type="button" disabled={busy} onClick={() => void go()} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Pay {money(b.price_amount, b.currency)}
       </button>
-      <p className="text-xs font-semibold text-[var(--text-secondary)]">Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.</p>
+      <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.")}</p>
       {error && <p className="text-sm font-bold text-[var(--error)]">{error}</p>}
     </div>
   )
@@ -62,6 +64,7 @@ export function when(b: Booking) {
 }
 
 export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
+  const t = useT()
   const [label, cls] = b.status === "accepted" && b.payment_status === "awaiting_payment"
     ? ["Accepted — waiting for payment", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"] : STATUS[b.status]
   const other = b.role === "tutor" ? `Student: ${b.student_name}${b.student_is_minor ? " (under 18)" : ""}` : `Tutor: ${b.tutor_name}`
@@ -70,23 +73,24 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-black text-[var(--navy)]">{b.subject} · {when(b)}</p>
-          <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.role === "tutor" ? other : <Link href={`/tutors?tutor=${b.tutor_id}`} className="underline">{other}</Link>} · {money(b.price_amount, b.currency)}{PAY[b.payment_status] && ` · ${PAY[b.payment_status]}`}</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.role === "tutor" ? other : <Link href={`/tutors?tutor=${b.tutor_id}`} className="underline">{other}</Link>} · {money(b.price_amount, b.currency)}{PAY[b.payment_status] && ` · ${t(PAY[b.payment_status])}`}</p>
         </div>
-        <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{label}</span>
+        <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{t(label)}</span>
       </div>
       {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
       {b.status_reason && <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.status_reason}</p>}
       {b.meeting_url && b.status === "accepted" && (
-        <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-dark)] underline"><Video className="h-4 w-4" /> Join the lesson <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-dark)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
       {b.can_pay && <PayButton b={b} />}
-      {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-dark)]">Waiting for the student{b.student_is_minor ? "'s parent" : ""} to pay. The meeting link is shared after payment.</p>}
+      {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-dark)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}
     </Card>
   )
 }
 
 export function BookingsScreen() {
+  const t = useT()
   const params = useSearchParams()
   const created = params?.get("created")
   const [list, setList] = useState<Booking[] | null>(null)
@@ -135,18 +139,18 @@ export function BookingsScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <header>
-        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><CalendarDays className="h-8 w-8 text-[var(--orange)]" /> Lessons</h1>
-        <p className="mt-1 font-semibold text-[var(--text-secondary)]">Times are shown in your device's time zone.</p>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><CalendarDays className="h-8 w-8 text-[var(--orange)]" /> {t("Lessons")}</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Times are shown in your device's time zone.")}</p>
       </header>
       {isTutor && (
         <div className="flex flex-wrap gap-2" role="tablist">
-          {([["student", "My lessons"], ["tutor", "Teaching"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}{k === "tutor" && ` (${list.filter((b) => b.role === "tutor" && b.status === "requested").length} new)`}</button>)}
+          {([["student", t("My lessons")], ["tutor", t("Teaching")]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}{k === "tutor" && ` (${list.filter((b) => b.role === "tutor" && b.status === "requested").length} new)`}</button>)}
         </div>
       )}
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       {payMsg && (payMsg.ok ? <SuccessState message={payMsg.text} /> : <ErrorState message={payMsg.text} />)}
-      {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">Find Tutors</Link> : undefined} /></Card>}
+      {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">{t("Find Tutors")}</Link> : undefined} /></Card>}
       {shown.map((b) => (
         <BookingSummary key={b.id} b={b}>
           {tab === "student" ? <StudentActions b={b} act={act} /> : <TutorActions b={b} act={act} />}
@@ -159,11 +163,12 @@ export function BookingsScreen() {
 type Act = (fn: () => Promise<unknown>, done: string) => Promise<void>
 
 function StudentActions({ b, act }: { b: Booking; act: Act }) {
+  const t = useT()
   const future = new Date(b.start_at).getTime() > Date.now()
   return (
     <div className="space-y-2">
       {["pending_guardian", "requested", "accepted"].includes(b.status) && future && (
-        <button type="button" onClick={() => { const r = window.prompt("Cancel this lesson? You can add a short reason (optional)."); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">Cancel</button>
+        <button type="button" onClick={() => { const r = window.prompt(t("Cancel this lesson? You can add a short reason (optional).")); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel")}</button>
       )}
       {b.can_review && <ReviewForm b={b} act={act} />}
       {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">Your review: {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
@@ -172,6 +177,7 @@ function StudentActions({ b, act }: { b: Booking; act: Act }) {
 }
 
 function ReviewForm({ b, act }: { b: Booking; act: Act }) {
+  const t = useT()
   const [rating, setRating] = useState(0)
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -180,35 +186,36 @@ function ReviewForm({ b, act }: { b: Booking; act: Act }) {
   }
   return (
     <form onSubmit={submit} className="space-y-2 rounded-lg border border-[var(--border)] p-3">
-      <p className="text-sm font-black text-[var(--navy)]">How was the lesson?</p>
-      <div className="flex gap-1" role="radiogroup" aria-label="Rating">
-        {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} stars`} onClick={() => setRating(n)} className={cn("text-2xl", n <= rating ? "text-[var(--orange)]" : "text-[var(--border)]")}>★</button>)}
+      <p className="text-sm font-black text-[var(--navy)]">{t("How was the lesson?")}</p>
+      <div className="flex gap-1" role="radiogroup" aria-label={t("Rating")}>
+        {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t("{n} stars", { n })} onClick={() => setRating(n)} className={cn("text-2xl", n <= rating ? "text-[var(--orange)]" : "text-[var(--border)]")}>★</button>)}
       </div>
-      <textarea name="comment" maxLength={1000} rows={2} dir="auto" placeholder="What went well? (optional, shown with your first name)" className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
-      <button type="submit" disabled={!rating} className="btn-primary min-h-0 px-4 py-1.5 text-sm">Send review</button>
+      <textarea name="comment" maxLength={1000} rows={2} dir="auto" placeholder={t("What went well? (optional, shown with your first name)")} className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
+      <button type="submit" disabled={!rating} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Send review")}</button>
     </form>
   )
 }
 
 function TutorActions({ b, act }: { b: Booking; act: Act }) {
+  const t = useT()
   const [link, setLink] = useState(b.meeting_url ?? "")
   const ended = new Date(b.end_at).getTime() <= Date.now()
   return (
     <div className="flex flex-wrap items-center gap-2">
       {b.status === "requested" && (
         <>
-          <button type="button" onClick={() => void act(() => api.acceptBooking(b.id), "Accepted. Add a meeting link so the student can join.")} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><CheckCircle2 className="h-4 w-4" /> Accept</button>
-          <button type="button" onClick={() => { const r = window.prompt("Reason for declining (shown to the student)"); if (r !== null) void act(() => api.declineBooking(b.id, r), "Declined.") }} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">Decline</button>
+          <button type="button" onClick={() => void act(() => api.acceptBooking(b.id), "Accepted. Add a meeting link so the student can join.")} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><CheckCircle2 className="h-4 w-4" /> {t("Accept")}</button>
+          <button type="button" onClick={() => { const r = window.prompt(t("Reason for declining (shown to the student)")); if (r !== null) void act(() => api.declineBooking(b.id, r), "Declined.") }} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Decline")}</button>
         </>
       )}
       {b.status === "accepted" && !ended && (
         <form onSubmit={(e) => { e.preventDefault(); void act(() => api.setMeeting(b.id, link.trim()), "Meeting link saved.") }} className="flex w-full flex-wrap gap-2">
-          <input value={link} onChange={(e) => setLink(e.target.value)} type="url" placeholder="https://meet.jit.si/… or Google Meet / Zoom link" aria-label="Meeting link" className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-2 text-sm" />
-          <button type="submit" className="btn-secondary min-h-0 px-3 py-1.5 text-sm">Save link</button>
-          <button type="button" onClick={() => { const r = window.prompt("Cancel this confirmed lesson? Tell the student why."); if (r) void act(() => api.declineBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">Cancel lesson</button>
+          <input value={link} onChange={(e) => setLink(e.target.value)} type="url" placeholder={t("https://meet.jit.si/… or Google Meet / Zoom link")} aria-label={t("Meeting link")} className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-2 text-sm" />
+          <button type="submit" className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Save link")}</button>
+          <button type="button" onClick={() => { const r = window.prompt("Cancel this confirmed lesson? Tell the student why."); if (r) void act(() => api.declineBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel lesson")}</button>
         </form>
       )}
-      {b.status === "accepted" && ended && <button type="button" onClick={() => void act(() => api.completeBooking(b.id), "Marked as completed.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">Mark as completed</button>}
+      {b.status === "accepted" && ended && <button type="button" onClick={() => void act(() => api.completeBooking(b.id), "Marked as completed.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Mark as completed")}</button>}
     </div>
   )
 }

@@ -37,7 +37,9 @@ text without both translations fails the build.
 | Shared error / success / empty messages | Translated when the same text is in the dictionary; messages from the server are still English |
 | Ethio School (grades, textbooks, chapters, "Ask the AI") and Exams (list, timer warning, taking, results) | Done (stage 3). Subject names follow the curriculum table's Amharic names |
 | Reset / change password pages | Done (stage 3) |
-| Tutors, Profile, Family, Competitions, Siltigna, Help, Admin | English for now — next stages |
+| Find tutors, tutor profiles, My lessons (requests, approval, payment), report button | Done (stage 4) |
+| Profile (photo, settings, weekly email, your data, delete account), Family (children, rules, approvals), streaks and badges, progress report | Done (stage 4). Admin parts of the account page are still English |
+| Competitions, Siltigna, Help, Admin | English for now — next stages |
 | Mobile app | English for now — next stage |
 
 ## Before launch: native-speaker review (required)

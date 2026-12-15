@@ -11,6 +11,7 @@ import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { api, ApiError, TutorCard, TutorDetail } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 
 export const LANG_NAMES: Record<string, string> = { en: "English", am: "Amharic", ar: "Arabic", om: "Afaan Oromo", ti: "Tigrinya", so: "Somali", sil: "Siltigna" }
 
@@ -29,11 +30,13 @@ export function TutorsScreen() {
 }
 
 function Stars({ rating, reviews }: { rating: number | null; reviews: number }) {
-  if (rating === null) return <span className="text-xs font-bold text-[var(--text-muted)]">New tutor · no reviews yet</span>
+  const tr = useT()
+  if (rating === null) return <span className="text-xs font-bold text-[var(--text-muted)]">{tr("New tutor · no reviews yet")}</span>
   return <span className="inline-flex items-center gap-1 text-sm font-black text-[var(--navy)]"><Star className="h-4 w-4 fill-[var(--orange)] text-[var(--orange)]" /> {rating.toFixed(1)} <span className="text-xs font-bold text-[var(--text-secondary)]">({reviews})</span></span>
 }
 
 function TutorList() {
+  const tr = useT()
   const { user } = useAuth()
   const [subject, setSubject] = useState("")
   const [language, setLanguage] = useState("")
@@ -54,26 +57,26 @@ function TutorList() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black text-[var(--navy)]">Find Tutors</h1>
-          <p className="mt-1 font-semibold text-[var(--text-secondary)]">1-on-1 lessons with teachers whose identity we checked.</p>
+          <h1 className="text-3xl font-black text-[var(--navy)]">{tr("Find Tutors")}</h1>
+          <p className="mt-1 font-semibold text-[var(--text-secondary)]">{tr("1-on-1 lessons with teachers whose identity we checked.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {user && <Link href="/bookings" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><CalendarDays className="h-5 w-5" /> My lessons</Link>}
-          {canTeach && <Link href="/teach" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><GraduationCap className="h-5 w-5" /> Teach on Lisan</Link>}
+          {user && <Link href="/bookings" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><CalendarDays className="h-5 w-5" /> {tr("My lessons")}</Link>}
+          {canTeach && <Link href="/teach" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><GraduationCap className="h-5 w-5" /> {tr("Teach on Lisan")}</Link>}
         </div>
       </header>
       <Card className="grid gap-3 p-4 sm:grid-cols-3">
-        <label className="text-sm font-bold text-[var(--navy)]">Subject<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics, English" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm font-semibold" /></label>
-        <label className="text-sm font-bold text-[var(--navy)]">Teaches in
-          <select value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value="">Any language</option>{Object.entries(LANG_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Subject")}<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={tr("e.g. Mathematics, English")} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm font-semibold" /></label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Teaches in")}
+          <select value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value="">{tr("Any language")}</option>{Object.entries(LANG_NAMES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select>
         </label>
-        <label className="text-sm font-bold text-[var(--navy)]">Grade
-          <select value={grade} onChange={(e) => setGrade(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value={0}>Any grade</option>{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>Grade {g}</option>)}</select>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Grade")}
+          <select value={grade} onChange={(e) => setGrade(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value={0}>{tr("Any grade")}</option>{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{tr("Grade {n}", { n: g })}</option>)}</select>
         </label>
       </Card>
       {error && <ErrorState message={error} />}
       {!list ? <LoadingState /> : list.length === 0 ? (
-        <Card><EmptyState title="No tutors match yet" text="We only list tutors after checking their identity. Lessons for children also need a background check and parent approval." action={<Link href="/ai-tutor" className="btn-primary inline-flex items-center px-6">Practise with the AI tutor</Link>} /></Card>
+        <Card><EmptyState title={tr("No tutors match yet")} text={tr("We only list tutors after checking their identity. Lessons for children also need a background check and parent approval.")} action={<Link href="/ai-tutor" className="btn-primary inline-flex items-center px-6">{tr("Practise with the AI tutor")}</Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {list.map((t) => (
@@ -82,16 +85,16 @@ function TutorList() {
                 <div className="flex items-start gap-3">
                   <Avatar name={t.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1 font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-4 w-4 text-[var(--green)]" aria-label="Identity checked" /></p>
+                    <p className="flex items-center gap-1 font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-4 w-4 text-[var(--green)]" aria-label={tr("Identity checked")} /></p>
                     <p className="text-sm font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
                   </div>
-                  <p className="shrink-0 text-right font-black text-[var(--navy)]">{money(t.hourly_rate, t.currency)}<span className="block text-xs font-bold text-[var(--text-secondary)]">per hour</span></p>
+                  <p className="shrink-0 text-right font-black text-[var(--navy)]">{money(t.hourly_rate, t.currency)}<span className="block text-xs font-bold text-[var(--text-secondary)]">{tr("per hour")}</span></p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{s}</span>)}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
-                  <span className="inline-flex items-center gap-1"><Languages className="h-4 w-4" /> {t.languages.map((l) => LANG_NAMES[l] ?? l).join(", ")}</span>
+                  <span className="inline-flex items-center gap-1"><Languages className="h-4 w-4" /> {t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}</span>
                   <Stars rating={t.rating} reviews={t.reviews} />
                 </div>
               </Card>
@@ -111,6 +114,7 @@ function timeLabel(iso: string) {
 }
 
 function TutorProfileView({ id }: { id: string }) {
+  const tr = useT()
   const router = useRouter()
   const { user } = useAuth()
   const [t, setT] = useState<TutorDetail | null>(null)
@@ -154,65 +158,65 @@ function TutorProfileView({ id }: { id: string }) {
   const canBook = user?.permissions.includes("bookings:create")
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <button type="button" onClick={() => router.push("/tutors")} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> All tutors</button>
+      <button type="button" onClick={() => router.push("/tutors")} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5" /> {tr("All tutors")}</button>
       <Card className="space-y-3">
         <div className="flex flex-wrap items-start gap-4">
           <Avatar name={t.name} size="lg" />
           <div className="min-w-0 flex-1 basis-48">
             <h1 className="flex items-center gap-2 text-2xl font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-6 w-6 text-[var(--green)]" /></h1>
             <p className="font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
-            <div className="mt-2 flex flex-wrap gap-3 text-sm"><Stars rating={t.rating} reviews={t.reviews} /><span className="font-bold text-[var(--text-secondary)]">{t.lessons_completed} lessons completed</span></div>
+            <div className="mt-2 flex flex-wrap gap-3 text-sm"><Stars rating={t.rating} reviews={t.reviews} /><span className="font-bold text-[var(--text-secondary)]">{tr("{n} lessons completed", { n: t.lessons_completed })}</span></div>
           </div>
-          <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">per hour</span></p>
+          <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">{tr("per hour")}</span></p>
         </div>
         <p className="whitespace-pre-wrap font-medium leading-7 text-[var(--navy)]" dir="auto">{t.bio}</p>
         <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{s}</span>)}
-          {t.grades.length > 0 && <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">Grades {t.grades.join(", ")}</span>}
-          <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{t.languages.map((l) => LANG_NAMES[l] ?? l).join(", ")}</span>
+          {t.grades.length > 0 && <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{tr("Grades {list}", { list: t.grades.join(", ") })}</span>}
+          <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> Identity checked by Lisan{t.teaches_minors && " · background check done for students under 18"}</p>
-          {user && <ReportButton targetType="tutor" targetId={t.id} label="Report this tutor" />}
+          <p className="flex items-center gap-2 text-sm font-bold text-[var(--green-dark)]"><ShieldCheck className="h-5 w-5" /> {tr("Identity checked by Lisan")}{t.teaches_minors && ` · ${tr("background check done for students under 18")}`}</p>
+          {user && <ReportButton targetType="tutor" targetId={t.id} label={tr("Report this tutor")} />}
         </div>
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="text-xl font-black text-[var(--navy)]">Request a lesson</h2>
+        <h2 className="text-xl font-black text-[var(--navy)]">{tr("Request a lesson")}</h2>
         {!user ? (
-          <p className="font-semibold text-[var(--text-secondary)]"><Link href={`/signin?next=${encodeURIComponent(`/tutors?tutor=${t.id}`)}`} className="font-black text-[var(--orange-dark)] underline">Sign in</Link> to request a lesson.</p>
+          <p className="font-semibold text-[var(--text-secondary)]"><Link href={`/signin?next=${encodeURIComponent(`/tutors?tutor=${t.id}`)}`} className="font-black text-[var(--orange-dark)] underline">{tr("Sign in")}</Link> {tr("to request a lesson.")}</p>
         ) : !canBook ? (
-          <p className="font-semibold text-[var(--text-secondary)]">This account can't book lessons.</p>
+          <p className="font-semibold text-[var(--text-secondary)]">{tr("This account can't book lessons.")}</p>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             {error && <ErrorState message={error} />}
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Lesson length">
-              {[30, 60, 90, 120].map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{d} min · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Lesson length")}>
+              {[30, 60, 90, 120].map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{tr("{n} min", { n: d })} · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
             </div>
-            {!times ? <LoadingState label="Finding open times…" /> : times.length === 0 ? (
-              <p className="font-semibold text-[var(--text-secondary)]">No open times in the next two weeks. Please check again later.</p>
+            {!times ? <LoadingState label={tr("Finding open times…")} /> : times.length === 0 ? (
+              <p className="font-semibold text-[var(--text-secondary)]">{tr("No open times in the next two weeks. Please check again later.")}</p>
             ) : (
               <>
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {[...byDay.keys()].map((d) => <button key={d} type="button" onClick={() => { setDay(d); setStart(null) }} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", d === day ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{d}</button>)}
                 </div>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Start time">
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Start time")}>
                   {(day ? byDay.get(day) ?? [] : []).map((ts) => <button key={ts} type="button" role="radio" aria-checked={start === ts} onClick={() => setStart(ts)} className={cn("rounded-lg border-2 px-3 py-1.5 text-sm font-bold", start === ts ? "border-[var(--orange)] bg-[var(--warning-bg)] text-[var(--navy)]" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{timeLabel(ts)}</button>)}
                 </div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">Times are shown in your device's time zone.</p>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">{tr("Times are shown in your device's time zone.")}</p>
               </>
             )}
-            <label className="block text-sm font-bold text-[var(--navy)]">Subject<select name="subject" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
-            <label className="block text-sm font-bold text-[var(--navy)]">What do you want help with? (optional)<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder="e.g. Grade 8 fractions, preparing for a test" className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
-            <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.</p>
-            <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Send request{start ? ` for ${dayKey(start)}, ${timeLabel(start)}` : ""}</button>
+            <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label className="block text-sm font-bold text-[var(--navy)]">{tr("What do you want help with? (optional)")}<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder={tr("e.g. Grade 8 fractions, preparing for a test")} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
+            <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{tr("You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.")}</p>
+            <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {start ? tr("Send request for {when}", { when: `${dayKey(start)}, ${timeLabel(start)}` }) : tr("Send request")}</button>
           </form>
         )}
       </Card>
 
       {t.recent_reviews.length > 0 && (
         <Card className="space-y-3">
-          <h2 className="text-xl font-black text-[var(--navy)]">Reviews from completed lessons</h2>
+          <h2 className="text-xl font-black text-[var(--navy)]">{tr("Reviews from completed lessons")}</h2>
           {t.recent_reviews.map((r, i) => (
             <div key={r.id ?? i} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
               <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]">{"★".repeat(r.rating)}<span className="text-[var(--border)]">{"★".repeat(5 - r.rating)}</span> {r.student} · {new Date(r.created_at).toLocaleDateString()}</p>
