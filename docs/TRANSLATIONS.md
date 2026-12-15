@@ -45,7 +45,7 @@ text without both translations fails the build.
 | Siltigna sounds guide | Served by the backend in English, Amharic or Arabic (`/siltigna/guide?lang=am`). Ethiopic examples and transcriptions are never translated. Same CC BY-SA 4.0 attribution |
 | Tutor tools: Teach (application, documents, weekly times) and Earnings (payout account, payouts) | Done (stage 6) |
 | Staff: Siltigna review (queue, suggestions, sources and licences) and Tutor verification | Done (stage 6) |
-| Admin, Content, Finance, exam writing, AI settings | English for now — next stage |
+| Admin portal (overview, safety reports, users, AI providers and usage, competitions, audit log), Content (curriculum, textbooks, chapters, lessons), exam writing (questions, AI drafts, exams), Finance (totals, payouts, refunds, plans) | Done (stage 7). Role keys (e.g. `platform_admin`), audit action names and texts typed by staff stay as they are |
 | Privacy and Terms | English. They need a lawyer-checked translation |
 | Mobile app: language choice (globe on the welcome screen, "App language" on Profile), tabs, welcome, sign in, sign up, Home, AI tutor list and chat (microphone, feedback, report), Profile, Family list, delete account | Done (mobile stage 1). Arabic is right to left |
 | Mobile app: School (grades, subjects, textbooks, chapters, Ask the AI, chapter practice), exams (list, timer, taking, results), tutors and lessons (booking, paying, status), progress (report, streak, badges), competitions, Siltigna (guide in the app language, dictionary, proverbs, word cards, suggestions), listening, profile photo | Done (mobile stage 2) |

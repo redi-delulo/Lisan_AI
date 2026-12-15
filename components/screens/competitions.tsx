@@ -145,6 +145,7 @@ function ResultsView({ r, onBack }: { r: CompetitionResults; onBack: () => void 
 
 /** Admin → Competitions: create from a published "competition" paper, publish, cancel, publish results. */
 export function CompetitionsAdminPanel() {
+  const t = useT()
   const [list, setList] = useState<Competition[] | null>(null)
   const [papers, setPapers] = useState<AssessmentInfo[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -165,11 +166,11 @@ export function CompetitionsAdminPanel() {
       assessment_id: String(f.get("assessment_id")), starts_at: iso("starts_at"), ends_at: iso("ends_at"),
     }
     setError(null); setDone(null)
-    try { await api.createCompetition(body); setDone("Draft saved. Check it, then publish."); e.currentTarget?.reset(); await load() } catch (err) { setError(msg(err)) }
+    try { await api.createCompetition(body); setDone(t("Draft saved. Check it, then publish.")); e.currentTarget?.reset(); await load() } catch (err) { setError(msg(err)) }
   }
 
   async function act(id: string, action: "publish" | "cancel" | "publish-results") {
-    if (action === "cancel" && !window.confirm("Cancel this competition? Learners will see it as cancelled.")) return
+    if (action === "cancel" && !window.confirm(t("Cancel this competition? Learners will see it as cancelled."))) return
     setError(null); setDone(null)
     try { await api.competitionAction(id, action); await load() } catch (err) { setError(msg(err)) }
   }
@@ -179,18 +180,18 @@ export function CompetitionsAdminPanel() {
     <div className="space-y-4">
       <Card>
         <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
-          <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">New competition</h2>
-          {papers.length === 0 && <p className="text-sm font-semibold text-[var(--orange-dark)] sm:col-span-2">First make a paper in Content → Exams with type “Competition paper”, add questions, and publish it.</p>}
-          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">Title<input name="title" required minLength={3} maxLength={160} className={field} /></label>
-          <label className="text-sm font-bold text-[var(--navy)]">Subject<select name="category" className={field}>{Object.entries(CATEGORY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label className="text-sm font-bold text-[var(--navy)]">Paper<select name="assessment_id" required className={field}>{papers.map((p) => <option key={p.id} value={p.id}>{p.title} ({p.grade_subject})</option>)}</select></label>
-          <label className="text-sm font-bold text-[var(--navy)]">From grade<input name="grade_min" type="number" min={1} max={12} defaultValue={1} className={field} /></label>
-          <label className="text-sm font-bold text-[var(--navy)]">To grade<input name="grade_max" type="number" min={1} max={12} defaultValue={12} className={field} /></label>
-          <label className="text-sm font-bold text-[var(--navy)]">Opens (your time)<input name="starts_at" type="datetime-local" required className={field} /></label>
-          <label className="text-sm font-bold text-[var(--navy)]">Closes (your time)<input name="ends_at" type="datetime-local" required className={field} /></label>
-          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">Description<textarea name="description" maxLength={3000} rows={2} className="w-full rounded-xl border border-[var(--border)] p-3 text-sm font-semibold" /></label>
-          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">Rules<textarea name="rules" maxLength={3000} rows={3} className="w-full rounded-xl border border-[var(--border)] p-3 text-sm font-semibold" /></label>
-          <button type="submit" disabled={papers.length === 0} className="btn-primary sm:col-span-2">Save draft</button>
+          <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{t("New competition")}</h2>
+          {papers.length === 0 && <p className="text-sm font-semibold text-[var(--orange-dark)] sm:col-span-2">{t("First make a paper in Content → Exams with type “Competition paper”, add questions, and publish it.")}</p>}
+          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Title")}<input name="title" required minLength={3} maxLength={160} className={field} /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Subject")}<select name="category" className={field}>{Object.entries(CATEGORY).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Paper")}<select name="assessment_id" required className={field}>{papers.map((p) => <option key={p.id} value={p.id}>{p.title} ({p.grade_subject})</option>)}</select></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("From grade")}<input name="grade_min" type="number" min={1} max={12} defaultValue={1} className={field} /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("To grade")}<input name="grade_max" type="number" min={1} max={12} defaultValue={12} className={field} /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Opens (your time)")}<input name="starts_at" type="datetime-local" required className={field} /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Closes (your time)")}<input name="ends_at" type="datetime-local" required className={field} /></label>
+          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Description")}<textarea name="description" maxLength={3000} rows={2} className="w-full rounded-xl border border-[var(--border)] p-3 text-sm font-semibold" /></label>
+          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Rules")}<textarea name="rules" maxLength={3000} rows={3} className="w-full rounded-xl border border-[var(--border)] p-3 text-sm font-semibold" /></label>
+          <button type="submit" disabled={papers.length === 0} className="btn-primary sm:col-span-2">{t("Save draft")}</button>
         </form>
       </Card>
       {error && <ErrorState message={error} />}
@@ -199,12 +200,12 @@ export function CompetitionsAdminPanel() {
         <Card key={c.id} className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="flex items-center gap-2 font-black text-[var(--navy)]">{c.title} <PhaseBadge phase={c.phase} /></p>
-            <p className="text-xs font-bold text-[var(--text-secondary)]">{WHEN.format(new Date(c.starts_at))} – {WHEN.format(new Date(c.ends_at))} · {c.entrants} registered{c.results_published ? " · results published" : ""}</p>
+            <p className="text-xs font-bold text-[var(--text-secondary)]">{WHEN.format(new Date(c.starts_at))} – {WHEN.format(new Date(c.ends_at))} · {t("{n} registered", { n: c.entrants })}{c.results_published ? ` · ${t("results published")}` : ""}</p>
           </div>
           <div className="flex gap-2">
-            {c.status === "draft" && <button type="button" className="btn-primary px-4 py-2" onClick={() => act(c.id, "publish")}>Publish</button>}
-            {c.phase === "closed" && !c.results_published && <button type="button" className="btn-primary px-4 py-2" onClick={() => act(c.id, "publish-results")}>Publish results</button>}
-            {c.status !== "cancelled" && !c.results_published && <button type="button" className="btn-secondary px-4 py-2" onClick={() => act(c.id, "cancel")}>Cancel</button>}
+            {c.status === "draft" && <button type="button" className="btn-primary px-4 py-2" onClick={() => act(c.id, "publish")}>{t("Publish")}</button>}
+            {c.phase === "closed" && !c.results_published && <button type="button" className="btn-primary px-4 py-2" onClick={() => act(c.id, "publish-results")}>{t("Publish results")}</button>}
+            {c.status !== "cancelled" && !c.results_published && <button type="button" className="btn-secondary px-4 py-2" onClick={() => act(c.id, "cancel")}>{t("Cancel")}</button>}
           </div>
         </Card>
       ))}

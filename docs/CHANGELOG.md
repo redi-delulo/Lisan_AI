@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc18 — Amharic and Arabic, stage 7: admin and staff tools (2026-12-15)
+
+- Translated the Admin portal (overview, safety reports, users, AI providers, AI usage, competitions, audit log), Content (curriculum, textbooks, versions, chapters, lessons), exam writing (questions, AI drafts, exams) and Finance (totals, payouts, refunds, plan editor). Statuses, report reasons, question types and difficulty show in the chosen language.
+- Every screen of the website is now available in Amharic and Arabic, except Privacy and Terms (need a lawyer-checked translation).
+- Small fixes: the admin page heading is "Admin portal" (matches the Profile link); the textbook licence note is one sentence; amounts on admin pages use ብር / بِر.
+- Coverage check: 985 texts, 0 missing.
+- Tests: browser 9/9 (stage 7: Arabic admin, Amharic finance team); older tests still pass (content 14/14, exams 15/15, finance 13/13 and 9/9, admin 11/11, competitions 9/9 and 4/4, tutors 18/18, account 7/7, AI tutor 11/11, main 14/14).
+
 ## 1.0.0-rc17 — Amharic and Arabic, stage 6: tutor tools and review screens (2026-12-15)
 
 - Translated Teach on Lisan (application, private documents, weekly times with Amharic and Arabic weekday names), Earnings (amounts in ብር / بِر, payout account, payouts, statuses), Siltigna review (queue, statuses, edit fields, suggestions, sources and licences) and Tutor verification.

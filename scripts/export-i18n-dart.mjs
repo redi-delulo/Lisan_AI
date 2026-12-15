@@ -8,8 +8,8 @@ import { join } from "node:path"
 
 const CHECK = process.argv.includes("--check")
 const OUT = "mobile/lib/i18n_data.dart"
-const SOURCES = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-mobile.ts"]
-const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "arM"] }
+const SOURCES = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts", "lib/i18n-mobile.ts"]
+const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "am7", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "ar7", "arM"] }
 
 const src = SOURCES.filter(existsSync).map((p) => readFileSync(p, "utf8")).join("\n")
 const blocks = src.split(/\n(?:export )?const /)

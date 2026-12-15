@@ -142,22 +142,23 @@ export function ProfileScreen() {
 const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "content_contributor", "curriculum_reviewer", "support_agent", "finance_admin", "school_admin", "platform_admin", "super_admin"]
 
 export function AdminScreen() {
+  const t = useT()
   const { can } = useAuth()
   const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage" | "competitions">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : can("competitions:manage") ? "competitions" : "audit")
   if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read") && !can("competitions:manage")) {
-    return <EmptyState title="No access" text="You do not have permission to open the admin portal." />
+    return <EmptyState title={t("No access")} text="You do not have permission to open the admin portal." />
   }
   return (
     <div className="space-y-5">
-      <h1 className="text-3xl font-black text-[var(--navy)]">Admin</h1>
+      <h1 className="text-3xl font-black text-[var(--navy)]">{t("Admin portal")}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {can("reports:read") && <TabButton on={tab === "overview"} onClick={() => setTab("overview")}>Overview</TabButton>}
-        {can("moderation:manage") && <TabButton on={tab === "moderation"} onClick={() => setTab("moderation")}>Safety reports</TabButton>}
-        {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>Users</TabButton>}
-        {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>AI providers</TabButton>}
-        {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>AI usage</TabButton>}
-        {can("competitions:manage") && <TabButton on={tab === "competitions"} onClick={() => setTab("competitions")}>Competitions</TabButton>}
-        {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>Audit log</TabButton>}
+        {can("reports:read") && <TabButton on={tab === "overview"} onClick={() => setTab("overview")}>{t("Overview")}</TabButton>}
+        {can("moderation:manage") && <TabButton on={tab === "moderation"} onClick={() => setTab("moderation")}>{t("Safety reports")}</TabButton>}
+        {can("users:read") && <TabButton on={tab === "users"} onClick={() => setTab("users")}>{t("Users")}</TabButton>}
+        {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>{t("AI providers")}</TabButton>}
+        {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>{t("AI usage")}</TabButton>}
+        {can("competitions:manage") && <TabButton on={tab === "competitions"} onClick={() => setTab("competitions")}>{t("Competitions")}</TabButton>}
+        {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>{t("Audit log")}</TabButton>}
       </div>
       {tab === "overview" && can("reports:read") && <OverviewPanel />}
       {tab === "moderation" && can("moderation:manage") && <ModerationPanel />}
@@ -175,6 +176,7 @@ function TabButton({ on, onClick, children }: { on: boolean; onClick: () => void
 }
 
 function UsersPanel() {
+  const t = useT()
   const { user: me, can } = useAuth()
   const [q, setQ] = useState("")
   const [offset, setOffset] = useState(0)
@@ -187,7 +189,7 @@ function UsersPanel() {
     try {
       setData(await api.adminUsers(query, off))
     } catch (e) {
-      setError(e instanceof ApiError ? (e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page to use admin tools." : e.message) : "Could not load users.")
+      setError(e instanceof ApiError ? (e.mfaSetupRequired ? t("Turn on 2-step verification on your Profile page to use admin tools.") : e.message) : t("Could not load users."))
     }
   }, [])
 
@@ -201,7 +203,7 @@ function UsersPanel() {
       setData((d) => d && { ...d, items: d.items.map((u) => (u.id === updated.id ? updated : u)) })
       setNotice(done)
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "That did not work.")
+      setError(e instanceof ApiError ? e.message : t("That did not work."))
     }
   }
 
@@ -209,20 +211,20 @@ function UsersPanel() {
     <Card>
       <form onSubmit={(e) => { e.preventDefault(); setOffset(0); void load(q, 0) }} className="mb-4 flex gap-2">
         <span className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" className="h-11 w-full rounded-xl border border-[var(--border)] pl-10 pr-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
+          <Search className="absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search by name or email")} className="h-11 w-full rounded-xl border border-[var(--border)] ps-10 pe-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
         </span>
-        <button type="submit" className="btn-primary min-h-0 px-5">Search</button>
+        <button type="submit" className="btn-primary min-h-0 px-5">{t("Search")}</button>
       </form>
       {error && <ErrorState message={error} />}
       {notice && <SuccessState message={notice} />}
       {!data && !error && <LoadingState />}
-      {data && data.items.length === 0 && <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">No users found.</p>}
+      {data && data.items.length === 0 && <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">{t("No users found.")}</p>}
       {data && data.items.length > 0 && (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-start text-sm">
             <thead className="bg-[var(--soft-blue)] text-[var(--navy)]">
-              <tr><th className="p-3">User</th><th className="p-3">Roles</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr>
+              <tr><th className="p-3">{t("User")}</th><th className="p-3">{t("Roles")}</th><th className="p-3">{t("Status")}</th><th className="p-3">{t("Actions")}</th></tr>
             </thead>
             <tbody>
               {data.items.map((u) => (
@@ -234,26 +236,26 @@ function UsersPanel() {
                         <span key={r} className="inline-flex items-center gap-1 rounded-full bg-[var(--soft-blue)] px-2 py-0.5 text-xs font-bold text-[var(--navy)]">
                           {r}
                           {can("roles:assign") && u.id !== me?.id && (
-                            <button type="button" aria-label={`Remove role ${r}`} onClick={() => act(() => api.revokeRole(u.id, r), `Removed ${r}.`)} className="text-[var(--error)]">×</button>
+                            <button type="button" aria-label={t("Remove role {role}", { role: r })} onClick={() => act(() => api.revokeRole(u.id, r), t("Removed {role}.", { role: r }))} className="text-[var(--error)]">×</button>
                           )}
                         </span>
                       ))}
                     </div>
                     {can("roles:assign") && u.id !== me?.id && (
-                      <select aria-label="Add role" defaultValue="" onChange={(e) => { const r = e.target.value; e.target.value = ""; if (r) void act(() => api.grantRole(u.id, r), `Added ${r}.`) }} className="mt-2 h-8 rounded-lg border border-[var(--border)] px-2 text-xs font-semibold">
-                        <option value="">+ Add role</option>
+                      <select aria-label={t("Add role")} defaultValue="" onChange={(e) => { const r = e.target.value; e.target.value = ""; if (r) void act(() => api.grantRole(u.id, r), t("Added {role}.", { role: r })) }} className="mt-2 h-8 rounded-lg border border-[var(--border)] px-2 text-xs font-semibold">
+                        <option value="">{t("+ Add role")}</option>
                         {ASSIGNABLE_ROLES.filter((r) => !u.roles.includes(r)).map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
                     )}
                   </td>
                   <td className="p-3">
-                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", u.is_active ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-red-50 text-[var(--error)]")}>{u.is_active ? "Active" : "Disabled"}</span>
-                    <span className="mt-1 block text-xs text-[var(--text-secondary)]">{u.email_verified ? "Email verified" : "Not verified"}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", u.is_active ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-red-50 text-[var(--error)]")}>{u.is_active ? t("Active") : t("Disabled")}</span>
+                    <span className="mt-1 block text-xs text-[var(--text-secondary)]">{u.email_verified ? t("Email verified") : t("Not verified")}</span>
                   </td>
                   <td className="p-3">
                     {can("users:update") && u.id !== me?.id && (
-                      <button type="button" onClick={() => act(() => api.setActive(u.id, !u.is_active), u.is_active ? "Account disabled." : "Account enabled.")} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--navy)]">
-                        {u.is_active ? "Disable" : "Enable"}
+                      <button type="button" onClick={() => act(() => api.setActive(u.id, !u.is_active), u.is_active ? t("Account disabled.") : t("Account enabled."))} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--navy)]">
+                        {u.is_active ? t("Disable") : t("Enable")}
                       </button>
                     )}
                   </td>
@@ -269,11 +271,12 @@ function UsersPanel() {
 }
 
 function AuditPanel() {
+  const t = useT()
   const [offset, setOffset] = useState(0)
   const [data, setData] = useState<{ total: number; items: AuditEntry[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    api.auditLogs(offset).then(setData).catch((e) => setError(e instanceof ApiError ? e.message : "Could not load the audit log."))
+    api.auditLogs(offset).then(setData).catch((e) => setError(e instanceof ApiError ? e.message : t("Could not load the audit log.")))
   }, [offset])
   return (
     <Card>
@@ -281,8 +284,8 @@ function AuditPanel() {
       {!data && !error && <LoadingState />}
       {data && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr><th className="p-3">When</th><th className="p-3">Action</th><th className="p-3">Actor</th><th className="p-3">Target</th></tr></thead>
+          <table className="w-full min-w-[640px] text-start text-sm">
+            <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr><th className="p-3">{t("When")}</th><th className="p-3">{t("Action")}</th><th className="p-3">{t("Actor")}</th><th className="p-3">{t("Target")}</th></tr></thead>
             <tbody>
               {data.items.map((a) => (
                 <tr key={a.id} className="border-t border-[var(--border)]">
@@ -302,12 +305,13 @@ function AuditPanel() {
 }
 
 function Pager({ total, offset, size, onPage }: { total: number; offset: number; size: number; onPage: (o: number) => void }) {
+  const t = useT()
   if (total <= size) return null
   return (
     <div className="mt-4 flex items-center justify-between text-sm font-bold text-[var(--navy)]">
-      <button type="button" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - size))} className="btn-secondary min-h-0 px-4 py-2">Previous</button>
-      <span>{offset + 1}–{Math.min(offset + size, total)} of {total}</span>
-      <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">Next</button>
+      <button type="button" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - size))} className="btn-secondary min-h-0 px-4 py-2">{t("Previous")}</button>
+      <span>{t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(offset + size, total), total })}</span>
+      <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">{t("Next")}</button>
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { am3, ar3 } from "./i18n-stage3"
 import { am4, ar4 } from "./i18n-stage4"
 import { am5, ar5 } from "./i18n-stage5"
 import { am6, ar6 } from "./i18n-stage6"
+import { am7, ar7 } from "./i18n-stage7"
 
 export type Locale = "en" | "am" | "ar"
 export const LOCALES: Array<[Locale, string]> = [["en", "English"], ["am", "አማርኛ"], ["ar", "العربية"]]
@@ -174,7 +175,7 @@ const ar: Dict = {
   "Send reset link": "أرسل رابط إعادة التعيين", "Back to sign in": "العودة إلى تسجيل الدخول",
 }
 
-const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2, ...am3, ...am4, ...am5, ...am6 }, ar: { ...ar, ...ar2, ...ar3, ...ar4, ...ar5, ...ar6 } }
+const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2, ...am3, ...am4, ...am5, ...am6, ...am7 }, ar: { ...ar, ...ar2, ...ar3, ...ar4, ...ar5, ...ar6, ...ar7 } }
 
 export function translate(locale: Locale, text: string, vars?: Record<string, string | number>): string {
   let out = DICTS[locale][text] ?? text
