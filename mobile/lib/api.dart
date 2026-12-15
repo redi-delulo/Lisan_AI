@@ -5,8 +5,11 @@
 // - Every request sends `Authorization: Bearer <token>`; mobile clients need no CSRF header.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
+import 'i18n.dart';
 
 /// Set at build time: flutter build apk --dart-define=API_BASE_URL=https://api.example.com
 const String apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
@@ -43,7 +46,17 @@ class Api {
 
   Uri _uri(String path) => Uri.parse('$apiBaseUrl/api/v1$path');
 
+  /// A store build must talk to the real server over HTTPS. A release built without API_BASE_URL
+  /// (or with http://) refuses to send anything, so passwords never travel unencrypted.
+  /// (A local test server on this computer is allowed, for testing release builds.)
+  static bool get serverSetUp {
+    if (!kReleaseMode || apiBaseUrl.startsWith('https://')) return true;
+    final host = Uri.tryParse(apiBaseUrl)?.host;
+    return host == 'localhost' || host == '127.0.0.1';
+  }
+
   Future<dynamic> request(String method, String path, [Object? body]) async {
+    if (!serverSetUp) throw ApiError(0, tr('This version of the app is not set up correctly. Please update it from the app store.'));
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
     if (_token != null) headers['Authorization'] = 'Bearer $_token';
@@ -53,7 +66,7 @@ class Api {
     try {
       res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 60)));
     } catch (_) {
-      throw ApiError(0, 'Could not reach Lisan. Check your internet connection and try again.');
+      throw ApiError(0, tr('Could not reach Lisan. Check your internet connection and try again.'));
     }
     final text = utf8.decode(res.bodyBytes);
     final data = text.isEmpty ? null : jsonDecode(text);
@@ -78,7 +91,7 @@ class Api {
     try {
       res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 90)));
     } catch (_) {
-      throw ApiError(0, 'Could not reach Lisan. Check your internet connection and try again.');
+      throw ApiError(0, tr('Could not reach Lisan. Check your internet connection and try again.'));
     }
     final text = utf8.decode(res.bodyBytes);
     final data = text.isEmpty ? null : jsonDecode(text);

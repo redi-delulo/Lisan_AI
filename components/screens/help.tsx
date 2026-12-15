@@ -26,7 +26,7 @@ export function HelpScreen() {
       <nav aria-label={t("Help topics")} className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map((s, i) => (
           <a key={s.id} href={`#${s.id}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-white p-3 shadow-[var(--shadow-card)] hover:border-[var(--orange)]">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--warning-bg)] text-sm font-black text-[var(--orange-dark)]">{i + 1}</span>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--warning-bg)] text-sm font-black text-[var(--orange-text)]">{i + 1}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-black text-[var(--navy)]">{s.title}</span>
               <span className="block truncate text-xs font-semibold text-[var(--text-secondary)]">{s.summary}</span>
@@ -87,7 +87,7 @@ function Block({ block }: { block: HelpBlock }) {
         <div className={cn(
           "flex gap-3 rounded-xl border p-3 text-sm font-bold",
           block.tone === "safety" && "border-green-200 bg-[var(--success-bg)] text-[var(--green-dark)]",
-          block.tone === "warning" && "border-orange-200 bg-[var(--warning-bg)] text-[var(--orange-dark)]",
+          block.tone === "warning" && "border-orange-200 bg-[var(--warning-bg)] text-[var(--orange-text)]",
           block.tone === "info" && "border-blue-100 bg-[var(--soft-blue)] text-[var(--navy)]",
         )}>
           <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />

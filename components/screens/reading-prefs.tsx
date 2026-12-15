@@ -78,7 +78,7 @@ export function ReadingPrefsCard() {
         <legend className="mb-1 text-sm font-black text-[var(--navy)]">{t("Text size")}</legend>
         <div className="flex flex-wrap gap-2">
           {TEXT_SIZES.map((z) => (
-            <button key={z.value} type="button" aria-pressed={prefs.text_size === z.value} onClick={() => void choose({ text_size: z.value })} className={cn("rounded-xl border px-4 py-2 font-bold", prefs.text_size === z.value ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t(z.label)}</button>
+            <button key={z.value} type="button" aria-pressed={prefs.text_size === z.value} onClick={() => void choose({ text_size: z.value })} className={cn("rounded-xl border px-4 py-2 font-bold", prefs.text_size === z.value ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t(z.label)}</button>
           ))}
         </div>
       </fieldset>

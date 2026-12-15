@@ -85,7 +85,7 @@ function ExamHome() {
               {cards.map((c) => (
                 <Card key={c.id} className="flex flex-col gap-3">
                   <div>
-                    <p className="text-xs font-bold text-[var(--orange-dark)]">{t("Grade {n}", { n: c.grade })} · {t(c.subject)} · {c.kind === "mock_exam" ? t("Mock exam") : t("Quiz")}</p>
+                    <p className="text-xs font-bold text-[var(--orange-text)]">{t("Grade {n}", { n: c.grade })} · {t(c.subject)} · {c.kind === "mock_exam" ? t("Mock exam") : t("Quiz")}</p>
                     <h2 className="text-lg font-black text-[var(--navy)]">{c.title}</h2>
                     {c.instructions && <p className="mt-1 text-sm font-medium text-[var(--text-secondary)]" dir="auto">{c.instructions}</p>}
                   </div>
@@ -154,7 +154,7 @@ export function ProgressView({ progress, attempts, own = false }: { progress: Ex
                 <p className="truncate font-bold text-[var(--navy)]">{a.title}</p>
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("Grade {n}", { n: a.grade })} · {t(a.subject)} · {new Date(a.started_at).toLocaleDateString(locale)}</p>
               </div>
-              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-black", a.status === "in_progress" ? "bg-[var(--warning-bg)] text-[var(--orange-dark)]" : "bg-[var(--soft-blue)] text-[var(--navy)]")}>
+              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-black", a.status === "in_progress" ? "bg-[var(--warning-bg)] text-[var(--orange-text)]" : "bg-[var(--soft-blue)] text-[var(--navy)]")}>
                 {a.status === "in_progress" ? t("Not finished") : `${a.score}/${a.max_score} · ${a.percent}%`}{a.status === "expired" && ` (${t("time up")})`}
               </span>
             </div>
@@ -281,14 +281,14 @@ function QuestionCard({ n, q, closed, value, state, onAnswer }: { n: number; q: 
   return (
     <Card className={cn("space-y-3", marked && (q.is_correct ? "border-[var(--green)]" : "border-[var(--error)]/50"))}>
       <div className="flex items-start justify-between gap-2">
-        <p className="font-black text-[var(--navy)]" dir="auto"><span className="me-1 text-[var(--orange-dark)]">{n}.</span> {q.stem}</p>
+        <p className="font-black text-[var(--navy)]" dir="auto"><span className="me-1 text-[var(--orange-text)]">{n}.</span> {q.stem}</p>
         <span className="shrink-0 text-xs font-bold text-[var(--text-secondary)]">{marked ? `${q.points_awarded}/${q.points}` : t(q.points === 1 ? "{n} pt" : "{n} pts", { n: q.points })}</span>
       </div>
       {q.kind === "single_choice" && (
         <div className="space-y-2" role="radiogroup" aria-label={t("Question {n}", { n })}>
           {q.options.map((o, i) => (
             <button key={i} type="button" role="radio" aria-checked={value?.index === i} disabled={closed} onClick={() => onAnswer({ index: i })} className={choice(value?.index === i)} dir="auto">
-              <span className="me-2 font-black text-[var(--orange-dark)]">{String.fromCharCode(65 + i)}</span>{o}
+              <span className="me-2 font-black text-[var(--orange-text)]">{String.fromCharCode(65 + i)}</span>{o}
             </button>
           ))}
         </div>

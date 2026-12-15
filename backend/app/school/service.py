@@ -31,6 +31,10 @@ def process_version(db: Session, version_id: str) -> None:
     assert f is not None
     try:
         pages = extract_pages(file_kind(f), get_storage().read(f.storage_key))
+    except ValueError as e:  # a clear, safe message from the extractor (e.g. file too large once unpacked)
+        v.status, v.error = "failed", str(e)
+        db.commit()
+        return
     except Exception:  # noqa: BLE001 - report a simple error, keep details in logs
         log.exception("Text extraction failed for version %s", v.id)
         v.status, v.error = "failed", "The text could not be read from this file."

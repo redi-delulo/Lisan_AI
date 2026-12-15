@@ -133,7 +133,7 @@ export function MicButton({ lang, onText, getBase, onError, className }: {
         aria-pressed={listening}
         aria-label={listening ? t("Stop listening") : t("Speak instead of typing")}
         title={listening ? t("Stop listening") : t("Speak instead of typing")}
-        className={cn("grid h-11 w-11 place-items-center rounded-xl", listening ? "animate-pulse bg-[var(--orange)] text-white" : "text-[var(--navy)] hover:bg-[var(--soft-blue)]", className)}
+        className={cn("grid h-11 w-11 place-items-center rounded-xl", listening ? "animate-pulse bg-[var(--orange-text)] text-white" : "text-[var(--navy)] hover:bg-[var(--soft-blue)]", className)}
       >
         {listening ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
       </button>

@@ -43,6 +43,8 @@ export const amM: Record<string, string> = {
   "Add a child on the Lisan website (Family → Add a child).": "በሊሳን ድረ ገጽ ላይ ልጅ ያክሉ (ቤተሰብ → ልጅ አክል)።",
   "Lesson requests from your child appear here for your approval.": "ከልጅዎ የሚመጡ የትምህርት ጥያቄዎች እንዲያጸድቁ እዚህ ይታያሉ።",
   "Language": "ቋንቋ",
+  "This version of the app is not set up correctly. Please update it from the app store.": "ይህ የመተግበሪያው ስሪት በትክክል አልተዘጋጀም። እባክዎ ከመተግበሪያ መደብሩ ያዘምኑት።",
+  "Could not reach Lisan. Check your internet connection and try again.": "ሊሳንን ማግኘት አልተቻለም። የኢንተርኔት ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
   // School subjects (the Amharic names are the curriculum's own)
   "Mathematics": "ሒሳብ",
   "Amharic": "አማርኛ",
@@ -156,6 +158,8 @@ export const arM: Record<string, string> = {
   "Add a child on the Lisan website (Family → Add a child).": "أضف طفلًا من موقع لسان (العائلة ← إضافة طفل).",
   "Lesson requests from your child appear here for your approval.": "تظهر هنا طلبات الدروس من طفلك لتوافق عليها.",
   "Language": "اللغة",
+  "This version of the app is not set up correctly. Please update it from the app store.": "هذه النسخة من التطبيق غير مُعدّة بشكل صحيح. حدّثها من متجر التطبيقات.",
+  "Could not reach Lisan. Check your internet connection and try again.": "تعذّر الوصول إلى لسان. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
   // School subjects
   "Mathematics": "الرياضيات",
   "Amharic": "الأمهرية",

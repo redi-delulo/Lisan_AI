@@ -69,12 +69,12 @@ function TutorReviewCard({ t, act }: { t: AdminTutor; act: (fn: () => Promise<un
       <p className="whitespace-pre-wrap text-sm text-[var(--navy)]" dir="auto">{t.bio}</p>
       <p className="text-xs font-bold text-[var(--text-secondary)]">{t.subjects.join(", ")} · {t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}{t.grades.length > 0 && ` · ${tr("Grades {list}", { list: t.grades.join(", ") })}`} · {tr("{n} weekly time windows", { n: t.availability.length })}{t.wants_to_teach_minors && ` · ${tr("wants to teach under-18s")}`}</p>
       <div className="space-y-2">
-        {t.documents.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)]">{tr("No documents uploaded.")}</p>}
+        {t.documents.length === 0 && <p className="text-sm font-bold text-[var(--orange-text)]">{tr("No documents uploaded.")}</p>}
         {t.documents.map((d) => (
           <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] p-2 text-sm">
             <span className="font-bold text-[var(--navy)]">{tr(KIND[d.kind])}</span>
-            <a href={api.tutorDocumentUrl(d.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--orange-dark)] underline">{d.file_name} <ExternalLink className="h-3.5 w-3.5" /></a>
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", d.status === "accepted" ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : d.status === "rejected" ? "bg-red-50 text-[var(--error)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>{tr(d.status)}</span>
+            <a href={api.tutorDocumentUrl(d.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--orange-text)] underline">{d.file_name} <ExternalLink className="h-3.5 w-3.5" /></a>
+            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", d.status === "accepted" ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : d.status === "rejected" ? "bg-red-50 text-[var(--error)]" : "bg-[var(--warning-bg)] text-[var(--orange-text)]")}>{tr(d.status)}</span>
             <span className="ms-auto flex gap-1">
               <button type="button" onClick={() => void act(() => api.decideTutorDocument(d.id, "accepted"), tr("Document accepted."))} className="btn-secondary min-h-0 px-2 py-1 text-xs">{tr("Accept")}</button>
               <button type="button" onClick={() => void act(() => api.decideTutorDocument(d.id, "rejected"), tr("Document rejected."))} className="btn-secondary min-h-0 px-2 py-1 text-xs text-[var(--error)]">{tr("Reject")}</button>

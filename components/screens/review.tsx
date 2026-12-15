@@ -19,9 +19,9 @@ function errorText(e: unknown) {
 const STATUS_STYLE: Record<string, string> = {
   unreviewed: "bg-[var(--soft-blue)] text-[var(--navy)]",
   approved: "bg-[var(--success-bg)] text-[var(--green-dark)]",
-  needs_changes: "bg-[var(--warning-bg)] text-[var(--orange-dark)]",
+  needs_changes: "bg-[var(--warning-bg)] text-[var(--orange-text)]",
   rejected: "bg-red-50 text-[var(--error)]",
-  pending_permission: "bg-[var(--warning-bg)] text-[var(--orange-dark)]",
+  pending_permission: "bg-[var(--warning-bg)] text-[var(--orange-text)]",
   licensed: "bg-[var(--success-bg)] text-[var(--green-dark)]",
   own_content: "bg-[var(--success-bg)] text-[var(--green-dark)]",
   public_domain: "bg-[var(--success-bg)] text-[var(--green-dark)]",
@@ -81,7 +81,7 @@ function Queue() {
             <option value="">{t("All")}</option><option value="word">{t("Words")}</option><option value="phrase">{t("Phrases")}</option><option value="proverb">{t("Proverbs")}</option>
           </select>
         </label>
-        <form onSubmit={(e) => { e.preventDefault(); load(0) }} className="flex flex-1 gap-2">
+        <form method="post" onSubmit={(e) => { e.preventDefault(); load(0) }} className="flex flex-1 gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search")} aria-label={t("Search entries")} className="font-ethiopic h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-3" />
           <button type="submit" className="btn-secondary min-h-0 px-4">{t("Go")}</button>
         </form>
@@ -144,12 +144,12 @@ function ReviewCard({ entry, onDone }: { entry: ReviewEntry; onDone: (e: ReviewE
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
           <Pill value={entry.review_status} /> <span>{t(entry.entry_type)}</span> <span>v{entry.version}</span> <span>{entry.source_ref}</span>
-          {!["licensed", "own_content", "public_domain"].includes(entry.license_status) && <span className="inline-flex items-center gap-1 text-[var(--orange-dark)]"><Lock className="h-3 w-3" /> {t("source not licensed — hidden from students")}</span>}
+          {!["licensed", "own_content", "public_domain"].includes(entry.license_status) && <span className="inline-flex items-center gap-1 text-[var(--orange-text)]"><Lock className="h-3 w-3" /> {t("source not licensed — hidden from students")}</span>}
         </div>
       </div>
       {error && <ErrorState message={error} />}
       {editing ? (
-        <form onSubmit={saveEdits} className="grid gap-2 sm:grid-cols-2">
+        <form method="post" onSubmit={saveEdits} className="grid gap-2 sm:grid-cols-2">
           {([["siltigna_text", "Siltigna"], ["amharic_text", "Amharic"], ["english_text", "English (verified)"], ["part_of_speech", "Part of speech"], ["example_siltigna", "Example (Siltigna)"], ["example_amharic", "Example (Amharic)"], ["dialect", "Dialect / variant"]] as const).map(([k, l]) => (
             <label key={k} className="text-xs font-bold text-[var(--navy)]">{t(l)}<input name={k} defaultValue={(entry[k] as string | null) ?? ""} className="font-ethiopic mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
           ))}
@@ -232,7 +232,7 @@ function SourceCard({ s, canLicense, onSaved }: { s: ContentSource; canLicense: 
       {msg && <SuccessState message={msg} />}
       {error && <ErrorState message={error} />}
       {canLicense ? (
-        <form onSubmit={save} className="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+        <form method="post" onSubmit={save} className="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
           <label className="text-xs font-bold text-[var(--navy)]">{t("Licence status")}
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1 block h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm">
               {["pending_permission", "licensed", "public_domain", "own_content", "rejected"].map((x) => <option key={x} value={x}>{t(x.replace("_", " "))}</option>)}

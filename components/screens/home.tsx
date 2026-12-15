@@ -85,7 +85,9 @@ export function HomeScreen() {
             {languages.map((lang) => {
               const body = (
                 <Card className={cn("h-full p-4", !lang.available && "opacity-80")}>
-                  <span className={cn("mb-2 inline-block rounded-lg px-2 py-1 text-lg font-black", lang.tone, "rtl" in lang && "font-arabic", lang.code === "am" || lang.code === "sil" ? "font-ethiopic" : "")} dir={"rtl" in lang ? "rtl" : undefined}>
+                  <span className={cn("mb-2 inline-block rounded-lg px-2 py-1 text-lg font-black", lang.tone)} dir={"rtl" in lang ? "rtl" : undefined} lang={lang.code === "sil" ? "sgw" : lang.code}
+                    // System fonts for these short names, so English readers do not download the Arabic and Ethiopic web fonts.
+                    style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif" }}>
                     {lang.native}
                   </span>
                   <h3 className="font-black text-[var(--navy)]">{t(lang.name)}</h3>
@@ -113,11 +115,11 @@ export function HomeScreen() {
                   <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Study by grade, subject and textbook.")}</p>
                 </div>
               </div>
-              <span className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-sm font-black text-[var(--orange-dark)]">{t("Grades 1–12")}</span>
+              <span className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-sm font-black text-[var(--orange-text)]">{t("Grades 1–12")}</span>
             </div>
             <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6">
               {grades.map((g) => (
-                <Link key={g} href={`/school?grade=${g}`} className="rounded-lg border border-[var(--border)] bg-white py-2 text-center text-sm font-bold text-[var(--navy)] hover:border-[var(--orange)] hover:text-[var(--orange-dark)]">
+                <Link key={g} href={`/school?grade=${g}`} className="rounded-lg border border-[var(--border)] bg-white py-2 text-center text-sm font-bold text-[var(--navy)] hover:border-[var(--orange)] hover:text-[var(--orange-text)]">
                   {t("Grade {n}", { n: g })}
                 </Link>
               ))}
@@ -215,7 +217,7 @@ function HomeStreak() {
     <div className="mt-3 space-y-3">
       <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]"><Flame className={a.current_streak ? "h-5 w-5 text-[var(--orange)]" : "h-5 w-5 text-[var(--text-muted)]"} /> {line}</p>
       <WeekDots week={a.week} />
-      <Link href="/progress" className="flex items-center gap-1 text-sm font-bold text-[var(--orange-dark)]">{t("{earned} of {total} badges · See my progress", { earned: a.earned_count, total: a.badges.length })} <ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>
+      <Link href="/progress" className="flex items-center gap-1 text-sm font-bold text-[var(--orange-text)]">{t("{earned} of {total} badges · See my progress", { earned: a.earned_count, total: a.badges.length })} <ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>
     </div>
   )
 }
@@ -224,7 +226,7 @@ function SectionTitle({ title, href, linkLabel }: { title: string; href?: string
   return (
     <div className="mb-3 flex items-center justify-between">
       <h2 className="text-xl font-black text-[var(--navy)]">{title}</h2>
-      {href && <Link href={href} className="flex items-center gap-1 text-sm font-bold text-[var(--orange-dark)]">{linkLabel} <ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>}
+      {href && <Link href={href} className="flex items-center gap-1 text-sm font-bold text-[var(--orange-text)]">{linkLabel} <ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>}
     </div>
   )
 }
@@ -233,7 +235,7 @@ function Feature({ icon, title, text, soon }: { icon: ReactNode; title: string; 
   const t = useT()
   return (
     <Card className="flex items-start gap-3 p-4">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--warning-bg)] text-[var(--orange-dark)] [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--warning-bg)] text-[var(--orange-text)] [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
       <div className="min-w-0">
         <h3 className="text-sm font-black text-[var(--navy)]">{t(title)}</h3>
         <p className="text-xs font-semibold text-[var(--text-secondary)]">{t(text)}</p>
@@ -285,7 +287,7 @@ export function AboutScreen() {
     <Card className="mx-auto max-w-3xl">
       <img src="/icons/favicon.png" alt="" className="h-20 w-20 object-contain" />
       <h1 className="mt-5 text-3xl font-black text-[var(--navy)]">About Lisan AI Tutor</h1>
-      <p className="mt-2 text-lg font-bold text-[var(--orange-dark)]">Learn Smarter. Practice More. Achieve More.</p>
+      <p className="mt-2 text-lg font-bold text-[var(--orange-text)]">Learn Smarter. Practice More. Achieve More.</p>
       <p className="mt-4 font-semibold leading-7 text-[var(--text-secondary)]">
         Lisan AI Tutor helps students learn English and Arabic, get explanations in Amharic, and — step by step — study Ethiopian
         school subjects from Grade 1 to 12, prepare for exams and learn with verified human tutors. Siltigna learning will open once

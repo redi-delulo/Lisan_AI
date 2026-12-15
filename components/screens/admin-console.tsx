@@ -16,7 +16,7 @@ function errorText(e: unknown) {
 
 function Stat({ label, value, href, warn }: { label: string; value: string | number; href?: string; warn?: boolean }) {
   const t = useT()
-  const inner = <Card className={cn("h-full p-4", warn && "border-[var(--orange)]")}><p className={cn("text-2xl font-black", warn ? "text-[var(--orange-dark)]" : "text-[var(--navy)]")}>{value}</p><p className="text-xs font-bold text-[var(--text-secondary)]">{t(label)}</p></Card>
+  const inner = <Card className={cn("h-full p-4", warn && "border-[var(--orange)]")}><p className={cn("text-2xl font-black", warn ? "text-[var(--orange-text)]" : "text-[var(--navy)]")}>{value}</p><p className="text-xs font-bold text-[var(--text-secondary)]">{t(label)}</p></Card>
   return href ? <Link href={href} className="block">{inner}</Link> : inner
 }
 
@@ -120,7 +120,7 @@ export function ModerationPanel() {
         <Card key={r.id} className={cn("space-y-2 p-4", r.reporter_is_minor && "border-[var(--orange)]")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-black text-[var(--navy)]">{t(REASON[r.reason] ?? r.reason)} · {r.target_type === "ai_message" ? t("AI answer") : t(r.target_type)}</p>
-            <span className="text-xs font-bold text-[var(--text-secondary)]">{new Date(r.created_at).toLocaleString()} · {t("by {name}", { name: r.reporter })}{r.reporter_is_minor && <span className="ms-1 rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[var(--orange-dark)]">{t("under 18")}</span>}</span>
+            <span className="text-xs font-bold text-[var(--text-secondary)]">{new Date(r.created_at).toLocaleString()} · {t("by {name}", { name: r.reporter })}{r.reporter_is_minor && <span className="ms-1 rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[var(--orange-text)]">{t("under 18")}</span>}</span>
           </div>
           <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">{r.target_summary}</p>
           {r.details && <p className="text-sm font-semibold text-[var(--navy)]" dir="auto">“{r.details}”</p>}

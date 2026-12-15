@@ -43,7 +43,7 @@ export function PracticeScreen() {
   }
 
   const settings = { language: lang, explanation_language: explain, level, ...(topic.trim() ? { topic: topic.trim() } : {}) }
-  const pill = (on: boolean) => cn("rounded-xl border px-3 py-2 text-sm font-bold", on ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")
+  const pill = (on: boolean) => cn("rounded-xl border px-3 py-2 text-sm font-bold", on ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -120,7 +120,7 @@ function Vocabulary({ settings }: { settings: Settings }) {
                         <span className="block" dir="auto">{w.meaning}</span>
                         <span className="block italic text-[var(--text-secondary)]" dir="auto">“{w.example}”</span>
                       </span>
-                    ) : <span className="mt-2 block text-sm font-bold text-[var(--orange-dark)]">{t("Show meaning")}</span>}
+                    ) : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
                   </button>
                   <ListenButton text={open ? `${w.word}. ${w.example}` : w.word} lang={settings.language} className="mt-2" />
                 </div>
@@ -181,7 +181,7 @@ function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (co
       {error && <ErrorState message={error} />}
       {q && (
         <Card>
-          <form onSubmit={submit} className="space-y-4">
+          <form method="post" onSubmit={submit} className="space-y-4">
             <p className={cn("text-xl font-black text-[var(--navy)]", settings.language === "ar" && "font-arabic")} dir="auto">{q.question}</p>
             <div className="grid gap-2" role="radiogroup">
               {q.options.map((o) => {
@@ -196,7 +196,7 @@ function Grammar({ settings, onAnswered }: { settings: Settings; onAnswered: (co
               })}
             </div>
             {result ? (
-              <div className={cn("rounded-xl p-4 text-sm font-semibold", result.correct ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>
+              <div className={cn("rounded-xl p-4 text-sm font-semibold", result.correct ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-text)]")}>
                 <p className="flex items-center gap-2 text-base font-black">{result.correct ? <><CheckCircle2 className="h-5 w-5" /> {t("Correct! Well done.")}</> : <><XCircle className="h-5 w-5" /> {t("Not quite. The answer is “{answer}”.", { answer: result.answer })}</>}</p>
                 <p className="mt-1 text-[var(--navy)]" dir="auto">{result.explanation}</p>
               </div>
@@ -259,7 +259,7 @@ function Listening({ settings, onDone }: { settings: Settings; onDone: (correct:
       {error && <ErrorState message={error} />}
       {ex && (
         <Card>
-          <form onSubmit={submit} className="space-y-5">
+          <form method="post" onSubmit={submit} className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--soft-blue)] p-4">
               <div>
                 <p className="text-xs font-black uppercase text-[var(--text-secondary)]">{t("Listen")}</p>
@@ -294,7 +294,7 @@ function Listening({ settings, onDone }: { settings: Settings; onDone: (correct:
               )
             })}
             {result ? (
-              <div className={cn("rounded-xl p-4 text-base font-black", result.score === result.total ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-dark)]")}>
+              <div className={cn("rounded-xl p-4 text-base font-black", result.score === result.total ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-[var(--warning-bg)] text-[var(--orange-text)]")}>
                 {result.score === result.total ? t("{n} of {total} correct — great listening!", { n: result.score, total: result.total }) : t("{n} of {total} correct. Listen again with the text to check.", { n: result.score, total: result.total })}
               </div>
             ) : (

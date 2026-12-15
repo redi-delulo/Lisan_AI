@@ -171,7 +171,7 @@ export function ChatScreen() {
               <div ref={endRef} />
             </div>
 
-            <form onSubmit={submit} className="fixed inset-x-0 bottom-[78px] z-30 mx-auto w-full max-w-3xl px-4 lg:static lg:bottom-auto lg:mt-auto lg:max-w-none lg:px-0">
+            <form method="post" onSubmit={submit} className="fixed inset-x-0 bottom-[78px] z-30 mx-auto w-full max-w-3xl px-4 lg:static lg:bottom-auto lg:mt-auto lg:max-w-none lg:px-0">
               <div className="flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-white p-2 shadow-[0_8px_28px_rgba(8,43,95,0.14)]">
                 <MicButton lang={active.learning_language} getBase={() => input} onText={setInput} onError={setSendError} />
                 <textarea
@@ -224,14 +224,14 @@ function NewConversation({ defaultLang, onCreated, onCancel }: { defaultLang: st
   }
 
   const choice = (value: string, current: string, set: (v: never) => void, label: string) => (
-    <button key={value} type="button" onClick={() => set(value as never)} aria-pressed={current === value} className={cn("rounded-xl border px-4 py-2.5 text-sm font-bold", current === value ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
+    <button key={value} type="button" onClick={() => set(value as never)} aria-pressed={current === value} className={cn("rounded-xl border px-4 py-2.5 text-sm font-bold", current === value ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
       {label}
     </button>
   )
 
   return (
     <Card>
-      <form onSubmit={create} className="space-y-5">
+      <form method="post" onSubmit={create} className="space-y-5">
         <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Sparkles className="h-5 w-5 text-[var(--orange)]" /> {t("New practice conversation")}</h2>
         {error && <ErrorState message={error} />}
         <fieldset>
@@ -280,7 +280,7 @@ function AiBubble({ msg, rtl, lang }: { msg: ChatMessage; rtl: boolean; lang: st
         <p className="whitespace-pre-wrap break-words" dir={textDir(msg.content)}>{msg.content}</p>
         {fb?.correction && (
           <div className="mt-3 border-s-4 border-[var(--orange)] ps-3 text-sm">
-            <p className="font-black text-[var(--orange-dark)]">✨ {fb.feedback_type === "grammar" ? t("Grammar feedback") : t("Feedback")}</p>
+            <p className="font-black text-[var(--orange-text)]">✨ {fb.feedback_type === "grammar" ? t("Grammar feedback") : t("Feedback")}</p>
             <p className="mt-1">{t("Correction:")} <strong className={cn("text-[var(--green-dark)]", rtl && "font-arabic")} dir={textDir(fb.correction)}>{fb.correction}</strong></p>
             {fb.explanation && <p className="mt-1">{fb.explanation}</p>}
             {fb.tip && <p className="mt-1">💡 {fb.tip}</p>}
@@ -330,7 +330,7 @@ function ChatTips() {
       <ul className="mt-2 list-disc space-y-1 ps-5 text-sm font-semibold text-[var(--navy)]">
         {CHAT_TIPS.map((tip) => <li key={tip}>{t(tip)}</li>)}
       </ul>
-      <Link href="/help" className="mt-2 inline-block text-sm font-black text-[var(--orange-dark)] underline">{t("Read the full Student Help Center")}</Link>
+      <Link href="/help" className="mt-2 inline-block text-sm font-black text-[var(--orange-text)] underline">{t("Read the full Student Help Center")}</Link>
     </div>
   )
 }

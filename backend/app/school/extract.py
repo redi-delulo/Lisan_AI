@@ -5,9 +5,14 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass
-from xml.etree import ElementTree
+
+from defusedxml import ElementTree  # blocks entity-expansion ("billion laughs") and external-entity tricks
 
 from app.siltigna.service import normalize
+
+
+# Text of a Word file, unpacked. Real textbooks are a few MB; this stops zip bombs.
+MAX_DOCX_XML_BYTES = 60 * 1024 * 1024
 
 
 @dataclass
@@ -24,7 +29,10 @@ def extract_pages(kind: str, data: bytes) -> list[Page]:
         return [Page(i + 1, (p.extract_text() or "").strip()) for i, p in enumerate(reader.pages)]
     if kind == "docx":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            root = ElementTree.fromstring(z.read("word/document.xml"))
+            info = z.getinfo("word/document.xml")
+            if info.file_size > MAX_DOCX_XML_BYTES:  # a small upload that unpacks to gigabytes ("zip bomb")
+                raise ValueError("This Word file is too large to read. Please save it as PDF and upload again.")
+            root = ElementTree.fromstring(z.read(info))
         ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
         paras = ["".join(t.text or "" for t in p.iter(f"{ns}t")) for p in root.iter(f"{ns}p")]
         return [Page(None, "\n".join(paras).strip())]

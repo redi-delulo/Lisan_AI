@@ -66,7 +66,7 @@ function ReauthDialog({ onCancel, onConfirmed }: { onCancel: () => void; onConfi
   }
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="reauth-title" className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[var(--radius-lg)] bg-white p-6 shadow-2xl">
+      <form method="post" onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[var(--radius-lg)] bg-white p-6 shadow-2xl">
         <h2 id="reauth-title" className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Lock className="h-5 w-5" /> {t("Confirm your password")}</h2>
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("For your child's safety, we ask for your password before changing these settings.")}</p>
         {error && <ErrorState message={error} />}
@@ -195,7 +195,7 @@ function AddChild({ onCreated, onCancel }: { onCreated: (c: Child) => void; onCa
 
   return (
     <Card>
-      <form onSubmit={submit} className="space-y-4">
+      <form method="post" onSubmit={submit} className="space-y-4">
         <h2 className="text-lg font-black text-[var(--navy)]">{t("Add a child account")}</h2>
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Your child will sign in with the username and password you choose. No email is needed.")}</p>
         {error && <ErrorState message={error} />}
@@ -296,7 +296,7 @@ function ControlsPanel({ child, onSaved }: { child: Child; onSaved: (c: ParentCo
   return (
     <Card>
       {prompt}
-      <form onSubmit={save} className="space-y-4">
+      <form method="post" onSubmit={save} className="space-y-4">
         {error && <ErrorState message={error} />}
         {saved && <SuccessState message="Settings saved. They apply straight away." />}
         <Toggle label="Allow the AI tutor" hint="Turn off to pause AI practice." checked={c.ai_chat_enabled} onChange={(v) => setC({ ...c, ai_chat_enabled: v })} />
@@ -467,7 +467,7 @@ function AccountPanel({ child, onRemoved }: { child: Child; onRemoved: () => voi
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{child.username ? <>{t("Username:")} <strong>@{child.username}</strong></> : <>{t("Email:")} <strong>{child.email}</strong></>}</p>
       </div>
       {child.consent_method === "parent_created" ? (
-        <form ref={formRef} onSubmit={resetPassword} className="space-y-3">
+        <form method="post" ref={formRef} onSubmit={resetPassword} className="space-y-3">
           <h2 className="font-black text-[var(--navy)]">{t("Set a new password")}</h2>
           <Field label="New password" name="new_password" type="password" autoComplete="new-password" required minLength={10} />
           <SubmitButton busy={busy}>{t("Change password")}</SubmitButton>

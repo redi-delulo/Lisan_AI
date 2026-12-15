@@ -100,7 +100,7 @@ function Dictionary() {
   }
   return (
     <div className="space-y-3">
-      <form onSubmit={submit} className="flex gap-2">
+      <form method="post" onSubmit={submit} className="flex gap-2">
         <span className="relative flex-1">
           <Search className="absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} placeholder={t("Search in Amharic or Siltigna (e.g. ውሃ)")} aria-label={t("Search the dictionary")} className="font-ethiopic h-12 w-full rounded-xl border border-[var(--border)] ps-10 pe-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
@@ -127,7 +127,7 @@ function WordCards() {
         {cards.map((c) => (
           <button key={c.id} type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 text-start shadow-[var(--shadow-card)]" aria-expanded={open.has(c.id)}>
             <span className="font-ethiopic block text-2xl font-black text-[var(--navy)]">{c.siltigna_text}</span>
-            {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-dark)]">{t("Show meaning")}</span>}
+            {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
           </button>
         ))}
       </div>
@@ -191,7 +191,7 @@ function Quiz() {
       </div>
       {result && (
         <>
-          <p className={cn("flex items-center gap-2 font-black", result.correct ? "text-[var(--green-dark)]" : "text-[var(--orange-dark)]")}>{result.correct ? <><CheckCircle2 className="h-5 w-5" /> {t("Correct!")}</> : <><XCircle className="h-5 w-5" /> {t("The answer is")} <span className="font-ethiopic">{result.answer}</span></>}</p>
+          <p className={cn("flex items-center gap-2 font-black", result.correct ? "text-[var(--green-dark)]" : "text-[var(--orange-text)]")}>{result.correct ? <><CheckCircle2 className="h-5 w-5" /> {t("Correct!")}</> : <><XCircle className="h-5 w-5" /> {t("The answer is")} <span className="font-ethiopic">{result.answer}</span></>}</p>
           <button type="button" onClick={() => { setI(i + 1); setPicked(null); setResult(null) }} className="btn-primary w-full">{t("Next")}</button>
         </>
       )}
@@ -234,7 +234,7 @@ function SuggestForm() {
         <MessageSquarePlus className="h-5 w-5 text-[var(--orange)]" /> {t("Do you speak Siltigna? Suggest a word")}
       </button>
       {open && (
-        <form onSubmit={submit} className="mt-4 space-y-3">
+        <form method="post" onSubmit={submit} className="mt-4 space-y-3">
           {msg && <SuccessState message={msg} />}
           {error && <ErrorState message={error} />}
           <div className="grid gap-3 sm:grid-cols-3">
@@ -268,7 +268,7 @@ function Guide() {
       <Card className="space-y-3">
         <h2 className="text-xl font-black text-[var(--navy)]">{t("Reading the 7 letter forms")}</h2>
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Each Ethiopic letter has 7 forms. In Siltigna they stand for 10 vowels, so the same spelling can have a short or long vowel.")}</p>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("Reading the 7 letter forms")}>
           <table className="w-full min-w-[520px] text-start text-sm">
             <thead><tr className="text-xs text-[var(--text-secondary)]"><th className="py-1">{t("Form")}</th><th>{t("Letter")}</th><th>{t("Read as")}</th><th>{t("Examples")}</th></tr></thead>
             <tbody>

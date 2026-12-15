@@ -90,7 +90,7 @@ export function PricingScreen() {
               </select>
             </label>
           )}
-          {user && people.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)]">{t("Ask your parent or guardian to choose a plan for you.")}</p>}
+          {user && people.length === 0 && <p className="text-sm font-bold text-[var(--orange-text)]">{t("Ask your parent or guardian to choose a plan for you.")}</p>}
         </Card>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -102,7 +102,7 @@ export function PricingScreen() {
               <div className="flex items-center justify-between">
                 {p.key === "platinum" ? <Crown className="h-7 w-7 text-[var(--orange)]" /> : <Sparkles className="h-7 w-7 text-[var(--orange)]" />}
                 {current && <span className="rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-xs font-black text-[var(--green-dark)]">{t("Current")}</span>}
-                {!current && p.key === "premium" && <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">{t("Popular")}</span>}
+                {!current && p.key === "premium" && <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-text)]">{t("Popular")}</span>}
               </div>
               <h2 className="mt-3 text-xl font-black text-[var(--navy)]">{t(p.name)}</h2>
               <p className="mt-1 text-3xl font-black text-[var(--navy)]">{p.price_birr === 0 ? t("Free") : birr(p.price_birr)}{p.price_birr > 0 && <span className="text-sm font-bold text-[var(--text-secondary)]"> / {t("{n} days", { n: p.period_days })}</span>}</p>

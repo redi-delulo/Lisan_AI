@@ -17,8 +17,8 @@ function errorText(e: unknown) {
 }
 
 const STATUS: Record<Booking["status"], [string, string]> = {
-  pending_guardian: ["Waiting for parent approval", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
-  requested: ["Waiting for the tutor", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
+  pending_guardian: ["Waiting for parent approval", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
+  requested: ["Waiting for the tutor", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
   accepted: ["Confirmed", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
   declined: ["Declined", "bg-red-50 text-[var(--error)]"],
   cancelled: ["Cancelled", "bg-gray-100 text-gray-600"],
@@ -66,7 +66,7 @@ export function when(b: Booking) {
 export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
   const t = useT()
   const [label, cls] = b.status === "accepted" && b.payment_status === "awaiting_payment"
-    ? ["Accepted — waiting for payment", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"] : STATUS[b.status]
+    ? ["Accepted — waiting for payment", "bg-[var(--warning-bg)] text-[var(--orange-text)]"] : STATUS[b.status]
   const other = b.role === "tutor" ? `Student: ${b.student_name}${b.student_is_minor ? " (under 18)" : ""}` : `Tutor: ${b.tutor_name}`
   return (
     <Card className="space-y-2 p-4">
@@ -80,10 +80,10 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
       {b.status_reason && <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.status_reason}</p>}
       {b.meeting_url && b.status === "accepted" && (
-        <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-dark)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-text)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
       {b.can_pay && <PayButton b={b} />}
-      {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-dark)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
+      {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}
     </Card>
   )
@@ -185,7 +185,7 @@ function ReviewForm({ b, act }: { b: Booking; act: Act }) {
     void act(() => api.reviewTutor(b.id, rating, comment), "Thank you for your review.")
   }
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+    <form method="post" onSubmit={submit} className="space-y-2 rounded-lg border border-[var(--border)] p-3">
       <p className="text-sm font-black text-[var(--navy)]">{t("How was the lesson?")}</p>
       <div className="flex gap-1" role="radiogroup" aria-label={t("Rating")}>
         {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t("{n} stars", { n })} onClick={() => setRating(n)} className={cn("text-2xl", n <= rating ? "text-[var(--orange)]" : "text-[var(--border)]")}>★</button>)}
@@ -209,7 +209,7 @@ function TutorActions({ b, act }: { b: Booking; act: Act }) {
         </>
       )}
       {b.status === "accepted" && !ended && (
-        <form onSubmit={(e) => { e.preventDefault(); void act(() => api.setMeeting(b.id, link.trim()), "Meeting link saved.") }} className="flex w-full flex-wrap gap-2">
+        <form method="post" onSubmit={(e) => { e.preventDefault(); void act(() => api.setMeeting(b.id, link.trim()), "Meeting link saved.") }} className="flex w-full flex-wrap gap-2">
           <input value={link} onChange={(e) => setLink(e.target.value)} type="url" placeholder={t("https://meet.jit.si/… or Google Meet / Zoom link")} aria-label={t("Meeting link")} className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-2 text-sm" />
           <button type="submit" className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Save link")}</button>
           <button type="button" onClick={() => { const r = window.prompt("Cancel this confirmed lesson? Tell the student why."); if (r) void act(() => api.declineBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel lesson")}</button>

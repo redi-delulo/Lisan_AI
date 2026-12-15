@@ -91,7 +91,7 @@ function ProviderCard({ p, canManage, onSaved }: { p: AIProvider; canManage: boo
   const input = "h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm font-semibold disabled:bg-[var(--soft-blue)]"
   return (
     <Card>
-      <form onSubmit={save} className="space-y-4">
+      <form method="post" onSubmit={save} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-black text-[var(--navy)]">{NAMES[p.key] ?? p.key}</h2>
           <div className="flex flex-wrap gap-2 text-xs font-bold">
@@ -101,7 +101,7 @@ function ProviderCard({ p, canManage, onSaved }: { p: AIProvider; canManage: boo
             <Badge ok={p.allow_minor_users}>{p.allow_minor_users ? t("Under-18s allowed") : t("Adults only")}</Badge>
           </div>
         </div>
-        {p.notes && <p className="flex gap-2 rounded-lg bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-dark)]"><AlertTriangle className="h-4 w-4 shrink-0" /> {p.notes}</p>}
+        {p.notes && <p className="flex gap-2 rounded-lg bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-text)]"><AlertTriangle className="h-4 w-4 shrink-0" /> {p.notes}</p>}
         {error && <ErrorState message={error} />}
         {msg && <SuccessState message={msg} />}
         <fieldset disabled={!canManage} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -120,7 +120,7 @@ function ProviderCard({ p, canManage, onSaved }: { p: AIProvider; canManage: boo
             {t("Allow this provider to serve students under 18")}
           </label>
           {minors && !p.allow_minor_users && (
-            <label className="mt-2 flex items-start gap-2 text-sm font-semibold text-[var(--orange-dark)]">
+            <label className="mt-2 flex items-start gap-2 text-sm font-semibold text-[var(--orange-text)]">
               <input type="checkbox" checked={confirmTerms} onChange={(e) => setConfirmTerms(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--orange)]" />
               {t("I have read this provider's current terms and they allow apps used by people under 18 (and its data use is acceptable for children).")}
             </label>
@@ -168,7 +168,7 @@ export function AIUsagePanel() {
             <Stat label="Errors" value={Object.values(data.error_codes).reduce((a, b) => a + b, 0).toLocaleString()} />
           </div>
           {data.rows.length === 0 ? <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">{t("No AI usage in this period.")}</p> : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("AI usage")}>
               <table className="w-full min-w-[720px] text-start text-sm">
                 <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr>{["Provider", "Model", "Workload", "Requests", "Errors", "Tokens in/out", "Avg latency", "Cost"].map((h) => <th key={h} className="p-3">{t(h)}</th>)}</tr></thead>
                 <tbody>

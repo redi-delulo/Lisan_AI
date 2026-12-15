@@ -111,7 +111,7 @@ function Payments({ status, act, manage }: { status?: string; act: Act; manage: 
             <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{t(p.status.replace("_", " "))}</span>
           </div>
           <p className="font-semibold text-[var(--text-secondary)]">{t("{subject} lesson {date}", { subject: t(p.subject), date: new Date(p.lesson_at).toLocaleString() })} · {t("fee {amount}", { amount: birr(p.platform_fee_cents) })} · {t("tutor {amount}", { amount: birr(p.tutor_amount_cents) })}{p.provider_reference && ` · ${t("Chapa ref {ref}", { ref: p.provider_reference })}`}</p>
-          {p.refund_reason && <p className="font-semibold text-[var(--orange-dark)]">{t("Refund: {reason}", { reason: p.refund_reason })}{p.refund_reference && ` · ${t("ref {ref}", { ref: p.refund_reference })}`}</p>}
+          {p.refund_reason && <p className="font-semibold text-[var(--orange-text)]">{t("Refund: {reason}", { reason: p.refund_reason })}{p.refund_reference && ` · ${t("ref {ref}", { ref: p.refund_reference })}`}</p>}
           {p.failure_reason && <p className="font-semibold text-[var(--error)]">{p.failure_reason}</p>}
           {manage && p.status === "refund_pending" && <button type="button" onClick={() => { const r = window.prompt(t("Refund reference from Chapa")); if (r && r.trim().length >= 3) void act(() => api.markRefunded(p.id, r.trim()), t("Refund recorded. The payer was emailed.")) }} className="btn-primary mt-1 min-h-0 px-3 py-1.5 text-sm">{t("Record refund")}</button>}
         </Card>
@@ -131,7 +131,7 @@ function Plans({ act }: { act: Act }) {
       <Card className="text-sm font-semibold text-[var(--text-secondary)]">{t("Changes apply to new purchases only. People who already paid keep the limit they bought until their 30 days end. Every change is audit-logged.")}</Card>
       {list.map((p) => (
         <Card key={p.key} className="p-4">
-          <form onSubmit={(e) => {
+          <form method="post" onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
             void act(() => api.editPlan(p.key, { name: String(f.get("name")), price_birr: Number(f.get("price")), period_days: Number(f.get("days")), ai_uses_per_day: Number(f.get("ai")),

@@ -31,7 +31,7 @@ export function PhotoPicker({ name, photoUrl, onPick, onRemove }: { name: string
   return (
     <div className="flex shrink-0 flex-col items-center gap-1">
       <Avatar name={name} size="lg" photoUrl={photoUrl} />
-      <label className={cn("cursor-pointer text-xs font-bold text-[var(--orange-dark)]", busy && "pointer-events-none opacity-60")}>
+      <label className={cn("cursor-pointer text-xs font-bold text-[var(--orange-text)]", busy && "pointer-events-none opacity-60")}>
         {busy ? t("Saving…") : photoUrl ? t("Change photo") : t("Add photo")}
         <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run(() => onPick(f)) }} />
@@ -92,12 +92,12 @@ export function ProfileScreen() {
           <h1 className="truncate text-2xl font-black text-[var(--navy)]">{user.profile.full_name}</h1>
           <p className="truncate font-semibold text-[var(--text-secondary)]">{user.email ?? (user.username ? `@${user.username}` : "")}</p>
           <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{roleLabel(user.roles)}{user.email_verified ? " · Email verified" : ""}</p>
-          {!user.email_verified && user.email && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-dark)]">{t("Verify your email")}</Link>}
+          {!user.email_verified && user.email && <Link href="/verify-email" className="text-sm font-bold text-[var(--orange-text)]">{t("Verify your email")}</Link>}
         </div>
       </Card>
 
       <Card>
-        <form onSubmit={save} className="space-y-4">
+        <form method="post" onSubmit={save} className="space-y-4">
           <h2 className="text-lg font-black text-[var(--navy)]">{t("My details")}</h2>
           {message && <SuccessState message={message} />}
           {error && <ErrorState message={error} />}
@@ -209,7 +209,7 @@ function UsersPanel() {
 
   return (
     <Card>
-      <form onSubmit={(e) => { e.preventDefault(); setOffset(0); void load(q, 0) }} className="mb-4 flex gap-2">
+      <form method="post" onSubmit={(e) => { e.preventDefault(); setOffset(0); void load(q, 0) }} className="mb-4 flex gap-2">
         <span className="relative flex-1">
           <Search className="absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search by name or email")} className="h-11 w-full rounded-xl border border-[var(--border)] ps-10 pe-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
@@ -221,7 +221,7 @@ function UsersPanel() {
       {!data && !error && <LoadingState />}
       {data && data.items.length === 0 && <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">{t("No users found.")}</p>}
       {data && data.items.length > 0 && (
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t("Users")}>
           <table className="w-full min-w-[760px] text-start text-sm">
             <thead className="bg-[var(--soft-blue)] text-[var(--navy)]">
               <tr><th className="p-3">{t("User")}</th><th className="p-3">{t("Roles")}</th><th className="p-3">{t("Status")}</th><th className="p-3">{t("Actions")}</th></tr>
@@ -283,7 +283,7 @@ function AuditPanel() {
       {error && <ErrorState message={error} />}
       {!data && !error && <LoadingState />}
       {data && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("Audit log")}>
           <table className="w-full min-w-[640px] text-start text-sm">
             <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr><th className="p-3">{t("When")}</th><th className="p-3">{t("Action")}</th><th className="p-3">{t("Actor")}</th><th className="p-3">{t("Target")}</th></tr></thead>
             <tbody>
@@ -359,7 +359,7 @@ function YourDataCard() {
         <button type="button" onClick={() => void startDelete()} className="btn-secondary min-h-0 px-4 py-2 text-sm text-[var(--error)]">{t("Delete my account")}</button>
       </div>
       {check && !check.can_delete && (
-        <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-dark)]">
+        <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-semibold text-[var(--orange-text)]">
           <p className="font-black">{t("Before you can delete your account:")}</p>
           <ul className="mt-1 list-disc pl-5">{check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>

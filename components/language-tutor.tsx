@@ -5,36 +5,46 @@ import type React from "react"
  * Client-side screen router for the web app. Each URL maps to one screen;
  * unknown URLs get a real 404 (see app/[page]/page.tsx).
  */
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { ArrowRight, Bot, GraduationCap, Languages, ShieldCheck } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
-import { AdminScreen, ProfileScreen } from "@/components/screens/account"
+import { AppLogo, Card, LoadingState, NavKey, RequireSignIn, Shell } from "@/components/shell"
+
+// Sign-in and sign-up load with the page, so what someone types while the page starts is never lost.
 import {
   ChangePasswordScreen, ForgotPasswordScreen, ResetPasswordScreen, SignInScreen, SignUpScreen, VerifyEmailScreen,
 } from "@/components/screens/auth"
-import { ChatScreen } from "@/components/screens/chat"
-import { FamilyInviteScreen, FamilyScreen } from "@/components/screens/family"
-import { HelpScreen } from "@/components/screens/help"
-import { PracticeScreen } from "@/components/screens/practice"
-import { ReviewScreen } from "@/components/screens/review"
-import { SiltignaScreen } from "@/components/screens/siltigna"
-import { ContentScreen } from "@/components/screens/content"
-import { ExamsScreen } from "@/components/screens/exams"
-import { AboutScreen, HomeScreen, LearnScreen } from "@/components/screens/home"
-import { PrivacyScreen, TermsScreen } from "@/components/screens/legal"
-import { PricingScreen } from "@/components/screens/pricing"
-import { ProgressScreen } from "@/components/screens/progress"
-import { CompetitionsScreen } from "@/components/screens/competitions"
-import { BookingsScreen } from "@/components/screens/bookings"
-import { EarningsScreen } from "@/components/screens/earnings"
-import { FinanceScreen } from "@/components/screens/finance"
-import { TeachScreen } from "@/components/screens/teach"
-import { TutorVerificationScreen } from "@/components/screens/tutor-verification"
-import { TutorsScreen } from "@/components/screens/tutors"
-import { SchoolScreen } from "@/components/screens/school"
-import { AppLogo, Card, NavKey, RequireSignIn, Shell } from "@/components/shell"
+
+// Every other screen is its own chunk, so a phone downloads only the code for the page it opens.
+const AdminScreen = dynamic(() => import("@/components/screens/account").then((m) => m.AdminScreen), { loading: () => <LoadingState /> })
+const ProfileScreen = dynamic(() => import("@/components/screens/account").then((m) => m.ProfileScreen), { loading: () => <LoadingState /> })
+const ChatScreen = dynamic(() => import("@/components/screens/chat").then((m) => m.ChatScreen), { loading: () => <LoadingState /> })
+const FamilyInviteScreen = dynamic(() => import("@/components/screens/family").then((m) => m.FamilyInviteScreen), { loading: () => <LoadingState /> })
+const FamilyScreen = dynamic(() => import("@/components/screens/family").then((m) => m.FamilyScreen), { loading: () => <LoadingState /> })
+const HelpScreen = dynamic(() => import("@/components/screens/help").then((m) => m.HelpScreen), { loading: () => <LoadingState /> })
+const PracticeScreen = dynamic(() => import("@/components/screens/practice").then((m) => m.PracticeScreen), { loading: () => <LoadingState /> })
+const ReviewScreen = dynamic(() => import("@/components/screens/review").then((m) => m.ReviewScreen), { loading: () => <LoadingState /> })
+const SiltignaScreen = dynamic(() => import("@/components/screens/siltigna").then((m) => m.SiltignaScreen), { loading: () => <LoadingState /> })
+const ContentScreen = dynamic(() => import("@/components/screens/content").then((m) => m.ContentScreen), { loading: () => <LoadingState /> })
+const ExamsScreen = dynamic(() => import("@/components/screens/exams").then((m) => m.ExamsScreen), { loading: () => <LoadingState /> })
+const AboutScreen = dynamic(() => import("@/components/screens/home").then((m) => m.AboutScreen), { loading: () => <LoadingState /> })
+const HomeScreen = dynamic(() => import("@/components/screens/home").then((m) => m.HomeScreen), { loading: () => <LoadingState /> })
+const LearnScreen = dynamic(() => import("@/components/screens/home").then((m) => m.LearnScreen), { loading: () => <LoadingState /> })
+const PrivacyScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.PrivacyScreen), { loading: () => <LoadingState /> })
+const TermsScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.TermsScreen), { loading: () => <LoadingState /> })
+const PricingScreen = dynamic(() => import("@/components/screens/pricing").then((m) => m.PricingScreen), { loading: () => <LoadingState /> })
+const ProgressScreen = dynamic(() => import("@/components/screens/progress").then((m) => m.ProgressScreen), { loading: () => <LoadingState /> })
+const CompetitionsScreen = dynamic(() => import("@/components/screens/competitions").then((m) => m.CompetitionsScreen), { loading: () => <LoadingState /> })
+const BookingsScreen = dynamic(() => import("@/components/screens/bookings").then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
+const EarningsScreen = dynamic(() => import("@/components/screens/earnings").then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
+const FinanceScreen = dynamic(() => import("@/components/screens/finance").then((m) => m.FinanceScreen), { loading: () => <LoadingState /> })
+const TeachScreen = dynamic(() => import("@/components/screens/teach").then((m) => m.TeachScreen), { loading: () => <LoadingState /> })
+const TutorVerificationScreen = dynamic(() => import("@/components/screens/tutor-verification").then((m) => m.TutorVerificationScreen), { loading: () => <LoadingState /> })
+const TutorsScreen = dynamic(() => import("@/components/screens/tutors").then((m) => m.TutorsScreen), { loading: () => <LoadingState /> })
+const SchoolScreen = dynamic(() => import("@/components/screens/school").then((m) => m.SchoolScreen), { loading: () => <LoadingState /> })
 
 type ScreenDef = { nav: NavKey; bare?: boolean; auth?: boolean; render: () => React.JSX.Element }
 
@@ -94,7 +104,7 @@ function WelcomeScreen() {
       <AppLogo centered />
       <img src="/icons/favicon.png" alt="" className="h-36 w-36 object-contain" />
       <h1 className="text-4xl font-black leading-tight tracking-tight text-[var(--navy)] sm:text-5xl">
-        {t("Learn Smarter.")} <span className="text-[var(--orange)]">{t("Practice More.")}</span> <span className="text-[var(--green-dark)]">{t("Achieve More.")}</span>
+        {t("Learn Smarter.")} <span className="text-[var(--orange-text)]">{t("Practice More.")}</span> <span className="text-[var(--green-dark)]">{t("Achieve More.")}</span>
       </h1>
       <p className="max-w-xl font-semibold leading-7 text-[var(--text-secondary)]">
         {t("AI practice for English, Arabic and Amharic, plus Ethiopian school learning for Grades 1–12.")}
@@ -114,7 +124,7 @@ function WelcomeScreen() {
           </>
         )}
       </div>
-      <p className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> {t("No ads.")} <Link href="/help" className="text-[var(--orange-dark)] underline">{t("Read the Student Help Center")}</Link></p>
+      <p className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-[var(--navy)]"><ShieldCheck className="h-5 w-5 text-[var(--green)]" /> {t("No ads.")} <Link href="/help" className="text-[var(--orange-text)] underline">{t("Read the Student Help Center")}</Link></p>
     </section>
   )
 }

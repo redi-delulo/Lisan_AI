@@ -46,7 +46,7 @@ export function ReportButton({ targetType, targetId, label = "Report", className
       </button>
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("Report")}>
-          <form onSubmit={submit} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl">
+          <form method="post" onSubmit={submit} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl">
             <h2 className="text-lg font-black text-[var(--navy)]">{t("What is wrong?")}</h2>
             <select name="reason" required className="h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold">
               {REASONS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}

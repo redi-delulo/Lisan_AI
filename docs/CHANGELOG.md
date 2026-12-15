@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc19 — Quality pass: accessibility, speed, security (2026-12-15)
+
+- Accessibility: 0 axe violations (WCAG 2.1 AA) on 21 pages in 3 languages and 2 screen sizes, and on all admin pages. Darker text colours for contrast, skip-to-content link, stronger focus outline, keyboard-reachable wide tables, labelled streak dots.
+- Speed: first-page JavaScript 286 → 131 kB; English home 777 → 255 kB; full load on a slow phone 4.4 → 1.6 s. Screens load as separate chunks, only the current language's dictionary is sent, system fonts for short script samples, gzip on the API.
+- Security: safe Word-file parsing (defusedxml, zip-bomb limit); open-redirect gap after sign-in closed; forms never send passwords in the address before the page is ready; rate-limiter memory pruned; store app builds refuse non-HTTPS servers. Dependency audits clean.
+- See docs/QUALITY.md for the full results.
+
 ## 1.0.0-rc18 — Amharic and Arabic, stage 7: admin and staff tools (2026-12-15)
 
 - Translated the Admin portal (overview, safety reports, users, AI providers, AI usage, competitions, audit log), Content (curriculum, textbooks, versions, chapters, lessons), exam writing (questions, AI drafts, exams) and Finance (totals, payouts, refunds, plan editor). Statuses, report reasons, question types and difficulty show in the chosen language.

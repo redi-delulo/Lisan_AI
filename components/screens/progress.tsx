@@ -69,7 +69,7 @@ export function ReportView({ load }: { load: (days: 7 | 30) => Promise<LearnerRe
               </div>
             ))}
             {r.strongest && <p className="text-sm font-semibold text-[var(--green-dark)]">{t("Strongest:")} {t(r.strongest)}</p>}
-            {r.needs_practice && <p className="text-sm font-semibold text-[var(--orange-dark)]">{t("Could use more practice:")} {t(r.needs_practice)}</p>}
+            {r.needs_practice && <p className="text-sm font-semibold text-[var(--orange-text)]">{t("Could use more practice:")} {t(r.needs_practice)}</p>}
           </Card>
           <Card className="grid gap-2 p-4 text-sm font-semibold text-[var(--navy)] sm:grid-cols-2">
             <p>{t("Practice answers checked:")} {r.practice_checked ? t("{n} of {total} correct", { n: r.practice_correct, total: r.practice_checked }) : t("none yet")}</p>

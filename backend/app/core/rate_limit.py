@@ -16,10 +16,23 @@ class RateLimiter:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
+    # Forget keys that have been quiet for an hour, so many different visitors (or an attack from many
+    # addresses) cannot make the store grow without limit. Checked at most once a minute.
+    _PRUNE_EVERY = 60.0
+    _IDLE = 3600.0
+
+    def _prune(self, now: float) -> None:
+        if now - getattr(self, "_last_prune", 0.0) < self._PRUNE_EVERY:
+            return
+        self._last_prune = now
+        for k in [k for k, b in self._hits.items() if not b or now - b[-1] > self._IDLE]:
+            del self._hits[k]
+
     def hit(self, key: str, limit: int, window_seconds: float) -> bool:
         """Record one hit. Return True if allowed, False if over the limit."""
         now = time.monotonic()
         with self._lock:
+            self._prune(now)
             bucket = self._hits[key]
             while bucket and now - bucket[0] > window_seconds:
                 bucket.popleft()

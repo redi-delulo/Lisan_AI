@@ -66,7 +66,7 @@ function GradesView({ grade }: { grade: number | null }) {
       {!grades ? <LoadingState /> : (
         <div className="flex gap-2 overflow-x-auto pb-1">
           {grades.map((g) => (
-            <Link key={g.number} href={`/school?grade=${g.number}`} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", g.number === grade ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
+            <Link key={g.number} href={`/school?grade=${g.number}`} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", g.number === grade ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>
               {t("Grade {n}", { n: g.number })}{g.textbooks > 0 && <span className="ms-1 opacity-80">· {g.textbooks}</span>}
             </Link>
           ))}
@@ -107,7 +107,7 @@ function BookView({ id }: { id: string }) {
     <div className="mx-auto max-w-3xl space-y-5">
       <Link href={`/school?grade=${book.grade}`} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t("Grade {n}", { n: book.grade })}</Link>
       <header>
-        <p className="text-sm font-bold text-[var(--orange-dark)]">{t("Grade {n}", { n: book.grade })} · {t(book.subject)}</p>
+        <p className="text-sm font-bold text-[var(--orange-text)]">{t("Grade {n}", { n: book.grade })} · {t(book.subject)}</p>
         <h1 className="text-3xl font-black text-[var(--navy)]">{book.title}</h1>
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Source:")} {book.source}</p>
       </header>
@@ -156,7 +156,7 @@ function ChapterView({ id }: { id: string }) {
     <div className="mx-auto max-w-3xl space-y-5">
       <button type="button" onClick={() => router.push(`/school?book=${ch.textbook_id}`)} className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {ch.textbook_title}</button>
       <header>
-        <p className="text-sm font-bold text-[var(--orange-dark)]">{t("Chapter {n}", { n: ch.number })}{ch.start_page ? ` · ${t("Pages {from}–{to}", { from: ch.start_page, to: ch.end_page ?? "…" })}` : ""}</p>
+        <p className="text-sm font-bold text-[var(--orange-text)]">{t("Chapter {n}", { n: ch.number })}{ch.start_page ? ` · ${t("Pages {from}–{to}", { from: ch.start_page, to: ch.end_page ?? "…" })}` : ""}</p>
         <h1 className="text-3xl font-black text-[var(--navy)]">{ch.title}</h1>
       </header>
       <div className="flex flex-wrap gap-2" role="tablist">
@@ -164,7 +164,7 @@ function ChapterView({ id }: { id: string }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
         ))}
         {practice !== null && (practice > 0
-          ? <button type="button" disabled={starting} onClick={() => void startPractice()} className="inline-flex items-center gap-1 rounded-xl bg-[var(--orange)] px-4 py-2 text-sm font-bold text-white">{starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} {t("Practice ({n} questions)", { n: Math.min(practice, 5) })}</button>
+          ? <button type="button" disabled={starting} onClick={() => void startPractice()} className="inline-flex items-center gap-1 rounded-xl bg-[var(--orange-text)] px-4 py-2 text-sm font-bold text-white">{starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} {t("Practice ({n} questions)", { n: Math.min(practice, 5) })}</button>
           : <span className="rounded-xl border border-dashed border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-muted)]">{t("No practice questions for this chapter yet.")}</span>)}
       </div>
       {tab === "lessons" && (ch.lessons.length === 0 ? <p className="font-semibold text-[var(--text-secondary)]">{t("No lessons for this chapter yet.")}</p> : ch.lessons.map((l) => (
@@ -226,13 +226,13 @@ function Ask({ chapterId, defaultLang }: { chapterId: string; defaultLang: Langu
   return (
     <div className="space-y-4">
       <Card>
-        <form onSubmit={submit} className="space-y-3">
+        <form method="post" onSubmit={submit} className="space-y-3">
           <label className="block font-black text-[var(--navy)]" htmlFor="ask-q"><MessageCircleQuestion className="me-1 inline h-5 w-5 text-[var(--orange)]" /> {t("What do you want to understand in this chapter?")}</label>
           <textarea id="ask-q" value={q} onChange={(e) => setQ(e.target.value)} rows={2} maxLength={1000} dir="auto" placeholder={t("e.g. What is a prime number?")} className="w-full rounded-xl border border-[var(--border)] p-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-[var(--navy)]">{t("Explain in")}:</span>
             {([["en", "English"], ["am", "Amharic"], ["ar", "Arabic"]] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setLang(k)} className={cn("rounded-lg border px-3 py-1.5 text-sm font-bold", lang === k ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)]")}>{t(l)}</button>
+              <button key={k} type="button" onClick={() => setLang(k)} className={cn("rounded-lg border px-3 py-1.5 text-sm font-bold", lang === k ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)]")}>{t(l)}</button>
             ))}
             <button type="submit" disabled={busy || q.trim().length < 3} className="btn-primary ms-auto inline-flex min-h-0 items-center gap-2 px-5 py-2.5">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {t("Ask")}</button>
           </div>
@@ -249,7 +249,7 @@ function Ask({ chapterId, defaultLang }: { chapterId: string; defaultLang: Langu
               {a.from_textbook.map((f, j) => <p key={j} className="mt-1 text-sm font-semibold text-[var(--navy)]" dir="auto">• {f.text} <span className="text-xs font-bold text-[var(--green-dark)]">({f.label})</span></p>)}
             </div>
           ) : (
-            <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">{t("This chapter of the textbook does not cover your question. The explanation below is general.")}</p>
+            <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-text)]">{t("This chapter of the textbook does not cover your question. The explanation below is general.")}</p>
           )}
           {a.explanation && (
             <div className="rounded-xl bg-[var(--soft-blue)] p-3">

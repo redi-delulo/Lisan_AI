@@ -27,7 +27,7 @@ export function DeleteAccountDialog({ title, explain, onDelete, onClose }: { tit
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t(title)}>
-      <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl">
+      <form method="post" onSubmit={submit} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl">
         <h2 className="flex items-center gap-2 text-xl font-black text-[var(--error)]"><Trash2 className="h-6 w-6" /> {t(title)}</h2>
         <ul className="list-disc space-y-1 ps-5 text-sm font-semibold text-[var(--navy)]">{explain.map((x) => <li key={x}>{t(x)}</li>)}</ul>
         <label className="block text-sm font-bold text-[var(--navy)]">{t("Your password")}<input name="password" type="password" required autoComplete="current-password" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-3" /></label>

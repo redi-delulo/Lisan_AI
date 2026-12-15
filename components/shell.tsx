@@ -70,10 +70,11 @@ export function AppLogo({ centered = false, light = false, compact = false, wide
       {/* wideOnly: the name shows only on wide screens, so the menu has room for long Amharic and Arabic labels. */}
       <span className={cn("min-w-0 leading-none", wideOnly && (locale === "en" ? "hidden xl:block" : "hidden"))}>
         <span className={cn("block truncate font-black tracking-tight", compact ? "text-xl" : "text-2xl", light ? "text-white" : "text-[var(--navy)]")}>
-          Lisan <span className="text-[var(--orange)]">AI</span> Tutor
+          Lisan <span className={light ? "text-[var(--orange)]" : "text-[var(--orange-text)]"}>AI</span> Tutor
         </span>
-        <span className={cn("mt-1 block truncate text-xs font-semibold", light ? "text-white/80" : "text-[var(--green-dark)]")}>
-          English | <span className="font-arabic">العربية</span> | <span className="font-ethiopic">አማርኛ | ስልጥኛ</span>
+        {/* System fonts here: this small line is on every page and should not make English readers download the Arabic and Ethiopic web fonts (about 350 KB). */}
+        <span className={cn("mt-1 block truncate text-xs font-semibold", light ? "text-white/80" : "text-[var(--green-dark)]")} style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif" }}>
+          English | <span lang="ar">العربية</span> | <span lang="am">አማርኛ | ስልጥኛ</span>
         </span>
       </span>
     </Link>
@@ -95,7 +96,7 @@ export function Avatar({ name, size = "md", photoUrl }: { name: string; size?: "
     <span
       aria-hidden
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-[var(--orange)] font-black text-white",
+        "grid shrink-0 place-items-center rounded-full bg-[var(--orange-text)] font-black text-white",
         size === "sm" && "h-9 w-9 text-sm",
         size === "md" && "h-11 w-11 text-base",
         size === "lg" && "h-24 w-24 text-3xl",
@@ -175,7 +176,7 @@ function BottomNav({ active }: { active: NavKey }) {
           const Icon = item.icon
           const on = active === item.key
           return (
-            <Link key={item.key} href={item.href} aria-current={on ? "page" : undefined} className={cn("grid min-h-14 place-items-center gap-0.5 rounded-xl text-[12px] font-bold", on ? "text-[var(--orange-dark)]" : "text-[var(--text-secondary)]")}>
+            <Link key={item.key} href={item.href} aria-current={on ? "page" : undefined} className={cn("grid min-h-14 place-items-center gap-0.5 rounded-xl text-[12px] font-bold", on ? "text-[var(--orange-text)]" : "text-[var(--text-secondary)]")}>
               <Icon className="h-6 w-6" aria-hidden />
               <span>{t(item.label)}</span>
               <span className={cn("h-1 w-8 rounded-full", on ? "bg-[var(--orange)]" : "bg-transparent")} />
@@ -207,10 +208,13 @@ function MobileTopBar() {
 }
 
 export function Shell({ active, children, bare = false }: { active: NavKey; children: ReactNode; bare?: boolean }) {
+  const t = useT()
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--page-bg)] text-[var(--text-main)]">
+      {/* Keyboard and screen-reader users can jump past the menu. Visible only when focused. */}
+      <a href="#main" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-bold text-[var(--navy)] focus:not-sr-only focus:fixed focus:start-3 focus:top-3">{t("Skip to main content")}</a>
       {!bare && <DesktopNavbar active={active} />}
-      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-6 lg:pt-6", bare ? "pb-10" : "pb-28 lg:pb-12")}>
+      <main id="main" tabIndex={-1} className={cn("mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-6 lg:pt-6", bare ? "pb-10" : "pb-28 lg:pb-12")}>
         {!bare && <MobileTopBar />}
         {children}
       </main>
@@ -280,7 +284,7 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
 /** A clearly marked feature that is not built yet (master prompt rule 16). */
 export function SoonBadge() {
   const t = useT()
-  return <span className="inline-block whitespace-nowrap rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-dark)]">{t("Coming soon")}</span>
+  return <span className="inline-block whitespace-nowrap rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-text)]">{t("Coming soon")}</span>
 }
 
 export function RequireSignIn({ children, next }: { children: ReactNode; next: string }) {

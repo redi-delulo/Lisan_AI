@@ -48,3 +48,7 @@ __pycache__/
 /backend/*.db
 /backend/.pytest_cache
 .venv/
+
+# Local uploaded files and browser-test data (never commit)
+/backend/uploads/
+/backend/e2e-uploads/

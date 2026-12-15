@@ -24,7 +24,7 @@ const DOC_KINDS: Array<[TutorDocument["kind"], string, string]> = [
 ]
 const STATUS_TEXT: Record<MyTutor["status"], [string, string]> = {
   draft: ["Draft — not sent yet", "bg-[var(--soft-blue)] text-[var(--navy)]"],
-  submitted: ["Being checked by our team", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
+  submitted: ["Being checked by our team", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
   approved: ["Live — students can find you", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
   rejected: ["Needs changes", "bg-red-50 text-[var(--error)]"],
   suspended: ["Suspended", "bg-red-50 text-[var(--error)]"],
@@ -106,18 +106,18 @@ function ProfileForm({ me, onSaved, onError }: { me: MyTutor | null; onSaved: (m
 
   return (
     <Card>
-      <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+      <form method="post" onSubmit={save} className="grid gap-3 sm:grid-cols-2">
         <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{t("1. Your public profile")}</h2>
         <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Headline")}<input name="headline" required minLength={10} maxLength={200} defaultValue={me?.headline} placeholder={t("e.g. Patient Grade 7–12 maths tutor")} className={field} /></label>
         <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("About you and how you teach (at least 50 characters)")}<textarea name="bio" required minLength={50} maxLength={4000} rows={5} dir="auto" defaultValue={me?.bio} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
         <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Subjects (separate with commas)")}<input name="subjects" required defaultValue={me?.subjects.join(", ")} placeholder={t("Mathematics, Physics, English conversation")} className={field} /></label>
         <fieldset className="sm:col-span-2">
           <legend className="text-sm font-bold text-[var(--navy)]">{t("Languages you teach in")}</legend>
-          <div className="mt-1 flex flex-wrap gap-2">{Object.entries(LANG_NAMES).map(([k, v]) => <button key={k} type="button" aria-pressed={langs.includes(k)} onClick={() => setLangs(langs.includes(k) ? langs.filter((x) => x !== k) : [...langs, k])} className={cn("rounded-full border px-3 py-1 text-sm font-bold", langs.includes(k) ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t(v)}</button>)}</div>
+          <div className="mt-1 flex flex-wrap gap-2">{Object.entries(LANG_NAMES).map(([k, v]) => <button key={k} type="button" aria-pressed={langs.includes(k)} onClick={() => setLangs(langs.includes(k) ? langs.filter((x) => x !== k) : [...langs, k])} className={cn("rounded-full border px-3 py-1 text-sm font-bold", langs.includes(k) ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t(v)}</button>)}</div>
         </fieldset>
         <fieldset className="sm:col-span-2">
           <legend className="text-sm font-bold text-[var(--navy)]">{t("School grades (leave empty if you teach adults or languages)")}</legend>
-          <div className="mt-1 flex flex-wrap gap-1.5">{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <button key={g} type="button" aria-pressed={grades.includes(g)} onClick={() => setGrades(grades.includes(g) ? grades.filter((x) => x !== g) : [...grades, g])} className={cn("h-9 w-9 rounded-lg border text-sm font-bold", grades.includes(g) ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{g}</button>)}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <button key={g} type="button" aria-pressed={grades.includes(g)} onClick={() => setGrades(grades.includes(g) ? grades.filter((x) => x !== g) : [...grades, g])} className={cn("h-9 w-9 rounded-lg border text-sm font-bold", grades.includes(g) ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{g}</button>)}</div>
         </fieldset>
         <label className="text-sm font-bold text-[var(--navy)]">{t("Price per hour (Birr)")}<input name="rate" type="number" required min={0} max={100000} defaultValue={me?.hourly_rate ?? 300} className={field} /></label>
         <label className="text-sm font-bold text-[var(--navy)]">{t("Your time zone")}<select name="tz" defaultValue={me?.time_zone ?? "Africa/Addis_Ababa"} className={field}>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
@@ -183,7 +183,7 @@ function Availability({ me, onSaved, onError }: { me: MyTutor; onSaved: (m: MyTu
               <button type="button" aria-label={t("Remove")} onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-[var(--error)]" /></button>
             </span>
           ))}
-          <button type="button" onClick={() => add(wd)} className="inline-flex items-center gap-1 text-sm font-bold text-[var(--orange-dark)]" aria-label={t("Add time on {day}", { day: t(d) })}><Plus className="h-4 w-4" /> {t("Add")}</button>
+          <button type="button" onClick={() => add(wd)} className="inline-flex items-center gap-1 text-sm font-bold text-[var(--orange-text)]" aria-label={t("Add time on {day}", { day: t(d) })}><Plus className="h-4 w-4" /> {t("Add")}</button>
         </div>
       ))}
       <button type="button" onClick={() => void save()} className="btn-primary min-h-0 px-5 py-2.5">{t("Save times")}</button>

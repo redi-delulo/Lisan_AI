@@ -13,8 +13,9 @@ import { AppLogo, Card, ErrorState, SuccessState } from "@/components/shell"
 import { api, ApiError, LanguageCode } from "@/lib/api"
 
 function safeNext(value: string | null): string {
-  // Only allow same-site relative paths (prevents open redirects).
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/home"
+  // Only allow same-site relative paths (prevents open redirects). Browsers treat "/\\evil.com" like
+  // "//evil.com", so backslashes and control characters are refused too.
+  return value && /^\/(?![\/\\])[^\\\s]*$/.test(value) ? value : "/home"
 }
 
 export function ageFrom(isoDate: string): number {
@@ -83,8 +84,12 @@ export function SelectField({ label, name, value, onChange, options }: { label: 
 
 export function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
   const t = useT()
+  // Disabled until the page is interactive: on a slow phone, pressing it earlier would make the browser send
+  // the form itself (and the page would just reload) instead of our code handling it.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
   return (
-    <button type="submit" disabled={busy} className="btn-primary flex h-12 w-full items-center justify-center gap-2 text-base">
+    <button type="submit" disabled={busy || !ready} className="btn-primary flex h-12 w-full items-center justify-center gap-2 text-base">
       {busy && <Loader2 className="h-5 w-5 animate-spin" />} {typeof children === "string" ? t(children) : children}
     </button>
   )
@@ -123,16 +128,16 @@ export function SignInScreen() {
   return (
     <AuthShell title="Sign In" subtitle="Learn Smarter. Practice More. Achieve More.">
       {needsCode ? <MfaCodeForm onDone={() => router.push(next)} /> : (
-      <form onSubmit={submit} className="space-y-4" noValidate={false}>
+      <form method="post" onSubmit={submit} className="space-y-4" noValidate={false}>
         {error && <ErrorState message={error} />}
         <Field label="Email or username" name="login" autoComplete="username" placeholder="you@example.com" icon={Mail} required minLength={3} hint="Children whose parent made their account use their username." />
         <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Your password" icon={Lock} required />
-        <div className="text-end"><Link href="/forgot-password" className="text-sm font-bold text-[var(--orange-dark)]">{t("Forgot password?")}</Link></div>
+        <div className="text-end"><Link href="/forgot-password" className="text-sm font-bold text-[var(--orange-text)]">{t("Forgot password?")}</Link></div>
         <SubmitButton busy={busy}>Sign In</SubmitButton>
       </form>
       )}
       <p className="mt-6 text-center text-sm font-semibold text-[var(--text-secondary)]">
-        {t("No account yet?")} <Link href="/signup" className="font-black text-[var(--orange-dark)]">{t("Create account")}</Link>
+        {t("No account yet?")} <Link href="/signup" className="font-black text-[var(--orange-text)]">{t("Create account")}</Link>
       </p>
     </AuthShell>
   )
@@ -184,7 +189,7 @@ export function SignUpScreen() {
 
   return (
     <AuthShell title="Create Account" subtitle="Free to start. No card needed.">
-      <form onSubmit={submit} className="space-y-4">
+      <form method="post" onSubmit={submit} className="space-y-4">
         {error && <ErrorState message={error} />}
         <Field label="Full name" name="full_name" autoComplete="name" placeholder="Your full name" icon={User} required minLength={2} maxLength={120} />
         <Field label="Email address" name="email" type="email" autoComplete="email" placeholder="you@example.com" icon={Mail} required />
@@ -192,11 +197,11 @@ export function SignUpScreen() {
         <SelectField label="I am a" name="role" value={role} onChange={setRole} options={[["student", "Student"], ["parent", "Parent / Guardian"]]} />
         <Field label="Date of birth" name="date_of_birth" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} hint="We use this to keep younger students safe." />
         {tooYoung && (
-          <div className="rounded-xl border border-orange-200 bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">
+          <div className="rounded-xl border border-orange-200 bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-text)]">
             {t("Students under 13 need a parent to create their account. Ask your parent to sign up as a Parent and add you from their Family page.")}
           </div>
         )}
-        {tooYoungParent && <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">{t("Parent accounts are for adults (18 or older).")}</div>}
+        {tooYoungParent && <div className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-text)]">{t("Parent accounts are for adults (18 or older).")}</div>}
         {minorStudent && !tooYoung && (
           <Field label="Parent or guardian's email" name="guardian_email" type="email" required icon={Mail} hint="We will ask them to approve your account. You can use the AI tutor after they approve." />
         )}
@@ -213,7 +218,7 @@ export function SignUpScreen() {
         <SubmitButton busy={busy || tooYoung || tooYoungParent}>Create Account</SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm font-semibold text-[var(--text-secondary)]">
-        {t("Already have an account?")} <Link href="/signin" className="font-black text-[var(--orange-dark)]">{t("Sign in")}</Link>
+        {t("Already have an account?")} <Link href="/signin" className="font-black text-[var(--orange-text)]">{t("Sign in")}</Link>
       </p>
     </AuthShell>
   )
@@ -292,11 +297,11 @@ export function GuardianPending() {
   }
   return (
     <div className="space-y-3 rounded-xl border border-orange-200 bg-[var(--warning-bg)] p-4">
-      <p className="font-black text-[var(--orange-dark)]">Waiting for your parent or guardian</p>
+      <p className="font-black text-[var(--orange-text)]">Waiting for your parent or guardian</p>
       <p className="text-sm font-semibold text-[var(--navy)]">We emailed them a link to approve your account. You can use the AI tutor after they approve. Did they not get it? Send it again:</p>
       {msg && <SuccessState message={msg} />}
       {error && <ErrorState message={error} />}
-      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+      <form method="post" onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <input name="guardian_email" type="email" required placeholder="parent@example.com" aria-label="Parent or guardian's email" className="h-11 flex-1 rounded-xl border border-[var(--border)] bg-white px-3 font-semibold outline-none focus:ring-2 focus:ring-[var(--orange)]/30" />
         <button type="submit" disabled={busy} className="btn-primary min-h-0 px-4 py-2">Send</button>
       </form>
@@ -327,13 +332,13 @@ export function ForgotPasswordScreen() {
   return (
     <AuthShell title="Forgot Password" subtitle="We will email you a reset link.">
       {done ? <SuccessState message={done} /> : (
-        <form onSubmit={submit} className="space-y-4">
+        <form method="post" onSubmit={submit} className="space-y-4">
           {error && <ErrorState message={error} />}
           <Field label="Email address" name="email" type="email" autoComplete="email" icon={Mail} required />
           <SubmitButton busy={busy}>Send reset link</SubmitButton>
         </form>
       )}
-      <p className="mt-6 text-center text-sm font-semibold"><Link href="/signin" className="font-black text-[var(--orange-dark)]">{t("Back to sign in")}</Link></p>
+      <p className="mt-6 text-center text-sm font-semibold"><Link href="/signin" className="font-black text-[var(--orange-text)]">{t("Back to sign in")}</Link></p>
     </AuthShell>
   )
 }
@@ -372,7 +377,7 @@ export function ResetPasswordScreen() {
           <Link href="/signin" className="btn-primary flex items-center justify-center">Sign in</Link>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form method="post" onSubmit={submit} className="space-y-4">
           {error && <ErrorState message={error} />}
           <Field label="New password" name="password" type="password" autoComplete="new-password" icon={Lock} required minLength={10} />
           <Field label="Repeat new password" name="confirm" type="password" autoComplete="new-password" icon={Lock} required minLength={10} />
@@ -411,7 +416,7 @@ export function ChangePasswordScreen() {
 
   return (
     <AuthShell title="Change Password" subtitle="Other devices will be signed out.">
-      <form onSubmit={submit} className="space-y-4">
+      <form method="post" onSubmit={submit} className="space-y-4">
         {error && <ErrorState message={error} />}
         {done && <SuccessState message="Your password has been changed." />}
         <Field label="Current password" name="current" type="password" autoComplete="current-password" icon={Lock} required />
@@ -419,7 +424,7 @@ export function ChangePasswordScreen() {
         <Field label="Repeat new password" name="confirm" type="password" autoComplete="new-password" icon={Lock} required minLength={10} />
         <SubmitButton busy={busy}>Save Changes</SubmitButton>
       </form>
-      <p className="mt-6 text-center text-sm font-semibold"><Link href="/profile" className="font-black text-[var(--orange-dark)]">Back to profile</Link></p>
+      <p className="mt-6 text-center text-sm font-semibold"><Link href="/profile" className="font-black text-[var(--orange-text)]">Back to profile</Link></p>
     </AuthShell>
   )
 }

@@ -18,11 +18,11 @@ function errorText(e: unknown) {
 }
 
 const STATUS: Record<string, string> = {
-  processing: "bg-[var(--soft-blue)] text-[var(--navy)]", ready_for_review: "bg-[var(--warning-bg)] text-[var(--orange-dark)]",
+  processing: "bg-[var(--soft-blue)] text-[var(--navy)]", ready_for_review: "bg-[var(--warning-bg)] text-[var(--orange-text)]",
   published: "bg-[var(--success-bg)] text-[var(--green-dark)]", archived: "bg-gray-100 text-gray-600", failed: "bg-red-50 text-[var(--error)]",
-  rejected: "bg-red-50 text-[var(--error)]", proposed: "bg-[var(--warning-bg)] text-[var(--orange-dark)]", approved: "bg-[var(--success-bg)] text-[var(--green-dark)]",
-  draft: "bg-[var(--soft-blue)] text-[var(--navy)]", in_review: "bg-[var(--warning-bg)] text-[var(--orange-dark)]", needs_changes: "bg-red-50 text-[var(--error)]",
-  licensed: "bg-[var(--success-bg)] text-[var(--green-dark)]", pending_permission: "bg-[var(--warning-bg)] text-[var(--orange-dark)]",
+  rejected: "bg-red-50 text-[var(--error)]", proposed: "bg-[var(--warning-bg)] text-[var(--orange-text)]", approved: "bg-[var(--success-bg)] text-[var(--green-dark)]",
+  draft: "bg-[var(--soft-blue)] text-[var(--navy)]", in_review: "bg-[var(--warning-bg)] text-[var(--orange-text)]", needs_changes: "bg-red-50 text-[var(--error)]",
+  licensed: "bg-[var(--success-bg)] text-[var(--green-dark)]", pending_permission: "bg-[var(--warning-bg)] text-[var(--orange-text)]",
 }
 export function Pill({ v }: { v: string }) {
   const t = useT()
@@ -158,9 +158,9 @@ function TextbooksPanel({ onOpen }: { onOpen: (versionId: string) => void }) {
       {can("content:create") && (
         adding ? (
           <Card>
-            <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
+            <form method="post" onSubmit={create} className="grid gap-3 sm:grid-cols-2">
               <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{t("New textbook")}</h2>
-              {gradeSubjects.length === 0 && <p className="text-sm font-bold text-[var(--orange-dark)] sm:col-span-2">{t("An administrator must first add subjects to grades (Curriculum tab).")}</p>}
+              {gradeSubjects.length === 0 && <p className="text-sm font-bold text-[var(--orange-text)] sm:col-span-2">{t("An administrator must first add subjects to grades (Curriculum tab).")}</p>}
               <label className="text-sm font-bold text-[var(--navy)]">{t("Grade and subject")}<select name="gs" required className={input}>{gradeSubjects.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select></label>
               <label className="text-sm font-bold text-[var(--navy)]">{t("Title shown to students")}<input name="title" required minLength={2} maxLength={255} className={input} /></label>
               <label className="text-sm font-bold text-[var(--navy)]">{t("Language")}<select name="language" className={input}>{[["en", "English"], ["am", "Amharic"], ["ar", "Arabic"], ["om", "Afaan Oromo"], ["ti", "Tigrinya"], ["so", "Somali"], ["sil", "Siltigna"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -181,14 +181,14 @@ function TextbooksPanel({ onOpen }: { onOpen: (versionId: string) => void }) {
         <Card key={b.id} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-[var(--orange-dark)]">Grade {b.grade} · {b.subject} · {b.language}</p>
+              <p className="text-xs font-bold text-[var(--orange-text)]">Grade {b.grade} · {b.subject} · {b.language}</p>
               <h2 className="text-lg font-black text-[var(--navy)]">{b.title}</h2>
               <p className="text-sm font-semibold text-[var(--text-secondary)]">Source: {b.source_title}</p>
             </div>
             <Pill v={b.license_status} />
           </div>
           {b.license_status !== "licensed" && (
-            <p className="flex items-center gap-2 text-sm font-semibold text-[var(--orange-dark)]"><Lock className="h-4 w-4" /> {t("Students can't see this book until the licence is recorded.")} <Link href="/review" className="underline">{t("Review → Sources & licences")}</Link></p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-[var(--orange-text)]"><Lock className="h-4 w-4" /> {t("Students can't see this book until the licence is recorded.")} <Link href="/review" className="underline">{t("Review → Sources & licences")}</Link></p>
           )}
           {b.versions.map((v) => (
             <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] p-3 text-sm">
@@ -234,7 +234,7 @@ function VersionReview({ id, onBack }: { id: string; onBack: () => void }) {
       <button type="button" onClick={onBack} className="font-bold text-[var(--navy)]">{t("← All textbooks")}</button>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold text-[var(--orange-dark)]">Grade {data.textbook.grade} · {data.textbook.subject} · version {data.version.version_number}</p>
+          <p className="text-xs font-bold text-[var(--orange-text)]">Grade {data.textbook.grade} · {data.textbook.subject} · version {data.version.version_number}</p>
           <h1 className="text-2xl font-black text-[var(--navy)]">{data.textbook.title}</h1>
         </div>
         <Pill v={data.version.status} />
@@ -301,7 +301,7 @@ function AddChapter({ onAdd, next }: { onAdd: (b: { number: number; title: strin
   }
   const field = "h-9 rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--border)] p-3">
+    <form method="post" onSubmit={submit} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--border)] p-3">
       <span className="text-sm font-bold text-[var(--navy)]">{t("Add a missing chapter:")}</span>
       <input name="number" type="number" min={1} defaultValue={next} aria-label={t("Number")} className={cn(field, "w-16")} />
       <input name="title" required placeholder={t("Title")} aria-label={t("Title")} className={cn(field, "min-w-0 flex-1")} />
@@ -340,7 +340,7 @@ function Lessons({ chapterId }: { chapterId: string }) {
             <strong className="text-[var(--navy)]">{l.number}. {l.title}</strong> <Pill v={l.review_status} /> <span className="text-xs text-[var(--text-secondary)]">v{l.version}</span>
           </div>
           <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm text-[var(--navy)]">{l.body}</p>
-          {l.review_comment && <p className="mt-1 text-xs font-bold text-[var(--orange-dark)]">Reviewer: {l.review_comment}</p>}
+          {l.review_comment && <p className="mt-1 text-xs font-bold text-[var(--orange-text)]">Reviewer: {l.review_comment}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             {(l.review_status === "draft" || l.review_status === "needs_changes") && l.created_by === user?.id && <button type="button" onClick={() => void act(() => api.submitLesson(l.id))} className="btn-secondary min-h-0 px-3 py-1 text-xs">{t("Submit for review")}</button>}
             {l.review_status === "in_review" && can("content:review") && l.created_by !== user?.id && (
@@ -353,7 +353,7 @@ function Lessons({ chapterId }: { chapterId: string }) {
         </div>
       ))}
       {can("content:create") && (
-        <form onSubmit={create} className="space-y-2 rounded-lg bg-white p-3">
+        <form method="post" onSubmit={create} className="space-y-2 rounded-lg bg-white p-3">
           <p className="text-sm font-black text-[var(--navy)]">{t("Write a lesson")}</p>
           <input name="title" required minLength={2} maxLength={255} placeholder={t("Lesson title")} aria-label={t("Lesson title")} className="h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" />
           <input name="objectives" maxLength={2000} placeholder={t("What students will learn (optional)")} aria-label={t("Objectives")} className="h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" />

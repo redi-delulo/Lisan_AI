@@ -80,7 +80,7 @@ export function SecurityCard() {
         staff ? (
           <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("On. Staff accounts must keep 2-step verification on.")}</p>
         ) : (
-          <form onSubmit={disable} className="space-y-3">
+          <form method="post" onSubmit={disable} className="space-y-3">
             <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("On. To turn it off, enter your password and a current code.")}</p>
             <Field label="Password" name="password" type="password" autoComplete="current-password" required />
             <Field label="Code from your app" name="code" inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} />
@@ -97,7 +97,7 @@ export function SecurityCard() {
         </>
       )}
       {setup && (
-        <form onSubmit={enable} className="space-y-3">
+        <form method="post" onSubmit={enable} className="space-y-3">
           <p className="text-sm font-semibold text-[var(--navy)]">{t("1. Scan this QR code with your authenticator app.")}</p>
           <img src={setup.qr_svg_data_uri} alt={t("QR code for your authenticator app")} className="mx-auto h-48 w-48 rounded-xl border border-[var(--border)] bg-white p-2" />
           <p className="break-all text-center text-xs font-semibold text-[var(--text-secondary)]">{t("Can't scan? Enter this key:")} <span className="font-mono font-bold text-[var(--navy)]">{setup.secret}</span></p>

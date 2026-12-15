@@ -1,6 +1,7 @@
 /** Stage 7 translations: admin console, content, exam writing, finance, AI settings, user admin, competitions admin. */
 
 export const am7: Record<string, string> = {
+  "Skip to main content": "ወደ ዋናው ይዘት ዝለል",
   "ET": "ET",
   "No access": "መዳረሻ የለም",
   "Overview": "አጠቃላይ እይታ",
@@ -316,6 +317,7 @@ export const am7: Record<string, string> = {
 }
 
 export const ar7: Record<string, string> = {
+  "Skip to main content": "انتقل إلى المحتوى الرئيسي",
   "ET": "ET",
   "No access": "لا صلاحية",
   "Overview": "نظرة عامة",

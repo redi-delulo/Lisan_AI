@@ -35,8 +35,8 @@ export function WeekDots({ week }: { week: boolean[] }) {
         const d = new Date(today); d.setDate(today.getDate() - (6 - i))
         return (
           <li key={i} className="flex flex-col items-center gap-1">
-            <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2", on ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white", i === 6 && !on && "border-dashed border-[var(--orange)]")}
-              aria-label={`${d.toLocaleDateString(locale)}: ${on ? t("active") : t("not active")}`}>
+            <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2", on ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white", i === 6 && !on && "border-dashed border-[var(--orange)]")}
+              role="img" aria-label={`${d.toLocaleDateString(locale)}: ${on ? t("active") : t("not active")}`}>
               {on && <Flame className="h-3.5 w-3.5" />}
             </span>
             <span className="text-[10px] font-bold text-[var(--text-muted)]">{new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(d)}</span>
@@ -53,14 +53,14 @@ function BadgeTile({ b }: { b: Badge }) {
   const pct = Math.round((100 * b.progress) / b.target)
   return (
     <li className={cn("flex gap-3 rounded-2xl border p-3", b.earned ? "border-[var(--orange-light)] bg-[var(--warning-bg)]" : "border-[var(--border)] bg-white")}>
-      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", b.earned ? "bg-[var(--orange)] text-white" : "bg-[var(--soft-blue)] text-[var(--text-muted)]")}>
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", b.earned ? "bg-[var(--orange-text)] text-white" : "bg-[var(--soft-blue)] text-[var(--text-muted)]")}>
         {b.earned ? <Icon className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-black text-[var(--navy)]">{t(b.title)}</p>
         <p className="text-xs font-semibold text-[var(--text-secondary)]">{t(b.description)}</p>
         {b.earned && b.earned_at ? (
-          <p className="mt-1 text-[11px] font-bold text-[var(--orange-dark)]">{t("Earned {date}", { date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(b.earned_at)) })}</p>
+          <p className="mt-1 text-[11px] font-bold text-[var(--orange-text)]">{t("Earned {date}", { date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(b.earned_at)) })}</p>
         ) : b.target > 1 ? (
           <div className="mt-1.5">
             <div className="h-1.5 overflow-hidden rounded-full bg-[var(--soft-blue)]" role="progressbar" aria-valuemin={0} aria-valuemax={b.target} aria-valuenow={b.progress} aria-label={t("{name} progress", { name: t(b.title) })}>
@@ -85,7 +85,7 @@ export function AchievementsView({ load, who = "you" }: { load: () => Promise<Ac
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <span className={cn("grid h-14 w-14 place-items-center rounded-2xl", a.current_streak ? "bg-[var(--orange)] text-white" : "bg-[var(--soft-blue)] text-[var(--text-muted)]")}><Flame className="h-7 w-7" /></span>
+          <span className={cn("grid h-14 w-14 place-items-center rounded-2xl", a.current_streak ? "bg-[var(--orange-text)] text-white" : "bg-[var(--soft-blue)] text-[var(--text-muted)]")}><Flame className="h-7 w-7" /></span>
           <div>
             <p className="text-3xl font-black text-[var(--navy)]">{a.current_streak} <span className="text-base">{a.current_streak === 1 ? t("day") : t("days")}</span></p>
             <p className="text-sm font-bold text-[var(--text-secondary)]">{streakLine(a, who, t)}</p>

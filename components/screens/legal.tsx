@@ -19,7 +19,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="mx-auto max-w-3xl space-y-4">
       {!LEGAL_REVIEWED && (
-        <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-dark)]">
+        <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm font-bold text-[var(--orange-text)]">
           Draft — this text has not yet been reviewed by a lawyer. It describes how Lisan actually works today.
         </p>
       )}

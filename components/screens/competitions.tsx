@@ -24,7 +24,7 @@ const PHASE: Record<string, [string, string]> = {
   upcoming: ["Upcoming", "bg-[var(--soft-blue)] text-[var(--navy)]"],
   closed: ["Finished", "bg-[var(--border)] text-[var(--text-secondary)]"],
   cancelled: ["Cancelled", "bg-red-50 text-[var(--error)]"],
-  draft: ["Draft", "bg-[var(--warning-bg)] text-[var(--orange-dark)]"],
+  draft: ["Draft", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
 }
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.")
 
@@ -73,7 +73,7 @@ function CompetitionCard({ c, minor, onChanged, onResults }: { c: Competition; m
   return (
     <Card className="space-y-3">
       <div className="flex items-start gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--warning-bg)] text-[var(--orange-dark)]"><Icon className="h-6 w-6" /></span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--warning-bg)] text-[var(--orange-text)]"><Icon className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-black text-[var(--navy)]">{c.title}</h2><PhaseBadge phase={c.phase} /></div>
           <p className="text-sm font-bold text-[var(--text-secondary)]">{t(CATEGORY[c.category])} · {t("Grades {a}–{b}", { a: c.grade_min, b: c.grade_max })} · {t("{n} questions", { n: c.questions })}{c.time_limit_minutes ? ` · ${t("{n} min", { n: c.time_limit_minutes })}` : ""}</p>
@@ -179,9 +179,9 @@ export function CompetitionsAdminPanel() {
   return (
     <div className="space-y-4">
       <Card>
-        <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
+        <form method="post" onSubmit={create} className="grid gap-3 sm:grid-cols-2">
           <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{t("New competition")}</h2>
-          {papers.length === 0 && <p className="text-sm font-semibold text-[var(--orange-dark)] sm:col-span-2">{t("First make a paper in Content → Exams with type “Competition paper”, add questions, and publish it.")}</p>}
+          {papers.length === 0 && <p className="text-sm font-semibold text-[var(--orange-text)] sm:col-span-2">{t("First make a paper in Content → Exams with type “Competition paper”, add questions, and publish it.")}</p>}
           <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("Title")}<input name="title" required minLength={3} maxLength={160} className={field} /></label>
           <label className="text-sm font-bold text-[var(--navy)]">{t("Subject")}<select name="category" className={field}>{Object.entries(CATEGORY).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>
           <label className="text-sm font-bold text-[var(--navy)]">{t("Paper")}<select name="assessment_id" required className={field}>{papers.map((p) => <option key={p.id} value={p.id}>{p.title} ({p.grade_subject})</option>)}</select></label>

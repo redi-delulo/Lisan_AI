@@ -18,7 +18,7 @@ for (const f of files) {
     for (const m of src.matchAll(/\b(?:title|text|message)=\{[^}]*?\?\s*"([^"]+)"\s*:\s*"([^"]+)"/g)) { used.set(m[1], f); used.set(m[2], f) }
   }
 }
-const dictSrc = ["lib/i18n.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts"].map((p) => { try { return readFileSync(p, "utf8") } catch { return "" } }).join("\n")
+const dictSrc = ["lib/i18n-stage1.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts"].map((p) => { try { return readFileSync(p, "utf8") } catch { return "" } }).join("\n")
 const keysOf = (name) => {
   const set = new Set()
   for (const block of dictSrc.split(/\n(?:export )?const /).filter((b) => b.startsWith(name))) {

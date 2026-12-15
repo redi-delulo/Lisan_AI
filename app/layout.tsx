@@ -23,6 +23,7 @@ import { cookies } from "next/headers"
 import { AuthProvider } from "@/components/auth-provider"
 import { I18nProvider } from "@/components/i18n-provider"
 import { dirOf, isLocale, LOCALE_COOKIE } from "@/lib/i18n"
+import { dictFor } from "@/lib/i18n-dicts"
 
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
@@ -44,7 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} dir={dirOf(locale)} data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
       <body className="antialiased">
-        <AuthProvider><I18nProvider initial={locale} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
+        <AuthProvider><I18nProvider initial={locale} dict={dictFor(locale)} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
       </body>
     </html>
   )

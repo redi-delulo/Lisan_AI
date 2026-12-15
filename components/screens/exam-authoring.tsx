@@ -16,7 +16,7 @@ function errorText(e: unknown) {
 }
 
 const PILL: Record<string, string> = {
-  draft: "bg-[var(--soft-blue)] text-[var(--navy)]", in_review: "bg-[var(--warning-bg)] text-[var(--orange-dark)]", approved: "bg-[var(--success-bg)] text-[var(--green-dark)]",
+  draft: "bg-[var(--soft-blue)] text-[var(--navy)]", in_review: "bg-[var(--warning-bg)] text-[var(--orange-text)]", approved: "bg-[var(--success-bg)] text-[var(--green-dark)]",
   needs_changes: "bg-red-50 text-[var(--error)]", retired: "bg-gray-100 text-gray-600", published: "bg-[var(--success-bg)] text-[var(--green-dark)]", archived: "bg-gray-100 text-gray-600",
 }
 function Pill({ v }: { v: string }) {
@@ -113,7 +113,7 @@ export function QuestionsPanel() {
             {q.kind === "true_false" && <p className="text-sm font-semibold text-[var(--green-dark)]">Answer: {q.answer.value ? t("True") : t("False")}</p>}
             {q.kind === "short_answer" && <p className="text-sm font-semibold text-[var(--green-dark)]" dir="auto">Accepted: {q.answer.accepted?.join(" · ")}</p>}
             {q.explanation && <p className="text-sm text-[var(--text-secondary)]" dir="auto">Explanation: {q.explanation}</p>}
-            {q.review_comment && <p className="text-xs font-bold text-[var(--orange-dark)]">{q.review_comment}</p>}
+            {q.review_comment && <p className="text-xs font-bold text-[var(--orange-text)]">{q.review_comment}</p>}
             <div className="flex flex-wrap gap-2">
               {!q.locked && q.review_status !== "retired" && (mine || can("content:review")) && can("content:create") && <button type="button" onClick={() => setEditing(q)} className="btn-secondary min-h-0 px-3 py-1 text-xs">{t("Edit")}</button>}
               {(q.review_status === "draft" || q.review_status === "needs_changes") && (mine || can("content:review")) && can("content:create") && <button type="button" onClick={() => void act(() => api.submitQuestion(q.id), t("Sent for review."))} className="btn-secondary min-h-0 px-3 py-1 text-xs">{t("Submit for review")}</button>}
@@ -166,7 +166,7 @@ function QuestionForm({ initial, gss, defaultGs, onDone, onCancel }: { initial: 
 
   return (
     <Card>
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+      <form method="post" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{initial ? t("Edit question") : t("New question")}</h2>
         {error && <div className="sm:col-span-2"><ErrorState message={error} /></div>}
         <label className="text-sm font-bold text-[var(--navy)]">{t("Grade and subject")}<select value={gs} onChange={(e) => setGs(e.target.value)} required className={field}>{gss.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select></label>
@@ -268,7 +268,7 @@ export function ExamsPanel() {
       {msg && <SuccessState message={msg} />}
       {can("content:create") && (adding ? (
         <Card>
-          <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
+          <form method="post" onSubmit={create} className="grid gap-3 sm:grid-cols-2">
             <h2 className="text-lg font-black text-[var(--navy)] sm:col-span-2">{t("New exam")}</h2>
             <label className="text-sm font-bold text-[var(--navy)]">{t("Grade and subject")}<select name="gs" required className={field}>{gss?.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select></label>
             <label className="text-sm font-bold text-[var(--navy)]">{t("Title")}<input name="title" required minLength={3} maxLength={255} className={field} placeholder={t("e.g. Unit 1 quiz")} /></label>
@@ -293,12 +293,12 @@ export function ExamsPanel() {
           <Card key={a.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-[var(--orange-dark)]">{a.grade_subject} · {a.kind === "mock_exam" ? t("Mock exam") : a.kind === "competition" ? t("Competition paper") : t("Quiz")} · {a.time_limit_minutes ? t("{n} min", { n: a.time_limit_minutes }) : t("no time limit")} · {t("pass {n}%", { n: a.pass_percent })}</p>
+                <p className="text-xs font-bold text-[var(--orange-text)]">{a.grade_subject} · {a.kind === "mock_exam" ? t("Mock exam") : a.kind === "competition" ? t("Competition paper") : t("Quiz")} · {a.time_limit_minutes ? t("{n} min", { n: a.time_limit_minutes }) : t("no time limit")} · {t("pass {n}%", { n: a.pass_percent })}</p>
                 <h2 className="text-lg font-black text-[var(--navy)]">{a.title}</h2>
               </div>
               <Pill v={a.status} />
             </div>
-            <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("{q} questions · {p} points", { q: a.items.length, p: a.max_score })}{notReady > 0 && <span className="text-[var(--orange-dark)]"> · {t("{n} not approved yet", { n: notReady })}</span>}</p>
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("{q} questions · {p} points", { q: a.items.length, p: a.max_score })}{notReady > 0 && <span className="text-[var(--orange-text)]"> · {t("{n} not approved yet", { n: notReady })}</span>}</p>
             <div className="flex flex-wrap gap-2">
               {a.status === "draft" && can("content:create") && <button type="button" onClick={() => setPicking(a)} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Choose questions")}</button>}
               {a.status === "draft" && can("content:publish") && <button type="button" disabled={a.items.length === 0 || notReady > 0} onClick={() => void act(() => api.publishAssessment(a.id), t("Published. Students can take it now."))} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><Send className="h-4 w-4" /> {t("Publish")}</button>}

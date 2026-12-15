@@ -9,17 +9,19 @@
     --orange: #FF6B00;
     --orange-light: #FF8A00;
     --orange-dark: #FF4D00;
+    /* Text colours chosen for at least 4.5:1 contrast on white and the page background (WCAG AA). */
+    --orange-text: #C2410C;
     --green: #27B83F;
-    --green-dark: #159B2F;
+    --green-dark: #137A28;
     --soft-blue: #F4F8FF;
     --white: #FFFFFF;
     --border: #E5ECF5;
     --text-main: #082B5F;
     --text-secondary: #5F6F89;
-    --text-muted: #7A8AA0;
+    --text-muted: #5F6F86;
     --success-bg: #EAF8EE;
     --warning-bg: #FFF4E5;
-    --error: #E53935;
+    --error: #C62828;
     --page-bg: #F7FAFF;
 
     /* Script fonts, switched by <html data-ethiopic-font / data-arabic-font> (Profile → Reading). */
@@ -80,7 +82,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid rgba(255, 107, 0, 0.45);
+    outline: 3px solid var(--orange-text);
     outline-offset: 3px;
   }
 }

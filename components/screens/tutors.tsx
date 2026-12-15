@@ -184,11 +184,11 @@ function TutorProfileView({ id }: { id: string }) {
       <Card className="space-y-4">
         <h2 className="text-xl font-black text-[var(--navy)]">{tr("Request a lesson")}</h2>
         {!user ? (
-          <p className="font-semibold text-[var(--text-secondary)]"><Link href={`/signin?next=${encodeURIComponent(`/tutors?tutor=${t.id}`)}`} className="font-black text-[var(--orange-dark)] underline">{tr("Sign in")}</Link> {tr("to request a lesson.")}</p>
+          <p className="font-semibold text-[var(--text-secondary)]"><Link href={`/signin?next=${encodeURIComponent(`/tutors?tutor=${t.id}`)}`} className="font-black text-[var(--orange-text)] underline">{tr("Sign in")}</Link> {tr("to request a lesson.")}</p>
         ) : !canBook ? (
           <p className="font-semibold text-[var(--text-secondary)]">{tr("This account can't book lessons.")}</p>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
+          <form method="post" onSubmit={submit} className="space-y-4">
             {error && <ErrorState message={error} />}
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Lesson length")}>
               {[30, 60, 90, 120].map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{tr("{n} min", { n: d })} · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
@@ -198,7 +198,7 @@ function TutorProfileView({ id }: { id: string }) {
             ) : (
               <>
                 <div className="flex gap-2 overflow-x-auto pb-1">
-                  {[...byDay.keys()].map((d) => <button key={d} type="button" onClick={() => { setDay(d); setStart(null) }} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", d === day ? "border-[var(--orange)] bg-[var(--orange)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{d}</button>)}
+                  {[...byDay.keys()].map((d) => <button key={d} type="button" onClick={() => { setDay(d); setStart(null) }} className={cn("shrink-0 rounded-lg border px-3 py-2 text-sm font-bold", d === day ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{d}</button>)}
                 </div>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Start time")}>
                   {(day ? byDay.get(day) ?? [] : []).map((ts) => <button key={ts} type="button" role="radio" aria-checked={start === ts} onClick={() => setStart(ts)} className={cn("rounded-lg border-2 px-3 py-1.5 text-sm font-bold", start === ts ? "border-[var(--orange)] bg-[var(--warning-bg)] text-[var(--navy)]" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{timeLabel(ts)}</button>)}

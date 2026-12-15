@@ -29,7 +29,7 @@ export function MfaCodeForm({ onDone }: { onDone?: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-sm space-y-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-6 shadow-[var(--shadow-card)]">
+    <form method="post" onSubmit={submit} className="mx-auto max-w-sm space-y-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-6 shadow-[var(--shadow-card)]">
       <p className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><ShieldCheck className="h-6 w-6 text-[var(--green)]" /> 2-step verification</p>
       <p className="text-sm font-semibold text-[var(--text-secondary)]">Open your authenticator app and enter the 6-digit code for Lisan AI Tutor. You can also use one of your recovery codes.</p>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-[var(--error)]">{error}</p>}
