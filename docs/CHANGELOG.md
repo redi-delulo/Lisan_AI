@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc27 — Stricter website security (2026-12-20)
+
+- Content Security Policy with a fresh random nonce for every page (middleware.ts). Inline scripts run only with the page's nonce; script files only from this site. Tested in a browser: an injected inline script and an injected event-handler script do not run; no page or lazily loaded screen is blocked.
+- Optional shared rate limits in Redis (`RATE_LIMIT_REDIS_URL`): an atomic sliding window in one Lua script using Redis's clock, keys expire on their own, falls back to per-server memory if Redis is down. Tested: exactly 5 of 20 simultaneous sign-ins from two servers pass a limit of 5.
+- CI runs the PostgreSQL tests with rate limits in Redis.
+- Browser tests: updated two tests that reused a 2-step code within 30 seconds (rc26 makes each code work once).
+- Tests: backend 200 passed (memory and Redis), all browser tests pass.
+
 ## 1.0.0-rc26 — Security review (2026-12-20)
 
 Full report: docs/SECURITY_REVIEW.md. Fixed:

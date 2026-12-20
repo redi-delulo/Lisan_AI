@@ -65,3 +65,16 @@ Daily study reminders: a second Cron service, schedule `5 * * * *` (every hour),
 ## ffmpeg (Siltigna pronunciation)
 
 The backend converts reviewers' recordings to MP3 with `ffmpeg`. `backend/railpack.json` adds it to the Railway image. If a build does not pick it up, set the service variable `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg`. Check with `GET /api/v1/siltigna/review/audio-status` (reviewers) → `{"available": true}`. Recordings are stored with the other uploads, so the uploads volume must be persistent.
+
+## Shared rate limits (more than one backend server)
+
+With one backend server nothing is needed. With two or more, add Redis (Railway: New → Database → Redis) and set the
+backend variable `RATE_LIMIT_REDIS_URL` to its URL (for example `redis://default:PASSWORD@redis.railway.internal:6379/0`).
+Sign-in, reset, upload and AI limits then add up across all servers. If Redis is unreachable, each server keeps
+limiting on its own (logged), so sign-in keeps working.
+
+## Content Security Policy
+
+`middleware.ts` sets the website's policy with a new nonce for every page. Pages must stay server-rendered on
+request (they are: the layout reads the language cookie). If a page is ever made static, its scripts would be blocked.
+

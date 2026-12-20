@@ -97,6 +97,8 @@ class Settings(BaseSettings):
 
     # --- CORS (only needed if the web app calls the API cross-origin) -------
     cors_origins: list[str] = Field(default_factory=list)
+    # --- Rate limits shared by all API servers (optional; e.g. redis://default:pass@host:6379/0) ---
+    rate_limit_redis_url: str | None = None
     # How many proxies in front of the API add themselves to X-Forwarded-For (Railway edge, the web
     # app's proxy…). 0 = use the direct connection address. Needed so per-IP limits see real visitors.
     # Check after deploying: Admin → Audit log shows the IP of your own sign-in. See docs/LAUNCH_CHECKLIST.md.

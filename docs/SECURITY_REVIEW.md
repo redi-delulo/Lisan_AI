@@ -36,8 +36,9 @@ fail before the fix where that could be shown.
 
 ## Known limits (not fixed now)
 
-- **Inline scripts**: the website's content policy allows inline scripts because Next.js needs them; moving to per-request nonces is possible later.
-- **Rate limits live in each server's memory**: with more than one backend server, use a shared store (Redis) so limits add up.
+- ~~Inline scripts~~ — fixed in rc27: a fresh nonce per page; inline scripts without it are blocked.
+- ~~Rate limits in each server's memory~~ — fixed in rc27: set `RATE_LIMIT_REDIS_URL` to share them.
+- **Styles** may still be inline (`style-src 'unsafe-inline'`): the app uses style attributes for bar heights and widths. Styles cannot run code.
 - **Account lockout**: 5 wrong passwords in 15 minutes pause sign-in for that account; someone could do this on purpose to annoy a user (it does not reveal or change anything).
 - **Sign-up says when an email is already registered** (needed so people know to sign in instead).
 - **Payment provider's static signature header**: Chapa's `chapa-signature` is the same for every event; this is safe only because every event is re-checked with Chapa's verify API.
