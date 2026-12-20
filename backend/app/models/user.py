@@ -28,6 +28,7 @@ class User(IdMixin, TimestampMixin, Base):
     mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # SHA-256 hashes of unused one-time recovery codes.
     mfa_recovery_hashes: Mapped[list[str] | None] = mapped_column(JSON)
+    mfa_last_step: Mapped[int | None] = mapped_column(Integer)  # last 2-step code's time step: each code works once
 
     profile: Mapped[Profile] = relationship(back_populates="user", uselist=False, cascade="all, delete-orphan")
 

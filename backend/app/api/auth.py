@@ -422,7 +422,7 @@ def mfa_enable(body: MfaCodeIn, request: Request, ctx: AuthContext = Depends(cur
     secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
     if user.mfa_enabled_at is not None or secret is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Start 2-step setup first.")
-    if not mfa.verify_code(secret, body.code):
+    if not mfa.use_code(user, secret, body.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code is not correct. Check the time on your phone and try again.")
     plain, hashes = mfa.new_recovery_codes()
     user.mfa_enabled_at = utcnow()
@@ -442,7 +442,7 @@ def mfa_verify(body: MfaCodeIn, request: Request, ctx: AuthContext = Depends(ses
     user = db.get(User, ctx.user.id)
     assert user is not None
     secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
-    ok = secret is not None and mfa.verify_code(secret, body.code)
+    ok = secret is not None and mfa.use_code(user, secret, body.code)
     used_recovery = False
     if not ok:
         remaining = mfa.use_recovery_code(user.mfa_recovery_hashes, body.code)
@@ -473,11 +473,12 @@ def mfa_disable(body: MfaDisableIn, request: Request, ctx: AuthContext = Depends
     secret = mfa.decrypt_secret(user.mfa_secret_encrypted or "")
     if user.mfa_enabled_at is None or secret is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "2-step verification is not on.")
-    if not verify_password(body.password, user.password_hash) or not mfa.verify_code(secret, body.code):
+    if not verify_password(body.password, user.password_hash) or not mfa.use_code(user, secret, body.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password or code is not correct.")
     user.mfa_enabled_at = None
     user.mfa_secret_encrypted = None
     user.mfa_recovery_hashes = None
+    user.mfa_last_step = None
     audit.record(db, "auth.mfa_disabled", actor_user_id=user.id, request=request)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

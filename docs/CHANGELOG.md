@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc26 — Security review (2026-12-20)
+
+Full report: docs/SECURITY_REVIEW.md. Fixed:
+- 2-step codes now work once (no replay on another device). Migration 0024.
+- Row locks so simultaneous requests cannot double-book a tutor, settle a payment twice, pass the payout balance check twice, or start a competition twice. Double booking was reproduced with real parallel requests on PostgreSQL before the fix and never after.
+- Downloads with Amharic or Arabic file names no longer fail; file names can never add headers.
+- Reviewers cannot approve their own Siltigna suggestions; only the author or a reviewer can change a draft exam.
+- Too-large request bodies are refused before they are read (1 MB for JSON, upload limit + 1 MB for files).
+- Scanners clean (bandit, pip-audit, npm audit); no secrets or private files in the repository or its history.
+- Tests: backend 196 passed (SQLite) and 197 (PostgreSQL, including the parallel test); all browser tests that use 2-step sign-in pass.
+
 ## 1.0.0-rc25 — Admin dashboard charts (2026-12-20)
 
 - Admin overview (7, 30 or 90 days) now has trend charts: new accounts, active learners, AI tutor messages, AI cost, and payments received (finance staff only). Each chart has a hover and keyboard read-out (arrow keys, Home, End) and a table view with every day's number.

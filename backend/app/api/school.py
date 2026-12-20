@@ -25,6 +25,7 @@ from app.membership.service import enforce_plan_quota
 from app.school.service import label_for, page_label, published_chapter, published_version, retrieve_passages
 from app.services import audit
 from app.services.family import enforce_child_ai_access, is_minor
+from app.school.uploads import content_disposition
 from app.services.storage import get_storage
 
 router = APIRouter(prefix="/school", tags=["school"])
@@ -142,7 +143,7 @@ def download(textbook_id: str, ctx: AuthContext = Depends(current_auth), db: Ses
     ext = {"application/pdf": ".pdf", "text/plain; charset=utf-8": ".txt"}.get(f.content_type, ".docx")
     safe = "".join(ch for ch in tb.title if ch.isalnum() or ch in " -_")[:80].strip() or "textbook"
     return Response(get_storage().read(f.storage_key), media_type=f.content_type.split(";")[0],
-                    headers={"Content-Disposition": f'attachment; filename="{safe}{ext}"', "X-Content-Type-Options": "nosniff"})
+                    headers={"Content-Disposition": content_disposition("attachment", f"{safe}{ext}"), "X-Content-Type-Options": "nosniff"})
 
 
 class LessonOut(BaseModel):

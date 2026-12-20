@@ -34,7 +34,7 @@ from app.models.user import User
 from app.payments.service import start_refund
 from app.core.config import get_settings
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
-from app.school.uploads import UploadRejected, safe_display_name, validate_upload
+from app.school.uploads import content_disposition, UploadRejected, safe_display_name, validate_upload
 from app.services import audit, family
 from app.services.notices import iso, notify
 from app.services.storage import get_storage
@@ -414,6 +414,8 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons start on the quarter hour.")
     if not inside_availability(slots_of(db, t), zone(t.time_zone), start, end):
         raise HTTPException(status.HTTP_409_CONFLICT, "The tutor is not available at that time.")
+    # Lock the tutor while checking and booking, so two students cannot take the same time at the same moment.
+    db.execute(select(TutorProfile.id).where(TutorProfile.id == t.id).with_for_update())
     if clashes(db, tutor_id=t.id, start=start, end=end):
         raise HTTPException(status.HTTP_409_CONFLICT, "That time was just taken. Please choose another.")
     if clashes(db, student_id=ctx.user.id, start=start, end=end):
@@ -666,7 +668,7 @@ def admin_document_file(document_id: str, request: Request, ctx: AuthContext = D
     audit.record(db, "tutor.document_viewed", actor_user_id=ctx.user.id, target_type="tutor_document", target_id=d.id, request=request)
     db.commit()
     return Response(get_storage().read(f.storage_key), media_type=f.content_type, headers={
-        "Content-Disposition": f'inline; filename="{f.original_name}"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": content_disposition("inline", f.original_name), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"})
 
 

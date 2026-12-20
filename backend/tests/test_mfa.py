@@ -30,6 +30,12 @@ def test_secret_is_encrypted_at_rest(client):
         assert all(c not in str(user.mfa_recovery_hashes) for c in codes)
 
 
+def next_code(secret: str) -> str:
+    import time
+
+    return pyotp.TOTP(secret).at(time.time() + 30)
+
+
 def test_login_requires_code_after_enabling(client):
     signup(client)
     secret, codes = enable_mfa(client)
@@ -40,7 +46,10 @@ def test_login_requires_code_after_enabling(client):
     assert c.get("/api/v1/me").status_code == 401
     assert c.get("/api/v1/auth/me").status_code == 200
     assert c.post("/api/v1/auth/mfa/verify", json={"code": "123456"}, headers=csrf(c)).status_code == 400
-    r = c.post("/api/v1/auth/mfa/verify", json={"code": pyotp.TOTP(secret).now()}, headers=csrf(c))
+    # The code just used to turn 2-step on cannot be used again (each code works once)...
+    assert c.post("/api/v1/auth/mfa/verify", json={"code": pyotp.TOTP(secret).now()}, headers=csrf(c)).status_code == 400
+    # ...the next code works (one step of clock drift is allowed).
+    r = c.post("/api/v1/auth/mfa/verify", json={"code": next_code(secret)}, headers=csrf(c))
     assert r.status_code == 200 and r.json()["user"]["mfa_pending"] is False
     assert c.get("/api/v1/me").status_code == 200
 
@@ -69,6 +78,22 @@ def test_student_can_disable_with_password_and_code(client):
     secret, _ = enable_mfa(client)
     bad = client.post("/api/v1/auth/mfa/disable", json={"password": "wrong-pass-1", "code": pyotp.TOTP(secret).now()}, headers=csrf(client))
     assert bad.status_code == 400
-    ok = client.post("/api/v1/auth/mfa/disable", json={"password": PASSWORD, "code": pyotp.TOTP(secret).now()}, headers=csrf(client))
+    ok = client.post("/api/v1/auth/mfa/disable", json={"password": PASSWORD, "code": next_code(secret)}, headers=csrf(client))
     assert ok.status_code == 204
     assert client.get("/api/v1/auth/me").json()["user"]["mfa_enabled"] is False
+
+
+def test_a_code_cannot_be_replayed_even_on_another_device(client):
+    import time
+
+    signup(client, "replay@example.com")
+    secret, _ = enable_mfa(client)
+    code = next_code(secret)
+    a, b = make_client(), make_client()
+    for c in (a, b):
+        c.post("/api/v1/auth/login", json={"login": "replay@example.com", "password": PASSWORD})
+    assert a.post("/api/v1/auth/mfa/verify", json={"code": code}, headers=csrf(a)).status_code == 200
+    # Someone who saw the code (shoulder-surfing, a phishing page) cannot sign in with it.
+    assert b.post("/api/v1/auth/mfa/verify", json={"code": code}, headers=csrf(b)).status_code == 400
+    # Older codes are refused too once a newer one was used.
+    assert b.post("/api/v1/auth/mfa/verify", json={"code": pyotp.TOTP(secret).at(time.time() - 30)}, headers=csrf(b)).status_code == 400

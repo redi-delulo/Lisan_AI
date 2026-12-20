@@ -353,6 +353,10 @@ def review_entry(entry_id: str, body: ReviewIn, ctx: AuthContext = Depends(requi
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found.")
     if body.action in ("reject", "needs_changes") and not body.comment.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please add a short comment explaining the problem.")
+    if body.action == "approve" and e.import_key.startswith("suggestion:"):
+        author = db.scalar(select(SiltignaSuggestion.submitted_by).where(SiltignaSuggestion.id == e.import_key.split(":", 1)[1]))
+        if author == ctx.user.id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Someone else must approve the word you suggested.")
     apply_review(db, e, ctx.user.id, body.action, body.edits, body.comment)
     db.commit()
     return _entry_out(e, _src_cache(db), review=True)  # type: ignore[return-value]
@@ -420,6 +424,8 @@ def handle_suggestion(suggestion_id: str, body: HandleSuggestionIn, ctx: AuthCon
     s = db.get(SiltignaSuggestion, suggestion_id)
     if s is None or s.status != "open":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Suggestion not found or already handled.")
+    if s.submitted_by == ctx.user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Someone else must check your own suggestion.")
     entry_id = s.entry_id
     if body.action == "accept":
         edits = {k: v for k, v in (("siltigna_text", s.siltigna_text), ("amharic_text", s.amharic_text), ("english_text", s.english_text)) if v}

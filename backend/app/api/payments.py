@@ -149,8 +149,10 @@ def payment_status(payment_id: str, ctx: AuthContext = Depends(current_auth), db
     if p is None or p.payer_user_id != ctx.user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
     if p.status == "initiated" and provider is not None and limiter.hit(f"verify:{p.id}", 30, 600):
+        p = db.scalar(select(Payment).where(Payment.id == payment_id).with_for_update().execution_options(populate_existing=True))
+        assert p is not None
         try:
-            if settle(db, provider, p):
+            if p.status == "initiated" and settle(db, provider, p):
                 _after_paid(db, p)
         except PaymentUnavailable:
             pass
@@ -159,7 +161,8 @@ def payment_status(payment_id: str, ctx: AuthContext = Depends(current_auth), db
 
 
 def _settle_by_ref(db: Session, provider: PaymentProvider, tx_ref: str) -> None:
-    p = db.scalar(select(Payment).where(Payment.tx_ref == tx_ref))
+    # Locked: the callback, the webhook and the student's page can arrive together; only one may settle the payment.
+    p = db.scalar(select(Payment).where(Payment.tx_ref == tx_ref).with_for_update())
     if p is None or p.status != "initiated":
         return
     try:
@@ -309,6 +312,8 @@ class PayoutIn(StrictModel):
 @router.post("/payments/payouts", response_model=PayoutOut, status_code=status.HTTP_201_CREATED)
 def request_payout(body: PayoutIn, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> PayoutOut:
     t = _tutor(db, ctx.user.id)
+    # Locked: two requests at the same moment must not both pass the balance check.
+    db.execute(select(TutorProfile.id).where(TutorProfile.id == t.id).with_for_update())
     if t.status != "approved":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is not active. Please contact support.")
     acc = db.scalar(select(PayoutAccount).where(PayoutAccount.tutor_profile_id == t.id))

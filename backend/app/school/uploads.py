@@ -28,6 +28,18 @@ _ACTIVE_PDF = re.compile(rb"/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|XFA|Ac
 _MACRO_PARTS = ("word/vbaProject.bin", "word/activeX", "word/embeddings")
 
 
+def content_disposition(disposition: str, name: str) -> str:
+    """A Content-Disposition header that works for any file name (Amharic and Arabic too).
+
+    Headers may only hold Latin-1, so non-English names go in the RFC 6266 / RFC 5987 `filename*` form, with a
+    plain ASCII fallback for old browsers. Quotes, backslashes and line breaks never reach the header."""
+    from urllib.parse import quote
+
+    clean = re.sub(r'[\x00-\x1f\x7f"\\]', "", name).strip() or "download"
+    ascii_name = re.sub(r"[^A-Za-z0-9.\- _()]", "_", clean).strip() or "download"
+    return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(clean, safe='')}"
+
+
 def safe_display_name(name: str) -> str:
     """Keep a short, harmless display name; storage uses random keys anyway."""
     base = re.split(r"[\\/]", name or "")[-1]

@@ -133,6 +133,12 @@ def create_question(body: QuestionIn, ctx: AuthContext = Depends(require_permiss
     return question_out(db, q)
 
 
+def _own_assessment_or_reviewer(ctx: AuthContext, a: Assessment) -> None:
+    """Draft exams can be changed by their author or a reviewer, not by every content creator."""
+    if a.created_by != ctx.user.id and "content:review" not in ctx.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the author or a reviewer can change this exam.")
+
+
 def _own_or_reviewer(ctx: AuthContext, q: Question) -> None:
     if q.created_by != ctx.user.id and "content:review" not in ctx.permissions:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the author or a reviewer can change this question.")
@@ -370,6 +376,7 @@ def create_assessment(body: AssessmentIn, ctx: AuthContext = Depends(require_per
 @router.patch("/assessments/{assessment_id}", response_model=AssessmentOut)
 def edit_assessment(assessment_id: str, body: AssessmentIn, ctx: AuthContext = Depends(require_permission("content:create")), db: Session = Depends(get_db)) -> AssessmentOut:
     a = _draft_assessment(db, assessment_id)
+    _own_assessment_or_reviewer(ctx, a)
     _check_links(db, body.grade_subject_id, None)
     if body.grade_subject_id != a.grade_subject_id and db.scalar(select(AssessmentQuestion.id).where(AssessmentQuestion.assessment_id == a.id).limit(1)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Remove the questions before changing the grade or subject.")
@@ -382,6 +389,7 @@ def edit_assessment(assessment_id: str, body: AssessmentIn, ctx: AuthContext = D
 @router.put("/assessments/{assessment_id}/questions", response_model=AssessmentOut)
 def set_questions(assessment_id: str, items: list[ItemIn], ctx: AuthContext = Depends(require_permission("content:create")), db: Session = Depends(get_db)) -> AssessmentOut:
     a = _draft_assessment(db, assessment_id)
+    _own_assessment_or_reviewer(ctx, a)
     if len(items) > 200 or len({i.question_id for i in items}) != len(items):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Each question can appear once (up to 200).")
     for i in items:

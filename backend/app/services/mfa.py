@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import secrets
+import time
+from datetime import datetime, timezone
 
 import pyotp
 import segno
@@ -48,9 +51,32 @@ def provisioning(secret: str, account_label: str) -> tuple[str, str]:
     return uri, svg
 
 
-def verify_code(secret: str, code: str) -> bool:
+def code_step(secret: str, code: str, now: float | None = None) -> int | None:
+    """The 30-second time step the code belongs to (now, or one step either side for clock drift); None if wrong."""
     code = code.strip().replace(" ", "")
-    return code.isdigit() and len(code) == 6 and pyotp.TOTP(secret).verify(code, valid_window=1)
+    if not (code.isdigit() and len(code) == 6):
+        return None
+    totp = pyotp.TOTP(secret)
+    t = time.time() if now is None else now
+    current = totp.timecode(datetime.fromtimestamp(t, tz=timezone.utc))
+    for step in (current - 1, current, current + 1):
+        if hmac.compare_digest(totp.generate_otp(step), code):
+            return step
+    return None
+
+
+def use_code(user, secret: str, code: str) -> bool:  # noqa: ANN001 — app.models.user.User
+    """Check a code and use it up: each code works once, so a code someone saw or intercepted cannot be replayed."""
+    step = code_step(secret, code)
+    if step is None or (user.mfa_last_step is not None and step <= user.mfa_last_step):
+        return False
+    user.mfa_last_step = step
+    return True
+
+
+def verify_code(secret: str, code: str) -> bool:
+    """Only checks a code (no use-up). Sign-in and settings use use_code()."""
+    return code_step(secret, code) is not None
 
 
 def new_recovery_codes() -> tuple[list[str], list[str]]:

@@ -9,6 +9,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.body_limit import BodySizeLimit
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
@@ -41,6 +43,8 @@ if settings.cors_origins:
 
 # Compress larger JSON answers (lists, reports): much faster on slow mobile networks.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+# Too-large bodies are refused before they are read (see app/core/body_limit.py).
+app.add_middleware(BodySizeLimit, upload_limit_bytes=settings.max_upload_mb * 1024 * 1024)
 
 
 @app.middleware("http")

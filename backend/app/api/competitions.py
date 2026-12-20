@@ -191,7 +191,8 @@ def register(competition_id: str, body: RegisterIn, request: Request, ctx: AuthC
 @router.post("/competitions/{competition_id}/start", response_model=AttemptView, status_code=status.HTTP_201_CREATED)
 def start(competition_id: str, ctx: AuthContext = Depends(_student), db: Session = Depends(get_db)) -> AttemptView:
     c = _visible(db, competition_id)
-    e = db.scalar(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id, CompetitionEntry.user_id == ctx.user.id))
+    # Locked: two quick taps (or two devices) must not start two tries.
+    e = db.scalar(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id, CompetitionEntry.user_id == ctx.user.id).with_for_update())
     if e is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Please register first.")
     if e.attempt_id:
