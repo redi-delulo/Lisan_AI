@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc28 — Parent weekly report in the app (2026-12-20)
+
+- Family in the app now starts with "This week": for each child, a 7-day activity strip, streak, and days active, AI tutor messages, practice sets and quizzes finished, each with the change from the week before (up/down arrows; read out as "2 more than last week"). Average quiz score, a subject that needs practice, class homework with status, and lesson approvals waiting.
+- Class requests can be allowed or declined right there (before this, only on the website).
+- New endpoint `GET /family/weekly` (parents, own linked children only). Reports can now cover an earlier week (`before_days`).
+- Tests: backend 201 passed, app 27/27, app-in-browser weekly test 4/4 (real backend), earlier app browser tests pass.
+
 ## 1.0.0-rc27 — Stricter website security (2026-12-20)
 
 - Content Security Policy with a fresh random nonce for every page (middleware.ts). Inline scripts run only with the page's nonce; script files only from this site. Tested in a browser: an injected inline script and an injected event-handler script do not run; no page or lazily loaded screen is blocked.

@@ -15,6 +15,7 @@ import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/pronunciation.dart';
 import 'package:lisan_ai/screens/classes.dart';
+import 'package:lisan_ai/screens/family_week.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -28,6 +29,7 @@ final user = {
 
 bool noticeRead = false;
 bool joinedClass = false;
+bool classAllowed = false;
 
 /// A tiny fake Lisan backend. Records every request.
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
@@ -77,6 +79,21 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
                 {'key': 'streak_3', 'title': '3-day streak', 'description': 'Learn 3 days in a row.', 'icon': 'flame', 'target': 3, 'progress': 3, 'earned': true, 'earned_at': '2026-12-08T06:00:00Z'},
                 {'key': 'practice_10', 'title': 'Practice habit', 'description': 'Finish 10 practice sets.', 'icon': 'practice', 'target': 10, 'progress': 4, 'earned': false, 'earned_at': null},
               ]});
+        case '/api/v1/family/weekly':
+          return json({'children': [
+            {'id': 'K1', 'name': 'Abel K', 'period_start': '2026-12-14', 'period_end': '2026-12-20',
+             'this_week': {'days_active': 4, 'ai_messages': 12, 'practice_sets': 3, 'exams_finished': 2, 'exam_average_percent': 80, 'lessons_completed': 0},
+             'last_week': {'days_active': 2, 'ai_messages': 15, 'practice_sets': 3, 'exams_finished': 0, 'exam_average_percent': null, 'lessons_completed': 0},
+             'activity': [for (var i = 0; i < 7; i++) {'date': '2026-12-${14 + i}', 'ai_messages': i % 3, 'practice_sets': 0, 'exams': 0}],
+             'streak': 3, 'active_today': true, 'strongest': null, 'needs_practice': null,
+             'homework': [{'class_name': 'Grade 3', 'title': 'Grade 3 Maths quiz', 'due_at': null, 'status': 'done', 'best_percent': 90, 'late': false}],
+             'waiting': {'class_requests': classAllowed ? 0 : 1, 'lesson_approvals': 1}},
+          ]});
+        case '/api/v1/classes/guardian-requests':
+          return json(classAllowed ? [] : [{'membership_id': 'M1', 'child': 'Abel K', 'class_name': 'Grade 3', 'teacher': 'Ato Kebede', 'grade_subject': null, 'asked_at': '2026-12-20T08:00:00+00:00'}]);
+        case '/api/v1/classes/memberships/M1/guardian':
+          classAllowed = true;
+          return json({'status': 'active'});
         case '/api/v1/classes/join':
           final code = (jsonDecode(req.body) as Map)['code'];
           if (code != 'ABC234') return json({'detail': 'No open class has this code. Please check it with your teacher.'}, 404);
@@ -163,6 +180,7 @@ void main() {
     }
     noticeRead = false;
     joinedClass = false;
+    classAllowed = false;
   });
 
   test('login uses the mobile client, stores the token and sends it as Bearer', () async {
@@ -604,5 +622,30 @@ void main() {
     expect(find.text('Done · 75%'), findsOneWidget);
     expect(find.text('Do all questions.'), findsOneWidget);
     expect(find.text('Not yet'), findsOneWidget);
+  });
+
+  testWidgets('parents see this week next to last week, homework, and can allow a class', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FamilyWeek())))));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Abel K'), findsOneWidget);
+    expect(find.bySemanticsLabel('Days active: 4, 2 more than last week'), findsOneWidget);
+    expect(find.bySemanticsLabel('AI tutor messages: 12, 3 fewer than last week'), findsOneWidget);
+    expect(find.bySemanticsLabel('Practice sets: 3, same as last week'), findsOneWidget);
+    expect(find.bySemanticsLabel('3-day streak'), findsOneWidget);
+    expect(find.text('Average quiz score: 80%'), findsOneWidget);
+    expect(find.text('Grade 3 Maths quiz · Grade 3'), findsOneWidget);
+    expect(find.text('90%'), findsOneWidget);
+    expect(find.text('1 tutor lesson(s) waiting for your approval'), findsOneWidget);
+    expect(find.text('Abel K wants to join “Grade 3” by Ato Kebede.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('allow-M1')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/classes/memberships/M1/guardian').body), {'decision': 'allow'});
+    expect(find.text('Abel K wants to join “Grade 3” by Ato Kebede.'), findsNothing);
+    semantics.dispose();
   });
 }

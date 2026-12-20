@@ -8,6 +8,7 @@ import '../photo.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'notices.dart';
+import 'family_week.dart';
 import 'progress.dart';
 import 'tutors.dart';
 
@@ -91,6 +92,10 @@ class FamilyScreen extends StatelessWidget {
         builder: (context, kids, reload) => kids.isEmpty
             ? const Center(child: Empty('No children yet', 'Add a child on the Lisan website (Family → Add a child).', icon: Icons.family_restroom))
             : ListView(padding: const EdgeInsets.all(16), children: [
+                const FamilyWeek(),
+                const SizedBox(height: 8),
+                const H('Children', size: 18),
+                const SizedBox(height: 8),
                 for (final c in kids)
                   Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChildScreen(child: c as Map<String, dynamic>))),

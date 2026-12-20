@@ -177,3 +177,46 @@ def test_overview_days_are_utc_days_counted_in_the_database():
     assert msgs[str(today - timedelta(days=1))] == 2 and msgs[str(today)] == 1
     active = {p["date"]: p["value"] for p in o["active_learners_by_day"]}
     assert active[str(today - timedelta(days=1))] == 1 and active[str(today)] == 1  # one person, counted once per day
+
+
+def test_parent_weekly_compares_with_last_week_and_shows_homework_and_waiting_items():
+    from datetime import timedelta
+
+    from app.core.db import SessionLocal
+    from app.models.ai import AIConversation, AIMessage
+    from app.models.base import utcnow
+    from tests.test_family import child_login, create_child, parent_client
+
+    mum = parent_client()
+    kid = create_child(mum)
+    now = utcnow()
+    with SessionLocal() as db:
+        conv = AIConversation(user_id=kid["id"], title="t")
+        db.add(conv)
+        db.flush()
+        for d in (0, 1, 2):  # this week: 3 days, 3 messages
+            db.add(AIMessage(conversation_id=conv.id, role="user", content="x", created_at=now - timedelta(days=d)))
+        for d in (8, 9):  # the week before: 2 days
+            db.add(AIMessage(conversation_id=conv.id, role="user", content="x", created_at=now - timedelta(days=d)))
+        db.commit()
+    # The child asks to join a class: the parent sees it waiting.
+    t = user("teach@example.com", "school_teacher")
+    c = t.post("/api/v1/classes", json={"name": "Grade 3"}, headers=csrf(t)).json()
+    k = child_login()
+    k.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(k))
+    w = mum.get("/api/v1/family/weekly").json()["children"]
+    assert len(w) == 1
+    ch = w[0]
+    assert ch["this_week"]["ai_messages"] == 3 and ch["this_week"]["days_active"] == 3
+    assert ch["last_week"]["ai_messages"] == 2 and ch["last_week"]["days_active"] == 2
+    assert ch["streak"] == 3 and ch["active_today"] is True and len(ch["activity"]) == 7
+    assert ch["waiting"] == {"class_requests": 1, "lesson_approvals": 0}
+    # Once allowed, the class homework shows with the child's status.
+    req = mum.get("/api/v1/classes/guardian-requests").json()[0]
+    mum.post(f"/api/v1/classes/memberships/{req['membership_id']}/guardian", json={"decision": "allow"}, headers=csrf(mum))
+    w = mum.get("/api/v1/family/weekly").json()["children"][0]
+    assert w["waiting"]["class_requests"] == 0 and w["homework"] == []
+    # Only parents, and only their own children.
+    assert k.get("/api/v1/family/weekly").status_code == 403
+    other = parent_client("dad@example.com")
+    assert other.get("/api/v1/family/weekly").json() == {"children": []}

@@ -34,7 +34,7 @@ const used = new Map()
 let problems = 0
 // Fully translated screens: the English given to the shared widgets that translate their own text
 // (H, Muted, Pill, Empty, ErrorBox, toast in ui.dart) must be in the dictionary too.
-const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart", "screens/school.dart", "screens/exams.dart", "screens/tutors.dart", "screens/progress.dart", "screens/competitions.dart", "screens/siltigna.dart", "screens/listening.dart", "screens/notices.dart", "screens/classes.dart", "photo.dart", "pronunciation.dart"]
+const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart", "screens/school.dart", "screens/exams.dart", "screens/tutors.dart", "screens/progress.dart", "screens/competitions.dart", "screens/siltigna.dart", "screens/listening.dart", "screens/notices.dart", "screens/classes.dart", "screens/family_week.dart", "photo.dart", "pronunciation.dart"]
 const STR = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`
 const WIDGET_TEXT = [new RegExp(String.raw`\b(?:H|Muted|Pill|ErrorBox)\(\s*` + STR, "g"), new RegExp(String.raw`\bEmpty\(\s*` + STR + String.raw`\s*,\s*` + STR, "g"), new RegExp(String.raw`\btoast\(\s*\w+\s*,\s*` + STR, "g")]
 for (const f of files) {

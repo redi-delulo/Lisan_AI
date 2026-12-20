@@ -338,3 +338,50 @@ def resend_guardian_invite(body: GuardianInviteIn, request: Request, ctx: AuthCo
     audit.record(db, "family.guardian_invite_sent", actor_user_id=user.id, target_type="user", target_id=user.id, request=request)
     db.commit()
     return {"message": "We sent the invitation. Ask your parent or guardian to check their email."}
+
+
+# --- This week (parents' weekly report in the app) ---------------------------------------------------
+@router.get("/weekly")
+def weekly(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    """Each linked child's last 7 days next to the 7 days before, their streak, class homework,
+    and anything waiting for the parent (class requests, lesson approvals)."""
+    from app.api.classes import _homework, _result
+    from app.models.classroom import ClassMember, Classroom
+    from app.models.marketplace import Booking
+    from app.reports.achievements import achievements
+    from app.reports.learner import learner_report
+
+    children = []
+    links = db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.status == "active"))
+    for link in links:
+        child = db.get(User, link.child_user_id)
+        if child is None or not child.is_active:
+            continue
+        now, before = learner_report(db, child.id, 7), learner_report(db, child.id, 7, before_days=7)
+        a = achievements(db, child.id)
+
+        def nums(r):  # noqa: ANN001, ANN202
+            return {"days_active": r.days_active, "ai_messages": r.ai_messages, "practice_sets": r.practice_sets,
+                    "exams_finished": r.exams_finished, "exam_average_percent": r.exam_average_percent, "lessons_completed": r.lessons_completed}
+
+        homework = []
+        for m in db.scalars(select(ClassMember).where(ClassMember.student_id == child.id, ClassMember.status == "active")):
+            c = db.get(Classroom, m.class_id)
+            if c is None or c.status != "active":
+                continue
+            for h in _homework(db, c.id)[:10]:
+                r = _result(db, h, child.id)
+                homework.append({"class_name": c.name, "title": h.title, "due_at": as_utc(h.due_at).isoformat() if h.due_at else None,
+                                 "status": r["status"], "best_percent": r["best_percent"], "late": r["late"]})
+        waiting_classes = db.scalars(select(ClassMember.id).where(ClassMember.student_id == child.id, ClassMember.status == "pending_guardian")).all()
+        waiting_lessons = db.scalars(select(Booking.id).where(Booking.student_user_id == child.id, Booking.status == "pending_guardian")).all()
+        children.append({
+            "id": child.id, "name": child.profile.full_name if child.profile else "",
+            "period_start": now.period_start.isoformat(), "period_end": now.period_end.isoformat(),
+            "this_week": nums(now), "last_week": nums(before), "activity": [d.model_dump(mode="json") for d in now.activity],
+            "streak": a.current_streak, "active_today": a.active_today,
+            "strongest": now.strongest, "needs_practice": now.needs_practice,
+            "homework": homework, "waiting": {"class_requests": len(waiting_classes), "lesson_approvals": len(waiting_lessons)},
+        })
+    db.commit()  # badges seen for the first time are recorded
+    return {"children": children}

@@ -127,6 +127,17 @@ export const amM: Record<string, string> = {
   "Removed from offline.": "ከመስመር ውጪ ዝርዝር ተወግዷል።",
   "Reminders show in Notices and, if you choose, by email.": "ማስታወሻዎች በማሳወቂያዎች ውስጥ ይታያሉ፤ ከፈለጉም በኢሜይል ይላካሉ።",
   "Homework from your teacher": "ከአስተማሪዎ የተሰጠ የቤት ሥራ",
+  "{n}-day streak": "የ{n} ቀን ተከታታይነት",
+  "Active on {n} of 7 days": "ከ7 ቀናት {n} ቀን ንቁ",
+  "Days active": "ንቁ ቀናት",
+  "Average quiz score: {n}%": "አማካይ የፈተና ውጤት፦ {n}%",
+  "Needs practice: {subject}": "ልምምድ ያስፈልገዋል፦ {subject}",
+  "{n} tutor lesson(s) waiting for your approval": "{n} የአስጠኚ ትምህርት(ቶች) ፈቃድዎን እየጠበቁ ነው",
+  "same as last week": "ካለፈው ሳምንት ጋር እኩል",
+  "{n} more than last week": "ካለፈው ሳምንት {n} ይበልጣል",
+  "{n} fewer than last week": "ካለፈው ሳምንት {n} ያንሳል",
+  "This week": "በዚህ ሳምንት",
+  "Children": "ልጆች",
 }
 
 export const arM: Record<string, string> = {
@@ -252,4 +263,15 @@ export const arM: Record<string, string> = {
   "Removed from offline.": "أُزيل من المحفوظات دون إنترنت.",
   "Reminders show in Notices and, if you choose, by email.": "تظهر التذكيرات في الإشعارات، وبالبريد الإلكتروني إن اخترت ذلك.",
   "Homework from your teacher": "واجبات من معلمك",
+  "{n}-day streak": "سلسلة {n} يوم",
+  "Active on {n} of 7 days": "نشط في {n} من 7 أيام",
+  "Days active": "أيام النشاط",
+  "Average quiz score: {n}%": "متوسط درجة الاختبارات: {n}%",
+  "Needs practice: {subject}": "يحتاج إلى تمرين: {subject}",
+  "{n} tutor lesson(s) waiting for your approval": "{n} درس(دروس) مع مدرّس بانتظار موافقتك",
+  "same as last week": "مثل الأسبوع الماضي",
+  "{n} more than last week": "أكثر بـ {n} من الأسبوع الماضي",
+  "{n} fewer than last week": "أقل بـ {n} من الأسبوع الماضي",
+  "This week": "هذا الأسبوع",
+  "Children": "الأطفال",
 }

@@ -50,20 +50,22 @@ class LearnerReport(BaseModel):
     activity: list[DayActivity]
 
 
-def learner_report(db: Session, user_id: str, days: int = 7) -> LearnerReport:
-    end_day = utcnow().date()
+def learner_report(db: Session, user_id: str, days: int = 7, before_days: int = 0) -> LearnerReport:
+    """The last `days` days (UTC), ending today — or ending `before_days` days ago (e.g. 7 = the week before)."""
+    end_day = utcnow().date() - timedelta(days=before_days)
     start_day = end_day - timedelta(days=days - 1)
     since = datetime.combine(start_day, time.min, tzinfo=timezone.utc)
+    until = datetime.combine(end_day + timedelta(days=1), time.min, tzinfo=timezone.utc)
     per_day: dict[date, list[int]] = defaultdict(lambda: [0, 0, 0])
 
     msgs = db.scalars(select(AIMessage.created_at).join(AIConversation, AIConversation.id == AIMessage.conversation_id)
-                      .where(AIConversation.user_id == user_id, AIMessage.role == "user", AIMessage.created_at >= since)).all()
+                      .where(AIConversation.user_id == user_id, AIMessage.role == "user", AIMessage.created_at >= since, AIMessage.created_at < until)).all()
     for t in msgs:
         per_day[as_utc(t).date()][0] += 1
-    practice = db.scalars(select(AIPracticeItem).where(AIPracticeItem.user_id == user_id, AIPracticeItem.created_at >= since)).all()
+    practice = db.scalars(select(AIPracticeItem).where(AIPracticeItem.user_id == user_id, AIPracticeItem.created_at >= since, AIPracticeItem.created_at < until)).all()
     for p in practice:
         per_day[as_utc(p.created_at).date()][1] += 1
-    attempts = db.scalars(select(Attempt).where(Attempt.user_id == user_id, Attempt.status != "in_progress", Attempt.submitted_at >= since)).all()
+    attempts = db.scalars(select(Attempt).where(Attempt.user_id == user_id, Attempt.status != "in_progress", Attempt.submitted_at >= since, Attempt.submitted_at < until)).all()
     by_subject: dict[str, list[int]] = defaultdict(list)
     for a in attempts:
         per_day[as_utc(a.submitted_at).date()][2] += 1  # type: ignore[arg-type]
@@ -79,7 +81,7 @@ def learner_report(db: Session, user_id: str, days: int = 7) -> LearnerReport:
     subjects.sort(key=lambda s: -s.average_percent)
     all_pcts = [p for v in by_subject.values() for p in v]
     checked = [p for p in practice if p.is_correct is not None]
-    lessons = db.scalars(select(Booking.id).where(Booking.student_user_id == user_id, Booking.status == "completed", Booking.end_at >= since)).all()
+    lessons = db.scalars(select(Booking.id).where(Booking.student_user_id == user_id, Booking.status == "completed", Booking.end_at >= since, Booking.end_at < until)).all()
     u = db.get(User, user_id)
     activity = [DayActivity(date=start_day + timedelta(days=i), ai_messages=per_day[start_day + timedelta(days=i)][0],
                             practice_sets=per_day[start_day + timedelta(days=i)][1], exams=per_day[start_day + timedelta(days=i)][2]) for i in range(days)]
