@@ -19,6 +19,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from app.models.achievement import OfflineStudyDay, UserBadge
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageRecord
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
@@ -68,6 +69,8 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "practice": [{"kind": x.kind, "language": x.language, "your_answer": x.student_answer, "correct": x.is_correct, "at": _iso(x.created_at)}
                      for x in db.scalars(select(AIPracticeItem).where(AIPracticeItem.user_id == user.id))],
         "quiz_attempts": attempts,
+        "badges": [{"badge": b.badge_key, "earned_at": _iso(b.earned_at)} for b in db.scalars(select(UserBadge).where(UserBadge.user_id == user.id))],
+        "offline_study_days": [d.isoformat() for d in db.scalars(select(OfflineStudyDay.day).where(OfflineStudyDay.user_id == user.id))],
         "lessons_as_student": [{"subject": b.subject, "start_at": _iso(b.start_at), "status": b.status, "price": b.price_amount, "note": b.note}
                                for b in db.scalars(select(Booking).where(Booking.student_user_id == user.id))],
         "payments": [{"purpose": x.purpose, "amount": x.amount_cents / 100, "currency": x.currency, "status": x.status, "at": _iso(x.created_at)}
@@ -115,6 +118,8 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(delete(AIMessage).where(AIMessage.conversation_id == conv_id))
     db.execute(delete(AIConversation).where(AIConversation.user_id == user.id))
     db.execute(delete(AIPracticeItem).where(AIPracticeItem.user_id == user.id))
+    db.execute(delete(OfflineStudyDay).where(OfflineStudyDay.user_id == user.id))
+    db.execute(delete(UserBadge).where(UserBadge.user_id == user.id))
     # Cost records stay for provider billing, without the link to the person.
     db.query(AIUsageRecord).filter(AIUsageRecord.user_id == user.id).update({AIUsageRecord.user_id: None}, synchronize_session=False)
     for att_id, in db.execute(select(Attempt.id).where(Attempt.user_id == user.id)):

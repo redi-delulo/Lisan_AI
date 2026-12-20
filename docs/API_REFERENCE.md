@@ -186,6 +186,7 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - `GET /api/v1/admin/moderation/reports?status=open|resolved|dismissed` · `POST /admin/moderation/reports/{id}/resolve` `{decision, note, hide_review}` (moderation:manage)
 - `GET /api/v1/admin/overview?days=7|30|90` (reports:read; `money` only with finance:read)
 - `PATCH /api/v1/me/profile` accepts `weekly_report_email`
+- `POST /api/v1/activity/offline-days` `{days: [YYYY-MM-DD, …]}` (1–31 days) → `{recorded, ignored}`. Days the app was used offline for learning; only today and the 14 days before (learner's time zone) count, once each, for the streak only. 20 calls an hour.
 
 ## Your data
 

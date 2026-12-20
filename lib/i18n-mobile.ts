@@ -117,6 +117,14 @@ export const amM: Record<string, string> = {
   "We list tutors only after checking their identity.": "አስጠኚዎችን የምንዘረዝረው ማንነታቸውን ካረጋገጥን በኋላ ብቻ ነው።",
   "After paying, come back and pull down to refresh.": "ከከፈሉ በኋላ ይመለሱ፤ ለማደስ ወደ ታች ይጎትቱ።",
   "Teach on Lisan (website)": "በሊሳን ያስተምሩ (ድረ ገጽ)", "Help Center (website)": "የእገዛ ማዕከል (ድረ ገጽ)", "Download my data (website)": "መረጃዬን አውርድ (ድረ ገጽ)",
+  "You are offline. Saved lessons, word cards and reports still open.": "ከበይነመረብ ውጪ ነዎት። የተቀመጡ ትምህርቶች፣ የቃል ካርዶች እና ሪፖርቶች አሁንም ይከፈታሉ።",
+  "Saved for offline": "ከመስመር ውጪ እንዲከፈት ተቀምጧል",
+  "These open without internet.": "እነዚህ ያለ በይነመረብ ይከፈታሉ።",
+  "Saved {date}": "የተቀመጠው {date}",
+  "Save for offline": "ከመስመር ውጪ እንዲከፈት አስቀምጥ",
+  "Saved for offline — tap to remove": "ከመስመር ውጪ እንዲከፈት ተቀምጧል — ለማስወገድ ይንኩ",
+  "Saved. This chapter opens without internet.": "ተቀምጧል። ይህ ምዕራፍ ያለ በይነመረብ ይከፈታል።",
+  "Removed from offline.": "ከመስመር ውጪ ዝርዝር ተወግዷል።",
 }
 
 export const arM: Record<string, string> = {
@@ -232,4 +240,12 @@ export const arM: Record<string, string> = {
   "We list tutors only after checking their identity.": "لا نعرض المدرّسين إلا بعد التحقق من هويتهم.",
   "After paying, come back and pull down to refresh.": "بعد الدفع، عُد واسحب للأسفل للتحديث.",
   "Teach on Lisan (website)": "درّس على لسان (الموقع)", "Help Center (website)": "مركز المساعدة (الموقع)", "Download my data (website)": "تنزيل بياناتي (الموقع)",
+  "You are offline. Saved lessons, word cards and reports still open.": "أنت غير متصل بالإنترنت. ما زالت الدروس المحفوظة وبطاقات الكلمات والتقارير تُفتح.",
+  "Saved for offline": "محفوظ للاستخدام دون إنترنت",
+  "These open without internet.": "تُفتح هذه دون إنترنت.",
+  "Saved {date}": "حُفظ في {date}",
+  "Save for offline": "احفظ للاستخدام دون إنترنت",
+  "Saved for offline — tap to remove": "محفوظ للاستخدام دون إنترنت — اضغط للإزالة",
+  "Saved. This chapter opens without internet.": "تم الحفظ. سيُفتح هذا الفصل دون إنترنت.",
+  "Removed from offline.": "أُزيل من المحفوظات دون إنترنت.",
 }

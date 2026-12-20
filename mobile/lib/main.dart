@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'offline.dart';
 import 'screens/auth.dart';
 import 'screens/home.dart';
 import 'screens/learn.dart';
@@ -38,11 +39,13 @@ class LisanApp extends StatelessWidget {
         locale: Locale(Lang.instance.code),
         supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) =>
+            OfflineFrame(child: child ?? const SizedBox.shrink()),
         home: s.loading
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : s.user == null
-                ? const WelcomeScreen()
-                : Shell(initialTab: _lastTab, onTab: (i) => _lastTab = i),
+            ? const WelcomeScreen()
+            : Shell(initialTab: _lastTab, onTab: (i) => _lastTab = i),
       ),
     );
   }
@@ -65,22 +68,133 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [HomeScreen(onOpenTab: _go), const LearnScreen(), const SchoolScreen(), const TutorsScreen(), const ProfileScreen()];
+    final pages = [
+      HomeScreen(onOpenTab: _go),
+      const LearnScreen(),
+      const SchoolScreen(),
+      const TutorsScreen(),
+      const ProfileScreen(),
+    ];
     return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
+      body: Column(
+        children: [
+          Expanded(
+            child: IndexedStack(index: _tab, children: pages),
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: _go,
         backgroundColor: Colors.white,
         indicatorColor: Brand.orange.withValues(alpha: 0.15),
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: tr('Home')),
-          NavigationDestination(icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: tr('AI Tutor')),
-          NavigationDestination(icon: const Icon(Icons.school_outlined), selectedIcon: const Icon(Icons.school), label: tr('School')),
-          NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: tr('Tutors')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: tr('Profile')),
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: tr('Home'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.chat_bubble_outline),
+            selectedIcon: const Icon(Icons.chat_bubble),
+            label: tr('AI Tutor'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.school_outlined),
+            selectedIcon: const Icon(Icons.school),
+            label: tr('School'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.people_outline),
+            selectedIcon: const Icon(Icons.people),
+            label: tr('Tutors'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: tr('Profile'),
+          ),
         ],
       ),
     );
   }
+}
+
+/// Puts the offline banner above every screen (the main tabs and pages opened from them).
+class OfflineFrame extends StatelessWidget {
+  const OfflineFrame({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: OfflineStore.instance.offline,
+    builder: (context, off, _) => !off
+        ? child
+        : Column(
+            children: [
+              const OfflineBanner(),
+              // The banner already covers the status bar area.
+              Expanded(
+                child: Semantics(
+                  // Keeps a page's own barrier from hiding the banner from screen readers.
+                  container: true,
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: child,
+                  ),
+                ),
+              ),
+            ],
+          ),
+  );
+}
+
+/// Shown while the phone cannot reach Lisan: saved lessons, word cards and reports keep working.
+class OfflineBanner extends StatelessWidget {
+  const OfflineBanner({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: OfflineStore.instance.offline,
+    builder: (context, off, _) => !off
+        ? const SizedBox.shrink()
+        : Semantics(
+            container: true,
+            liveRegion:
+                true, // screen readers announce it when the connection drops
+            child: Material(
+              key: const Key('offline-banner'),
+              color: const Color(0xFFFFF4E5),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.cloud_off,
+                        size: 18,
+                        color: Color(0xFFC2410C),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            'You are offline. Saved lessons, word cards and reports still open.',
+                          ),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+  );
 }

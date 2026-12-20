@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
+import '../offline.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -112,7 +113,12 @@ class _EntryList extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Loader<List<dynamic>>(
-      load: () async => await api.get(path) as List<dynamic>,
+      load: () async {
+        final list = await api.get(path) as List<dynamic>;
+        // Word cards and proverbs studied from the saved copy count as a learning day (sent when back online).
+        if (OfflineStore.instance.offline.value && list.isNotEmpty) await OfflineStore.instance.studiedOfflineToday();
+        return list;
+      },
       builder: (context, list, reload) => list.isEmpty
           ? Center(child: Empty(empty, 'Reviewers publish entries after checking them and confirming permission from the source.', icon: Icons.menu_book_outlined))
           : RefreshIndicator(onRefresh: () async => reload(), child: ListView(padding: const EdgeInsets.all(16), children: [

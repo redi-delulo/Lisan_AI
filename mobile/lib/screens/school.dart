@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../i18n.dart';
+import '../offline.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'exams.dart';
@@ -20,8 +21,9 @@ class SchoolScreen extends StatelessWidget {
       ]),
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/school/grades') as List<dynamic>,
-        builder: (context, grades, _) => GridView.builder(
-          padding: const EdgeInsets.all(16),
+        builder: (context, grades, _) => CustomScrollView(slivers: [
+          const SliverToBoxAdapter(child: SavedForOffline()),
+          SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.95),
           itemCount: grades.length,
           itemBuilder: (context, i) {
@@ -38,10 +40,44 @@ class SchoolScreen extends StatelessWidget {
               ]),
             );
           },
-        ),
+          )),
+        ]),
       ),
     );
   }
+}
+
+/// Chapters saved with "Save for offline". They open without internet.
+class SavedForOffline extends StatelessWidget {
+  const SavedForOffline({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: OfflineStore.instance,
+        builder: (context, _) => FutureBuilder(
+          future: OfflineStore.instance.pinned(),
+          builder: (context, snap) {
+            final items = snap.data ?? const [];
+            if (items.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [const Icon(Icons.download_done, color: Brand.green), const SizedBox(width: 8), H('Saved for offline', size: 16)]),
+                const SizedBox(height: 4),
+                const Muted('These open without internet.', size: 12),
+                for (final it in items)
+                  ListTile(
+                    key: Key('saved-${it.key}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: Text(it.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(tr('Saved {date}', {'date': when(it.savedAt.toUtc().toIso8601String())})),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChapterScreen(id: it.key.split('/').last))),
+                  ),
+              ])),
+            );
+          },
+        ),
+      );
 }
 
 class GradeScreen extends StatelessWidget {
@@ -160,6 +196,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: Text('${ch['number']}. ${ch['title']}'),
+            actions: [_SaveToggle(path: '/school/chapters/${widget.id}', title: '${ch['number']}. ${ch['title']}')],
             bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Ask the AI')), Tab(text: tr('Lessons')), Tab(text: tr('Read the textbook'))]),
           ),
           body: TabBarView(children: [
@@ -202,6 +239,38 @@ class _ChapterScreenState extends State<ChapterScreen> {
       ),
     );
   }
+}
+
+/// "Save for offline" on a chapter: keeps its lessons and textbook pages on the phone.
+class _SaveToggle extends StatefulWidget {
+  const _SaveToggle({required this.path, required this.title});
+  final String path;
+  final String title;
+  @override
+  State<_SaveToggle> createState() => _SaveToggleState();
+}
+
+class _SaveToggleState extends State<_SaveToggle> {
+  bool _saved = false;
+  @override
+  void initState() {
+    super.initState();
+    OfflineStore.instance.isPinned(widget.path).then((v) => mounted ? setState(() => _saved = v) : null);
+    // Reading a saved chapter without internet still counts as a learning day (sent later).
+    if (OfflineStore.instance.offline.value) OfflineStore.instance.studiedOfflineToday();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        key: const Key('save-offline'),
+        tooltip: _saved ? tr('Saved for offline — tap to remove') : tr('Save for offline'),
+        icon: Icon(_saved ? Icons.download_done : Icons.download_for_offline_outlined, color: _saved ? Brand.green : Brand.navy),
+        onPressed: () async {
+          await OfflineStore.instance.setPinned(widget.path, !_saved, title: widget.title);
+          setState(() => _saved = !_saved);
+          if (context.mounted) toast(context, _saved ? 'Saved. This chapter opens without internet.' : 'Removed from offline.');
+        },
+      );
 }
 
 class _AnswerView extends StatelessWidget {

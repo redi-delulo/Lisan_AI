@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'i18n.dart';
+import 'offline.dart';
 
 /// Set at build time: flutter build apk --dart-define=API_BASE_URL=https://api.example.com
 const String apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
@@ -66,8 +67,10 @@ class Api {
     try {
       res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 60)));
     } catch (_) {
+      OfflineStore.instance.offline.value = true;
       throw ApiError(0, tr('Could not reach Lisan. Check your internet connection and try again.'));
     }
+    OfflineStore.instance.offline.value = false;
     final text = utf8.decode(res.bodyBytes);
     final data = text.isEmpty ? null : jsonDecode(text);
     if (res.statusCode >= 400) {
@@ -78,7 +81,21 @@ class Api {
     return data;
   }
 
-  Future<dynamic> get(String path) => request('GET', path);
+  /// GET. Learning pages are saved on the phone; without internet the saved copy is returned instead.
+  Future<dynamic> get(String path) async {
+    final keep = OfflineStore.cacheable(path);
+    try {
+      final data = await request('GET', path);
+      if (keep) await OfflineStore.instance.put(path, data);
+      return data;
+    } on ApiError catch (e) {
+      if (e.status == 0 && keep) {
+        final saved = await OfflineStore.instance.get(path);
+        if (saved != null) return saved.data;
+      }
+      rethrow;
+    }
+  }
   Future<dynamic> delete(String path) => request('DELETE', path);
 
   /// Upload a file as multipart field "file" (PUT), e.g. a profile photo.

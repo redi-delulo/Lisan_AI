@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc20 — Offline learning in the app (2026-12-19)
+
+- The app keeps a copy of learning pages it has opened: grades, subjects, textbooks, chapters, Siltigna guide, word cards and proverbs, reports, streak and badges, plan, competitions. Without internet these open from the saved copy; pages never opened say there is no internet. Payments, tutors, chat and admin are never saved.
+- "Save for offline" on a chapter keeps it even when old copies are tidied (up to 150 others are kept). Saved chapters are listed on the School tab.
+- An offline banner shows on every screen while the phone cannot reach Lisan (read out by screen readers).
+- Days studied offline are sent when the phone is online again (`POST /activity/offline-days`, last 14 days only, once per day) and count for the learning streak only, not other badges or reports. Included in "Download my data" and removed when an account is deleted.
+- Saved copies are private: removed on sign-out, or when another person signs in on the phone.
+- The website stays online-only.
+- Tests: backend 176 passed (SQLite and PostgreSQL), app 20/20, app-in-browser offline test 5/5.
+
 ## 1.0.0-rc19 — Quality pass: accessibility, speed, security (2026-12-15)
 
 - Accessibility: 0 axe violations (WCAG 2.1 AA) on 21 pages in 3 languages and 2 screen sizes, and on all admin pages. Darker text colours for contrast, skip-to-content link, stronger focus outline, keyboard-reachable wide tables, labelled streak dots.

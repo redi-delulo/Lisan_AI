@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/i18n.dart';
 import 'package:lisan_ai/main.dart';
+import 'package:lisan_ai/offline.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
@@ -72,14 +74,38 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
         case '/api/v1/siltigna/guide':
           return json({'facts': ['Siltigna has 5 short and 5 long vowels.'], 'vowel_orders': [{'order': '4th (a)', 'example_letter': 'ላ', 'reads_as': 'aa (long)', 'examples': [['ጋራሽ', 'gaaraaš', 'your (f.) house']]}],
               'attribution': {'text': 'Adapted from Wikipedia', 'url': 'https://en.wikipedia.org/wiki/Silt%CA%BCe_language', 'license': 'CC BY-SA 4.0'}});
+        case '/api/v1/activity/offline-days':
+          final days = (jsonDecode(req.body)['days'] as List);
+          return json({'recorded': days.length, 'ignored': 0});
+        case '/api/v1/school/chapters/CH1':
+          return json({'id': 'CH1', 'title': 'Fractions', 'number': 3, 'pages': [], 'sections': []});
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
       return json({'detail': 'not found'}, 404);
     });
 
+/// The fake backend, with a switch to cut the internet.
+class Line {
+  bool down = false;
+}
+
+MockClient switchable(Line line, List<http.Request> seen) {
+  final up = fakeBackend(seen);
+  return MockClient((req) async {
+    if (line.down) throw const SocketException('no internet');
+    final copy = http.Request(req.method, req.url)
+      ..headers.addAll(req.headers)
+      ..bodyBytes = req.bodyBytes;
+    return http.Response.fromStream(await up.send(copy));
+  });
+}
+
 void main() {
   setUp(() {
+    final dir = Directory.systemTemp.createTempSync('lisan_offline_test');
+    OfflineStore.folder = () async => dir;
+    OfflineStore.instance.resetForTest();
     FlutterSecureStorage.setMockInitialValues({});
     Lang.instance.reset();
     (user['profile'] as Map).remove('preferred_language');
@@ -323,5 +349,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('سلسلة 3 أيام'), findsWidgets); // badge title from the server, translated
     expect(find.text('الشارات · 1 من 2'), findsOneWidget);
+  });
+
+  group('Offline learning', () {
+    test('a saved chapter opens without internet; other pages still say there is no internet', () async {
+      final line = Line();
+      final api = Api(client: switchable(line, []));
+      await api.login('sara@example.com', 'right-password');
+      final online = await api.get('/school/chapters/CH1');
+      line.down = true;
+      expect(await api.get('/school/chapters/CH1'), online);
+      expect(OfflineStore.instance.offline.value, isTrue);
+      await expectLater(api.get('/ai/status'), throwsA(isA<ApiError>().having((e) => e.status, 'status', 0)));
+      // Payments and tutor pages are never saved.
+      expect(OfflineStore.cacheable('/payments/history'), isFalse);
+      expect(OfflineStore.cacheable('/marketplace/tutors'), isFalse);
+      line.down = false;
+      await api.get('/school/chapters/CH1');
+      expect(OfflineStore.instance.offline.value, isFalse);
+    });
+
+    test('pinned chapters stay when the store is tidied and show in the saved list', () async {
+      final store = OfflineStore.instance;
+      await store.put('/school/chapters/KEEP', {'id': 'KEEP'});
+      await store.setPinned('/school/chapters/KEEP', true, title: 'Chapter to keep');
+      for (var i = 0; i < OfflineStore.maxUnpinned + 5; i++) {
+        await store.put('/school/chapters/c$i', {'id': i});
+      }
+      expect(await store.get('/school/chapters/c0'), isNull); // oldest unpinned copy removed
+      expect((await store.get('/school/chapters/KEEP'))!.data, {'id': 'KEEP'});
+      final list = await store.pinned();
+      expect(list.map((p) => p.title), ['Chapter to keep']);
+      await store.setPinned('/school/chapters/KEEP', false);
+      expect(await store.pinned(), isEmpty);
+    });
+
+    test('days studied offline are sent once when back online, then cleared', () async {
+      final seen = <http.Request>[];
+      final line = Line()..down = true;
+      final session = Session(Api(client: switchable(line, seen)));
+      line.down = false;
+      await session.login('sara@example.com', 'right-password');
+      await OfflineStore.instance.studiedOfflineToday();
+      await OfflineStore.instance.studiedOfflineToday(); // same day counts once
+      line.down = true;
+      await session.syncOffline(); // still offline: kept
+      expect(await OfflineStore.instance.pendingDays(), hasLength(1));
+      line.down = false;
+      await session.syncOffline();
+      final sent = seen.where((r) => r.url.path == '/api/v1/activity/offline-days').toList();
+      expect(sent, hasLength(1));
+      expect((jsonDecode(sent.single.body)['days'] as List), hasLength(1));
+      expect(await OfflineStore.instance.pendingDays(), isEmpty);
+    });
+
+    test('signing out, or another person signing in, removes saved copies', () async {
+      final session = Session(Api(client: fakeBackend([])));
+      await session.login('sara@example.com', 'right-password');
+      await session.api.get('/school/chapters/CH1');
+      expect(await OfflineStore.instance.get('/school/chapters/CH1'), isNotNull);
+      await OfflineStore.instance.setOwner('someone-else');
+      expect(await OfflineStore.instance.get('/school/chapters/CH1'), isNull);
+      await session.api.get('/school/chapters/CH1');
+      await session.logout();
+      expect(await OfflineStore.instance.get('/school/chapters/CH1'), isNull);
+    });
+
+    testWidgets('the offline banner shows while the phone is offline', (tester) async {
+      final session = Session(Api(client: fakeBackend([])));
+      await session.start();
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('offline-banner')), findsNothing);
+      OfflineStore.instance.offline.value = true;
+      await tester.pump();
+      expect(find.text('You are offline. Saved lessons, word cards and reports still open.'), findsOneWidget);
+      OfflineStore.instance.offline.value = false;
+      await tester.pump();
+      expect(find.byKey(const Key('offline-banner')), findsNothing);
+    });
   });
 }

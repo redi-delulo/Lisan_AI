@@ -2,6 +2,7 @@
 
 - GET  /reports/me                      a learner's own progress report
 - GET  /achievements/me                 streak and badges (badges are recorded when first seen)
+- POST /activity/offline-days           days the app was used offline for learning (count for the streak)
 - POST /moderation/reports              anyone signed in reports a tutor, review or AI answer
 - GET  /admin/moderation/reports        moderators' queue; POST …/{id}/resolve
 - GET  /admin/overview                  platform statistics (money only with finance:read)
@@ -51,6 +52,35 @@ def my_achievements(ctx: AuthContext = Depends(current_auth), db: Session = Depe
     result = achievements(db, ctx.user.id)
     db.commit()
     return result
+
+
+# --- Days studied offline in the app ---------------------------------------------------------------------
+OFFLINE_DAYS_BACK = 14  # older days are ignored: the app sends them as soon as it is online again
+
+
+class OfflineDaysIn(StrictModel):
+    days: list[date] = Field(min_length=1, max_length=31)
+
+
+@router.post("/activity/offline-days")
+def offline_days(body: OfflineDaysIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    """Record days the learner studied saved lessons or word cards without internet.
+
+    Only the learner's own recent days count (today and the 14 days before, in their time zone); each day once.
+    These days keep the streak going; they do not count for other badges or for reports.
+    """
+    from app.models.achievement import OfflineStudyDay
+    from app.reports.achievements import _zone
+
+    if not limiter.hit(f"offline-days:{ctx.user.id}", 20, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests. Please try again later.")
+    today = utcnow().astimezone(_zone(db, ctx.user.id)).date()
+    wanted = {d for d in body.days if today - timedelta(days=OFFLINE_DAYS_BACK) <= d <= today}
+    have = set(db.scalars(select(OfflineStudyDay.day).where(OfflineStudyDay.user_id == ctx.user.id, OfflineStudyDay.day.in_(wanted)))) if wanted else set()
+    for d in sorted(wanted - have):
+        db.add(OfflineStudyDay(user_id=ctx.user.id, day=d))
+    db.commit()
+    return {"recorded": len(wanted - have), "ignored": len(set(body.days)) - len(wanted)}
 
 
 # --- Safety reports ---------------------------------------------------------------------------------

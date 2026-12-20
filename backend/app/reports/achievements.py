@@ -1,13 +1,14 @@
 """Learning streaks and badges, counted only from real activity.
 
 An active day is a day (in the learner's own time zone) with at least one of: a message to the AI tutor,
-a practice set, a finished exam, or a completed lesson with a tutor. The streak stays alive until the end of
+a practice set, a finished exam, a completed lesson with a tutor, or studying saved lessons or word cards in
+the app without internet (sent by the app when it is back online). The streak stays alive until the end of
 the day after the last active day, so a learner who has not practised yet today still sees yesterday's streak.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel
@@ -15,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.achievement import UserBadge
+from app.models.achievement import OfflineStudyDay, UserBadge
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt
@@ -107,6 +108,11 @@ def achievements(db: Session, user_id: str) -> Achievements:
         d = t.astimezone(tz).date()
         if d not in first_on_day or t < first_on_day[d]:
             first_on_day[d] = t
+    # Days studied offline in the app: the learner's own date, counted from the start of that day.
+    for d in db.scalars(select(OfflineStudyDay.day).where(OfflineStudyDay.user_id == user_id)):
+        start = datetime.combine(d, datetime.min.time(), tzinfo=tz).astimezone(timezone.utc)
+        if d not in first_on_day or start < first_on_day[d]:
+            first_on_day[d] = start
     days = sorted(first_on_day)
     today = now.astimezone(tz).date()
 

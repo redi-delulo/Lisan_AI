@@ -65,3 +65,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 ## Migration 0011 — moderation
 
 `reports` (reporter, target, reason, details, status, resolution). `profiles.weekly_report_email`. Permissions `reports:read`, `moderation:manage`.
+
+## offline_study_days (migration 0018)
+
+One row per learner per day studied offline in the app (`user_id`, `day` in the learner's time zone, `recorded_at`). Unique per (user_id, day); deleted with the user. Counts for the streak only.

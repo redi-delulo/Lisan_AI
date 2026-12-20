@@ -11,6 +11,7 @@ from tests.test_family import create_child, parent_client
 from tests.test_membership import uid
 from tests.test_reports import take_exam
 from tests.test_exams import published_exam, team
+from tests.conftest import csrf
 from tests.test_school import user
 
 
@@ -106,3 +107,38 @@ def test_parent_sees_only_own_childs_achievements():
 
 def test_requires_sign_in(client):
     assert client.get("/api/v1/achievements/me").status_code == 401
+
+
+def test_offline_study_days_keep_the_streak_once_each_and_only_recent():
+    from datetime import date
+
+    s = user("offline@example.com")
+    me = uid("offline@example.com")
+    with SessionLocal() as db:
+        db.query(Profile).filter(Profile.user_id == me).update({"time_zone": "Africa/Addis_Ababa"})
+        db.commit()
+    today = utcnow().astimezone(__import__("zoneinfo").ZoneInfo("Africa/Addis_Ababa")).date()
+    days = [(today - timedelta(days=n)).isoformat() for n in (0, 1, 2)]
+    r = s.post("/api/v1/activity/offline-days", json={"days": days + [days[0], (today - timedelta(days=30)).isoformat(), (today + timedelta(days=2)).isoformat()]}, headers=csrf(s))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"recorded": 3, "ignored": 2}
+    # Sending the same days again records nothing new.
+    assert s.post("/api/v1/activity/offline-days", json={"days": days}, headers=csrf(s)).json()["recorded"] == 0
+    a = s.get("/api/v1/achievements/me").json()
+    assert a["current_streak"] == 3 and a["active_today"] is True and a["week"][-3:] == [True, True, True]
+    assert badge(a, "streak_3")["earned"] is True
+    # Offline days count only for the streak, not for other badges.
+    assert badge(a, "first_words")["earned"] is False and badge(a, "practice_10")["progress"] == 0
+    # The export includes them; bad input is refused.
+    assert len(s.get("/api/v1/me/export").json()["offline_study_days"]) == 3
+    assert s.post("/api/v1/activity/offline-days", json={"days": []}, headers=csrf(s)).status_code == 422
+    assert s.post("/api/v1/activity/offline-days", json={"days": ["not-a-date"]}, headers=csrf(s)).status_code == 422
+    assert isinstance(date.fromisoformat(days[0]), date)
+
+
+def test_offline_days_need_sign_in():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    assert TestClient(app).post("/api/v1/activity/offline-days", json={"days": ["2026-12-19"]}).status_code == 401

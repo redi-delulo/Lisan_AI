@@ -71,3 +71,7 @@ Before launch, ask one Amharic and one Arabic speaker to read every line in `lib
 
 Content written by people (exam questions, textbooks, lessons) stays in the language it was written in.
 The AI tutor's own answers are not affected: they follow the language chosen in each conversation.
+
+## Offline texts (rc20)
+
+The offline banner, "Save for offline" button, saved list and toasts are in `lib/i18n-mobile.ts` (am and ar). They still need native-speaker review like the rest.
