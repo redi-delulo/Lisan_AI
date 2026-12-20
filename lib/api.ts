@@ -210,6 +210,22 @@ export interface Suggestion {
   created_at: string
 }
 
+// --- Classes ---
+export type GsLabel = { id: string; grade: number; subject: string } | null
+export interface ClassCard { id: string; name: string; status: "active" | "archived"; join_code: string; grade_subject: GsLabel; students: number; waiting: number; homework: number; created_at: string }
+export interface HomeworkBase { id: string; title: string; kind: "assessment" | "chapter_practice"; assessment_id: string | null; chapter_id: string | null; instructions: string; due_at: string | null; created_at: string }
+export interface HomeworkResult { status: "not_started" | "done"; best_percent: number | null; submitted_at: string | null; late: boolean; tries?: number }
+export type HomeworkItem = HomeworkBase & HomeworkResult
+export interface ClassDetail extends ClassCard {
+  students_list: Array<{ student_id: string; name: string; status: "active" | "pending_guardian"; joined_at: string; results?: Record<string, HomeworkResult> }>
+  homework_list: HomeworkBase[]
+}
+export interface MyClasses {
+  classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[] }>
+  waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
+}
+export interface GuardianClassRequest { membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; asked_at: string }
+
 // --- School ---
 export interface SchoolSubject { id: string; key: string; name: string; name_am: string }
 export interface CurriculumTree {
@@ -568,6 +584,21 @@ export const api = {
   createCompetition: (body: CompetitionInput) => request<Competition>("POST", "/admin/competitions", body),
   competitionAction: (id: string, action: "publish" | "cancel" | "publish-results") => request<Competition>("POST", `/admin/competitions/${encodeURIComponent(id)}/${action}`),
   myAchievements: () => request<Achievements>("GET", "/achievements/me"),
+  myClasses: () => request<MyClasses>("GET", "/classes/me"),
+  joinClass: (code: string) => request<{ status: "active" | "pending_guardian"; class_name: string }>("POST", "/classes/join", { code }),
+  leaveClass: (id: string) => request<{ status: string }>("POST", `/classes/${encodeURIComponent(id)}/leave`),
+  teachingClasses: () => request<ClassCard[]>("GET", "/classes/teaching"),
+  classGradeSubjects: () => request<Array<{ id: string; grade: number; subject: string }>>("GET", "/classes/grade-subjects"),
+  createClass: (body: { name: string; grade_subject_id: string | null }) => request<ClassCard>("POST", "/classes", body),
+  classDetail: (id: string) => request<ClassDetail>("GET", `/classes/${encodeURIComponent(id)}`),
+  updateClass: (id: string, body: { name?: string; status?: "active" | "archived" }) => request<ClassCard>("PATCH", `/classes/${encodeURIComponent(id)}`, body),
+  newClassCode: (id: string) => request<ClassCard>("POST", `/classes/${encodeURIComponent(id)}/new-code`),
+  removeClassStudent: (id: string, studentId: string) => request<ClassCard>("DELETE", `/classes/${encodeURIComponent(id)}/students/${encodeURIComponent(studentId)}`),
+  homeworkOptions: (id: string) => request<{ assessments: Array<{ id: string; title: string; kind: string }>; chapters: Array<{ id: string; title: string; number: number; textbook: string }> }>("GET", `/classes/${encodeURIComponent(id)}/homework-options`),
+  setHomework: (id: string, body: { kind: "assessment" | "chapter_practice"; target_id: string; instructions: string; due_at: string | null }) => request<HomeworkBase>("POST", `/classes/${encodeURIComponent(id)}/homework`, body),
+  deleteHomework: (id: string, hwId: string) => request<{ deleted: boolean }>("DELETE", `/classes/${encodeURIComponent(id)}/homework/${encodeURIComponent(hwId)}`),
+  guardianClassRequests: () => request<GuardianClassRequest[]>("GET", "/classes/guardian-requests"),
+  decideClassRequest: (membershipId: string, decision: "allow" | "decline") => request<{ status: string }>("POST", `/classes/memberships/${encodeURIComponent(membershipId)}/guardian`, { decision }),
   notices: () => request<{ items: Notice[]; unread: number }>("GET", "/notices"),
   readNotices: (ids?: string[]) => request<{ unread: number }>("POST", "/notices/read", ids ? { ids } : {}),
   childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),

@@ -9,6 +9,7 @@ import 'progress.dart';
 import 'competitions.dart';
 import 'listening.dart';
 import 'notices.dart';
+import 'classes.dart';
 import 'siltigna.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -61,6 +62,7 @@ class HomeScreen extends StatelessWidget {
               _Tile(Icons.menu_book, tr('Ethio School'), tr('Grades 1–12 textbooks'), () => onOpenTab(2)),
               _Tile(Icons.assignment_turned_in, tr('Exam practice'), tr('Quizzes and mock exams'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen()))),
               _Tile(Icons.trending_up, tr('My progress'), tr('This week in numbers'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
+              _Tile(Icons.school_outlined, tr('Classes'), tr('Homework from your teacher'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ClassesScreen()))),
               _Tile(Icons.emoji_events_outlined, tr('Competitions'), tr('Maths, science, English, coding'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompetitionsScreen()))),
               _Tile(Icons.headphones, tr('Listening'), tr('Hear a story, answer questions'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ListeningScreen()))),
               _Tile(Icons.translate, Lang.instance.code == 'am' ? 'ስልጥኛ' : 'ስልጥኘ ${tr('Siltigna')}', tr('Sounds, words and proverbs'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SiltignaScreen()))),

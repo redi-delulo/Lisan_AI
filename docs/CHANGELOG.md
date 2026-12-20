@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc24 — Teacher classrooms (2026-12-20)
+
+- Teachers (school teachers and verified tutors; new permission `classes:teach`) create classes, optionally for a grade and subject. Each class has a 6-letter join code (no look-alike letters); a new code stops the old one.
+- Students join with the code (website and app). Children (under 18) wait until a linked parent or guardian allows it on My Family; the guardian is told what the teacher will see.
+- Homework: a published quiz or mock exam, or practice on a published chapter that has checked questions, with an optional due date and note. Students get a notice and see their status (not yet / done with best score / late).
+- Teachers see a results table: student names and results on this class's homework only — no emails, chats or other activity. They can remove students, archive or reopen classes, and delete homework.
+- Joining is limited to 10 tries an hour (codes cannot be guessed). Classes are in "Download my data" and removed with the account. Migration 0022.
+- Fixed: scrolling tables could make pages wider than a phone screen (a hidden label escaped the scroll area). Teachers now show as "Teacher" in the top menu.
+- Teachers run classes on the website; the app has the student side.
+- Tests: backend 189 passed (SQLite and PostgreSQL), app 26/26, new browser test 7/7, 0 accessibility violations on Classes in 3 languages; earlier browser tests pass.
+
 ## 1.0.0-rc23 — Siltigna pronunciation (2026-12-20)
 
 - Reviewers (native speakers) record how a word is said, up to 10 seconds, from the review queue (microphone) or upload a recording. Any format phones and browsers make (WebM, Ogg, MP4/M4A, WAV, MP3) is accepted, checked by its content and converted on the server to MP3, which plays on iPhone, Android and every browser. Metadata is removed.

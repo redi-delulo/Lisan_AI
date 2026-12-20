@@ -77,3 +77,7 @@ One row per notice: `user_id`, `kind`, `key` (template in app/services/notices.p
 ## Siltigna topics and phrase requests (migration 0020)
 
 `siltigna_entries.topic`; `siltigna_suggestions.prompt_key` and `topic`. An entry made from a request has `source_ref = "prompt:<key>"` in the community source.
+
+## classrooms, class_members, homework (migration 0022)
+
+`classrooms` (teacher, name, optional grade_subject, unique join_code, status). `class_members` (class, student, status active | pending_guardian | declined | removed | left, decided_by). `homework` (class, kind assessment | chapter_practice, target, due_at, instructions). Results are read from `attempts` started after the homework was set.

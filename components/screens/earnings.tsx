@@ -98,7 +98,7 @@ export function EarningsScreen() {
       <Card className="space-y-2">
         <h2 className="text-lg font-black text-[var(--navy)]">{t("Paid lessons")}</h2>
         {e.lines.length === 0 ? <EmptyState title={t("No paid lessons yet")} text={t("When a student pays for a lesson it appears here.")} /> : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("Paid lessons")}>
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("Paid lessons")}>
             <table className="w-full min-w-[480px] text-start text-sm">
               <thead><tr className="text-xs text-[var(--text-secondary)]"><th className="py-1">{t("Lesson")}</th><th>{t("Status")}</th><th className="text-end">{t("Paid")}</th><th className="text-end">{t("Lisan {n}%", { n: e.platform_fee_percent })}</th><th className="text-end">{t("You")}</th></tr></thead>
               <tbody>

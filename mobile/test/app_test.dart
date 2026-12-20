@@ -14,6 +14,7 @@ import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/pronunciation.dart';
+import 'package:lisan_ai/screens/classes.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -26,6 +27,7 @@ final user = {
 };
 
 bool noticeRead = false;
+bool joinedClass = false;
 
 /// A tiny fake Lisan backend. Records every request.
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
@@ -75,6 +77,19 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
                 {'key': 'streak_3', 'title': '3-day streak', 'description': 'Learn 3 days in a row.', 'icon': 'flame', 'target': 3, 'progress': 3, 'earned': true, 'earned_at': '2026-12-08T06:00:00Z'},
                 {'key': 'practice_10', 'title': 'Practice habit', 'description': 'Finish 10 practice sets.', 'icon': 'practice', 'target': 10, 'progress': 4, 'earned': false, 'earned_at': null},
               ]});
+        case '/api/v1/classes/join':
+          final code = (jsonDecode(req.body) as Map)['code'];
+          if (code != 'ABC234') return json({'detail': 'No open class has this code. Please check it with your teacher.'}, 404);
+          joinedClass = true;
+          return json({'status': 'active', 'class_name': 'Grade 7 A'});
+        case '/api/v1/classes/me':
+          return json({'waiting_for_guardian': [], 'classes': joinedClass ? [
+            {'id': 'C1', 'name': 'Grade 7 A', 'teacher': 'Ato Kebede', 'grade_subject': null, 'homework': [
+              {'id': 'H1', 'title': 'Grade 7 Maths quiz', 'kind': 'assessment', 'instructions': 'Do all questions.', 'due_at': '2026-12-22T09:00:00+00:00',
+               'status': 'done', 'best_percent': 75, 'late': false},
+              {'id': 'H2', 'title': 'Practice: Fractions', 'kind': 'chapter_practice', 'instructions': '', 'due_at': null, 'status': 'not_started', 'best_percent': null, 'late': false},
+            ]},
+          ] : []});
         case '/api/v1/siltigna/prompts':
           return json({'topics': ['greetings', 'family'], 'items': [
             {'key': 'greet_hello', 'topic': 'greetings', 'english': 'Hello', 'amharic': 'ሰላም', 'status': 'needed', 'answered_by_me': false},
@@ -147,6 +162,7 @@ void main() {
       (user['profile'] as Map).remove(k);
     }
     noticeRead = false;
+    joinedClass = false;
   });
 
   test('login uses the mobile client, stores the token and sends it as Bearer', () async {
@@ -567,5 +583,26 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(played, ['http://localhost:8000/api/v1/siltigna/audio/E1?exp=1&sig=abc']);
     });
+  });
+
+  testWidgets('classes: join with a code and see homework with results', (tester) async {
+    final session = Session(Api(client: fakeBackend([])));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: ClassesScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('No classes yet'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('class-code')), 'WRONG1');
+    await tester.tap(find.byKey(const Key('class-join')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('No open class has this code. Please check it with your teacher.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.enterText(find.byKey(const Key('class-code')), 'ABC234');
+    await tester.tap(find.byKey(const Key('class-join')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Teacher: Ato Kebede'), findsOneWidget);
+    expect(find.text('Done · 75%'), findsOneWidget);
+    expect(find.text('Do all questions.'), findsOneWidget);
+    expect(find.text('Not yet'), findsOneWidget);
   });
 }

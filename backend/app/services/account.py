@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.models.achievement import OfflineStudyDay, UserBadge
 from app.models.notice import Notice
+from app.models.classroom import ClassMember, Classroom, Homework
 from app.services.notices import notice_out
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageRecord
 from app.models.base import as_utc, utcnow
@@ -74,6 +75,10 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "badges": [{"badge": b.badge_key, "earned_at": _iso(b.earned_at)} for b in db.scalars(select(UserBadge).where(UserBadge.user_id == user.id))],
         "offline_study_days": [d.isoformat() for d in db.scalars(select(OfflineStudyDay.day).where(OfflineStudyDay.user_id == user.id))],
         "notices": [notice_out(n) for n in db.scalars(select(Notice).where(Notice.user_id == user.id).order_by(Notice.created_at))],
+        "classes_joined": [{"class": (db.get(Classroom, m.class_id).name if db.get(Classroom, m.class_id) else None), "status": m.status,
+                            "joined_at": _iso(m.joined_at)} for m in db.scalars(select(ClassMember).where(ClassMember.student_id == user.id))],
+        "classes_teaching": [{"name": c.name, "status": c.status, "created_at": _iso(c.created_at)}
+                             for c in db.scalars(select(Classroom).where(Classroom.teacher_id == user.id))],
         "lessons_as_student": [{"subject": b.subject, "start_at": _iso(b.start_at), "status": b.status, "price": b.price_amount, "note": b.note}
                                for b in db.scalars(select(Booking).where(Booking.student_user_id == user.id))],
         "payments": [{"purpose": x.purpose, "amount": x.amount_cents / 100, "currency": x.currency, "status": x.status, "at": _iso(x.created_at)}
@@ -123,6 +128,11 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(AIPracticeItem).where(AIPracticeItem.user_id == user.id))
     db.execute(delete(OfflineStudyDay).where(OfflineStudyDay.user_id == user.id))
     db.execute(delete(Notice).where(Notice.user_id == user.id))
+    db.execute(delete(ClassMember).where(ClassMember.student_id == user.id))
+    for cid in db.scalars(select(Classroom.id).where(Classroom.teacher_id == user.id)).all():
+        db.execute(delete(Homework).where(Homework.class_id == cid))
+        db.execute(delete(ClassMember).where(ClassMember.class_id == cid))
+        db.execute(delete(Classroom).where(Classroom.id == cid))
     db.execute(delete(UserBadge).where(UserBadge.user_id == user.id))
     # Cost records stay for provider billing, without the link to the person.
     db.query(AIUsageRecord).filter(AIUsageRecord.user_id == user.id).update({AIUsageRecord.user_id: None}, synchronize_session=False)

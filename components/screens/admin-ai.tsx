@@ -168,7 +168,7 @@ export function AIUsagePanel() {
             <Stat label="Errors" value={Object.values(data.error_codes).reduce((a, b) => a + b, 0).toLocaleString()} />
           </div>
           {data.rows.length === 0 ? <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">{t("No AI usage in this period.")}</p> : (
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("AI usage")}>
+            <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("AI usage")}>
               <table className="w-full min-w-[720px] text-start text-sm">
                 <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr>{["Provider", "Model", "Workload", "Requests", "Errors", "Tokens in/out", "Avg latency", "Cost"].map((h) => <th key={h} className="p-3">{t(h)}</th>)}</tr></thead>
                 <tbody>

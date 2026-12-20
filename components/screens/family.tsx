@@ -22,6 +22,7 @@ import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { ClassRequests } from "@/components/screens/classes"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
@@ -124,6 +125,7 @@ export function FamilyScreen() {
         <button type="button" onClick={() => setAdding((v) => !v)} className="btn-primary inline-flex items-center gap-2 px-5"><Plus className="h-5 w-5" /> {t("Add a child")}</button>
       </header>
 
+      <ClassRequests />
       {adding && <AddChild onCreated={(c) => { setChildren((list) => [...(list ?? []), c]); setAdding(false) }} onCancel={() => setAdding(false)} />}
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {children === null && !error && <LoadingState />}

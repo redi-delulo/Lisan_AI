@@ -187,7 +187,7 @@ function NoticeBell({ light = false }: { light?: boolean }) {
 export function roleLabel(roles: string[]): string {
   const order: Array<[string, string]> = [
     ["super_admin", "Super Admin"], ["platform_admin", "Admin"], ["finance_admin", "Finance"], ["support_agent", "Support"],
-    ["curriculum_reviewer", "Reviewer"], ["content_contributor", "Contributor"], ["teacher", "Teacher"],
+    ["curriculum_reviewer", "Reviewer"], ["content_contributor", "Contributor"], ["school_teacher", "Teacher"], ["teacher", "Teacher"],
     ["parent", "Parent"], ["student", "Student"],
   ]
   return order.find(([key]) => roles.includes(key))?.[1] ?? "Member"

@@ -1,0 +1,350 @@
+"use client"
+
+/** Classes: students join with a code and see homework; teachers run classes; guardians allow children to join. */
+import Link from "next/link"
+import { FormEvent, useEffect, useState } from "react"
+import { CheckCircle2, ClipboardList, Copy, Loader2, Plus, RefreshCw, School, Trash2, Users, XCircle } from "lucide-react"
+
+import { useAuth } from "@/components/auth-provider"
+import { useI18n, useT } from "@/components/i18n-provider"
+import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { api, ApiError, ClassCard, ClassDetail, GuardianClassRequest, HomeworkItem, MyClasses } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+function errorText(e: unknown, t: (s: string) => string) {
+  return e instanceof ApiError ? e.message : t("Something went wrong. Please try again.")
+}
+
+function useDate() {
+  const { locale } = useI18n()
+  return (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso))
+}
+
+function gsLabel(gs: { grade: number; subject: string } | null | undefined, t: (s: string, v?: Record<string, string | number>) => string) {
+  return gs ? t("Grade {n} · {subject}", { n: gs.grade, subject: t(gs.subject) }) : null
+}
+
+export function ClassesScreen() {
+  const t = useT()
+  const { can } = useAuth()
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><School className="h-8 w-8 text-[var(--orange)]" /> {t("Classes")}</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Join your teacher's class with a code and see your homework.")}</p>
+      </header>
+      {can("classes:teach") && <Teaching />}
+      {can("exams:take") && <StudentClasses quiet={can("classes:teach")} />}
+    </div>
+  )
+}
+
+// --- Students ------------------------------------------------------------------------------
+function StudentClasses({ quiet = false }: { quiet?: boolean }) {
+  const t = useT()
+  const date = useDate()
+  const [data, setData] = useState<MyClasses | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const load = () => api.myClasses().then(setData).catch((e) => setError(errorText(e, t)))
+  useEffect(() => { void load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function join(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setMsg(null)
+    try {
+      const r = await api.joinClass(code)
+      setMsg(r.status === "active" ? t("You joined {name}.", { name: r.class_name }) : t("Asked your parent or guardian to allow {name}.", { name: r.class_name }))
+      setCode("")
+      await load()
+    } catch (err) {
+      setError(errorText(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-4" aria-labelledby="my-classes">
+      <h2 id="my-classes" className="text-xl font-black text-[var(--navy)]">{t("My classes")}</h2>
+      <Card>
+        <form method="post" onSubmit={join} className="flex flex-wrap items-end gap-3">
+          <label className="min-w-[12rem] flex-1 text-sm font-bold text-[var(--navy)]">{t("Class code from your teacher")}
+            <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+              className="mt-1 h-12 w-full rounded-xl border border-[var(--border)] px-3 font-mono text-lg uppercase tracking-widest" />
+          </label>
+          <button type="submit" disabled={busy || code.trim().length < 4} className="btn-primary px-6">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Join")}</button>
+        </form>
+        {msg && <div className="mt-3"><SuccessState message={msg} /></div>}
+        {error && <div className="mt-3"><ErrorState message={error} /></div>}
+      </Card>
+      {!data && !error && <LoadingState />}
+      {data && data.waiting_for_guardian.map((c) => (
+        <Card key={c.id} className="border-dashed"><p className="font-bold text-[var(--navy)]">{c.name}</p><p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Waiting for your parent or guardian to allow this class.")}</p></Card>
+      ))}
+      {!quiet && data && data.classes.length === 0 && data.waiting_for_guardian.length === 0 && <EmptyState title="No classes yet" text="When your teacher gives you a class code, type it above." />}
+      {data?.classes.map((c) => (
+        <Card key={c.id} className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-black text-[var(--navy)]">{c.name}</h3>
+              <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Teacher: {name}", { name: c.teacher })}{c.grade_subject ? ` · ${gsLabel(c.grade_subject, t)}` : ""}</p>
+            </div>
+            <button type="button" onClick={async () => { if (window.confirm(t("Leave this class?"))) { await api.leaveClass(c.id).catch(() => {}); void load() } }} className="text-sm font-bold text-[var(--text-secondary)] hover:underline">{t("Leave class")}</button>
+          </div>
+          {c.homework.length === 0 ? <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("No homework yet.")}</p> : (
+            <ul className="divide-y divide-[var(--border)]">
+              {c.homework.map((h) => <StudentHomework key={h.id} h={h} date={date} />)}
+            </ul>
+          )}
+        </Card>
+      ))}
+    </section>
+  )
+}
+
+function StudentHomework({ h, date }: { h: HomeworkItem; date: (iso: string) => string }) {
+  const t = useT()
+  const done = h.status === "done"
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <ClipboardList className="h-5 w-5 shrink-0 text-[var(--orange-text)]" aria-hidden />
+      <div className="min-w-[12rem] flex-1">
+        <p className="font-bold text-[var(--navy)]">{h.title}</p>
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">{h.kind === "assessment" ? t("Quiz") : t("Chapter practice")}{h.due_at ? ` · ${t("Due {date}", { date: date(h.due_at) })}` : ""}</p>
+        {h.instructions && <p className="mt-1 text-sm text-[var(--navy)]" dir="auto">{h.instructions}</p>}
+      </div>
+      {done ? (
+        <span className={cn("inline-flex items-center gap-1 text-sm font-bold", h.late ? "text-[var(--orange-text)]" : "text-[var(--green-dark)]")}>
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> {h.best_percent != null ? t("Done · {n}%", { n: h.best_percent }) : t("Done")}{h.late ? ` · ${t("late")}` : ""}
+        </span>
+      ) : (
+        <Link href={h.kind === "assessment" ? "/exams" : "/school"} className="btn-primary min-h-0 px-4 py-2 text-sm">{h.kind === "assessment" ? t("Open Exams") : t("Open the chapter")}</Link>
+      )}
+    </li>
+  )
+}
+
+// --- Teachers ------------------------------------------------------------------------------
+function Teaching() {
+  const t = useT()
+  const [classes, setClasses] = useState<ClassCard[] | null>(null)
+  const [gss, setGss] = useState<Array<{ id: string; grade: number; subject: string }>>([])
+  const [open, setOpen] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = () => api.teachingClasses().then(setClasses).catch((e) => setError(errorText(e, t)))
+  useEffect(() => { void load(); api.classGradeSubjects().then(setGss).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function create(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    setBusy(true)
+    setError(null)
+    try {
+      const c = await api.createClass({ name: String(f.get("name") || ""), grade_subject_id: String(f.get("gs") || "") || null })
+      form.reset()
+      await load()
+      setOpen(c.id)
+    } catch (err) {
+      setError(errorText(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-4" aria-labelledby="teaching">
+      <h2 id="teaching" className="text-xl font-black text-[var(--navy)]">{t("Classes I teach")}</h2>
+      <Card>
+        <form method="post" onSubmit={create} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Class name")}<input name="name" required maxLength={120} placeholder={t("e.g. Grade 7 A — Mathematics")} className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] px-3" /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Grade and subject (optional)")}
+            <select name="gs" className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3">
+              <option value="">{t("Any")}</option>
+              {gss.map((g) => <option key={g.id} value={g.id}>{gsLabel(g, t)}</option>)}
+            </select>
+          </label>
+          <button type="submit" disabled={busy} className="btn-primary inline-flex items-center gap-2 px-5"><Plus className="h-4 w-4" /> {t("Create class")}</button>
+        </form>
+      </Card>
+      {error && <ErrorState message={error} />}
+      {!classes && !error && <LoadingState />}
+      {classes?.length === 0 && <EmptyState title="No classes yet" text="Create a class, then give your students its code." />}
+      <div className="grid gap-3 md:grid-cols-2">
+        {classes?.map((c) => (
+          <button key={c.id} type="button" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}
+            className={cn("rounded-[var(--radius-lg)] border bg-white p-4 text-start shadow-[var(--shadow-card)]", open === c.id ? "border-[var(--orange)]" : "border-[var(--border)]", c.status === "archived" && "opacity-70")}>
+            <span className="block text-lg font-black text-[var(--navy)]">{c.name}{c.status === "archived" && <span className="ms-2 text-xs font-bold text-[var(--text-secondary)]">({t("archived")})</span>}</span>
+            <span className="mt-1 block text-sm font-semibold text-[var(--text-secondary)]">{[gsLabel(c.grade_subject, t), t("Students: {n}", { n: c.students }), c.waiting ? t("Waiting: {n}", { n: c.waiting }) : null, t("Homework: {n}", { n: c.homework })].filter(Boolean).join(" · ")}</span>
+            <span className="mt-2 inline-block rounded-lg bg-[#F3F7FC] px-2 py-1 font-mono text-base font-black tracking-widest text-[var(--navy)]" aria-label={t("Join code {code}", { code: c.join_code })}>{c.join_code}</span>
+          </button>
+        ))}
+      </div>
+      {open && <ClassPanel key={open} id={open} onChanged={() => void load()} />}
+    </section>
+  )
+}
+
+function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const t = useT()
+  const date = useDate()
+  const [c, setC] = useState<ClassDetail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const load = () => api.classDetail(id).then(setC).catch((e) => setError(errorText(e, t)))
+  useEffect(() => { void load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <ErrorState message={error} />
+  if (!c) return <LoadingState />
+  const active = c.students_list.filter((s) => s.status === "active")
+  async function run(f: () => Promise<unknown>) {
+    setError(null)
+    try { await f(); await load(); onChanged() } catch (e) { setError(errorText(e, t)) }
+  }
+  return (
+    <section aria-label={c.name}><Card className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="me-auto text-xl font-black text-[var(--navy)]">{c.name}</h3>
+        <button type="button" onClick={() => { void navigator.clipboard?.writeText(c.join_code); setCopied(true) }} className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-2 text-sm"><Copy className="h-4 w-4" /> {copied ? t("Copied") : t("Copy code {code}", { code: c.join_code })}</button>
+        <button type="button" onClick={() => window.confirm(t("Make a new code? The old code will stop working.")) && void run(() => api.newClassCode(c.id))} className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" /> {t("New code")}</button>
+        <button type="button" onClick={() => void run(() => api.updateClass(c.id, { status: c.status === "active" ? "archived" : "active" }))} className="btn-secondary min-h-0 px-3 py-2 text-sm">{c.status === "active" ? t("Archive") : t("Reopen")}</button>
+      </div>
+
+      {c.status === "active" && <HomeworkForm classId={c.id} onSaved={() => void run(async () => {})} />}
+
+      <div>
+        <h4 className="mb-2 flex items-center gap-2 font-black text-[var(--navy)]"><Users className="h-5 w-5" /> {t("Students and results")}</h4>
+        {c.students_list.length === 0 ? <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("No students yet. Give them the code {code}.", { code: c.join_code })}</p> : (
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("Students and results")}>
+            <table className="w-full min-w-[32rem] text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-start text-xs font-black uppercase text-[var(--text-secondary)]">
+                  <th scope="col" className="py-2 pe-3 text-start">{t("Student")}</th>
+                  {c.homework_list.map((h) => <th key={h.id} scope="col" className="px-2 py-2 text-start">{h.title}{h.due_at && <span className="block font-semibold normal-case">{t("Due {date}", { date: date(h.due_at) })}</span>}</th>)}
+                  <th scope="col"><span className="sr-only">{t("Actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.students_list.map((s) => (
+                  <tr key={s.student_id} className="border-b border-[var(--border)]">
+                    <th scope="row" className="py-2 pe-3 text-start font-bold text-[var(--navy)]">{s.name}{s.status === "pending_guardian" && <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t("Waiting for a guardian")}</span>}</th>
+                    {c.homework_list.map((h) => {
+                      const r = s.results?.[h.id]
+                      return <td key={h.id} className="px-2 py-2">{!r ? "—" : r.status === "done" ? <span className={cn("font-bold", r.late ? "text-[var(--orange-text)]" : "text-[var(--green-dark)]")}>{r.best_percent != null ? `${r.best_percent}%` : t("Done")}{r.late ? ` · ${t("late")}` : ""}</span> : <span className="text-[var(--text-secondary)]">{t("Not yet")}</span>}</td>
+                    })}
+                    <td className="py-2 text-end">
+                      <button type="button" aria-label={t("Remove {name} from the class", { name: s.name })} onClick={() => window.confirm(t("Remove {name} from the class?", { name: s.name })) && void run(() => api.removeClassStudent(c.id, s.student_id))} className="rounded p-1 text-[var(--error)] hover:bg-red-50"><XCircle className="h-4 w-4" /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {active.length > 0 && <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">{t("You see students' names and their results on this class's homework only.")}</p>}
+      </div>
+
+      {c.homework_list.length > 0 && (
+        <div>
+          <h4 className="mb-2 font-black text-[var(--navy)]">{t("Homework")}</h4>
+          <ul className="space-y-2">
+            {c.homework_list.map((h) => (
+              <li key={h.id} className="flex items-center gap-2 text-sm">
+                <span className="flex-1 font-semibold text-[var(--navy)]">{h.title} · {h.kind === "assessment" ? t("Quiz") : t("Chapter practice")}</span>
+                <button type="button" onClick={() => window.confirm(t("Delete this homework?")) && void run(() => api.deleteHomework(c.id, h.id))} className="inline-flex items-center gap-1 font-bold text-[var(--error)]"><Trash2 className="h-4 w-4" /> {t("Delete")}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card></section>
+  )
+}
+
+function HomeworkForm({ classId, onSaved }: { classId: string; onSaved: () => void }) {
+  const t = useT()
+  const [opts, setOpts] = useState<{ assessments: Array<{ id: string; title: string; kind: string }>; chapters: Array<{ id: string; title: string; number: number; textbook: string }> } | null>(null)
+  const [kind, setKind] = useState<"assessment" | "chapter_practice">("assessment")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+  useEffect(() => { api.homeworkOptions(classId).then(setOpts).catch((e) => setError(errorText(e, t))) }, [classId]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    const due = String(f.get("due") || "")
+    setBusy(true)
+    setError(null)
+    setDone(false)
+    try {
+      await api.setHomework(classId, { kind, target_id: String(f.get("target") || ""), instructions: String(f.get("instructions") || ""), due_at: due ? new Date(due).toISOString() : null })
+      form.reset()
+      setDone(true)
+      onSaved()
+    } catch (err) {
+      setError(errorText(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!opts) return error ? <ErrorState message={error} /> : null
+  const list = kind === "assessment" ? opts.assessments.map((a) => ({ id: a.id, label: a.title })) : opts.chapters.map((c) => ({ id: c.id, label: `${c.textbook} — ${t("Chapter {n}", { n: c.number })}: ${c.title}` }))
+  return (
+    <form method="post" onSubmit={submit} className="space-y-3 rounded-[var(--radius-lg)] bg-[#F3F7FC] p-4" aria-label={t("Set homework")}>
+      <p className="font-black text-[var(--navy)]">{t("Set homework")}</p>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Homework type")}>
+        {([["assessment", "Quiz or mock exam"], ["chapter_practice", "Chapter practice"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={cn("rounded-full px-3 py-1.5 text-sm font-bold", kind === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{t(l)}</button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">{kind === "assessment" ? t("No published quizzes for this class yet.") : t("No chapters with checked practice questions for this class yet.")}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-bold text-[var(--navy)] sm:col-span-2">{t("What to do")}
+            <select name="target" required className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3">{list.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+          </label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Due (optional)")}<input type="datetime-local" name="due" className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3" /></label>
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Note for students (optional)")}<input name="instructions" maxLength={2000} className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3" /></label>
+          <div className="sm:col-span-2"><button type="submit" disabled={busy} className="btn-primary px-5">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Set homework")}</button></div>
+        </div>
+      )}
+      {done && <SuccessState message={t("Homework set. Students got a notice.")} />}
+      {error && <ErrorState message={error} />}
+    </form>
+  )
+}
+
+// --- Guardians (shown on My Family) ---------------------------------------------------------
+export function ClassRequests() {
+  const t = useT()
+  const [rows, setRows] = useState<GuardianClassRequest[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = () => api.guardianClassRequests().then(setRows).catch(() => setRows([]))
+  useEffect(() => { void load() }, [])
+  if (!rows || rows.length === 0) return null
+  async function decide(id: string, decision: "allow" | "decline") {
+    setError(null)
+    try { await api.decideClassRequest(id, decision); await load() } catch (e) { setError(errorText(e, t)) }
+  }
+  return (
+    <section aria-label={t("Class requests")}><Card className="space-y-3">
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><School className="h-5 w-5 text-[var(--orange)]" /> {t("Class requests")}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("If you allow it, the teacher sees your child's name and results on the class homework. Nothing else.")}</p>
+      {rows.map((r) => (
+        <div key={r.membership_id} className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3">
+          <p className="flex-1 font-semibold text-[var(--navy)]">{t("{child} wants to join “{class_name}” by {teacher}.", { child: r.child, class_name: r.class_name, teacher: r.teacher })}</p>
+          <button type="button" onClick={() => void decide(r.membership_id, "allow")} className="btn-primary min-h-0 px-4 py-2">{t("Allow")}</button>
+          <button type="button" onClick={() => void decide(r.membership_id, "decline")} className="btn-secondary min-h-0 px-4 py-2">{t("Decline")}</button>
+        </div>
+      ))}
+      {error && <ErrorState message={error} />}
+    </Card></section>
+  )
+}

@@ -8,8 +8,9 @@ import { am5, ar5 } from "./i18n-stage5"
 import { am6, ar6 } from "./i18n-stage6"
 import { am7, ar7 } from "./i18n-stage7"
 import { am8, ar8 } from "./i18n-stage8"
+import { am9, ar9 } from "./i18n-stage9"
 
-const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2, ...am3, ...am4, ...am5, ...am6, ...am7, ...am8 }, ar: { ...ar, ...ar2, ...ar3, ...ar4, ...ar5, ...ar6, ...ar7, ...ar8 } }
+const DICTS: Record<Locale, Dict> = { en: {}, am: { ...am, ...am2, ...am3, ...am4, ...am5, ...am6, ...am7, ...am8, ...am9 }, ar: { ...ar, ...ar2, ...ar3, ...ar4, ...ar5, ...ar6, ...ar7, ...ar8, ...ar9 } }
 
 export const dictFor = (l: Locale): Dict => DICTS[l]
 

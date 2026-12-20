@@ -59,6 +59,13 @@ TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
     "payout.sent": ("payment", "earnings", "Payout sent", "We sent {amount} to your {method} account ending in {last4}. Reference: {reference}."),
     "payout.rejected": ("payment", "earnings", "Payout not sent",
                         "Your payout request of {amount} was not sent. The money is back in your available balance."),
+    # Classes
+    "class.guardian_approval": ("lesson", "family", "Please allow a class",
+                                "{name} wants to join the class “{class_name}” by {teacher}. Open Family to allow or decline it."),
+    "class.joined": ("lesson", "classes", "You joined a class", "You are now in the class “{class_name}” by {teacher}."),
+    "class.declined": ("lesson", "classes", "Class not allowed", "Your guardian did not allow the class “{class_name}”."),
+    "homework.new": ("lesson", "classes", "New homework", "{teacher} set “{title}” in {class_name}. Please finish it by {when}."),
+    "homework.new_nodue": ("lesson", "classes", "New homework", "{teacher} set “{title}” in {class_name}."),
     # Siltigna contributions
     "siltigna.accepted": ("account", "siltigna", "Thank you for your Siltigna",
                           "A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),

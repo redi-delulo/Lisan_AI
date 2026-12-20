@@ -59,6 +59,8 @@ PERMISSIONS: dict[str, str] = {
     "plans:manage": "Change membership plan prices, limits and descriptions",
     # Competitions
     "competitions:manage": "Create, publish and cancel competitions, and publish their results",
+    # Classrooms
+    "classes:teach": "Create classes, set homework and see results of students in own classes",
     # Support
     "support:read_accounts": "View limited account details for support",
 }
@@ -81,8 +83,8 @@ ROLES: dict[str, RoleDef] = {
     "student": RoleDef("Student", "Learner account", _BASE_LEARNER),
     "child_student": RoleDef("Child Student", "Learner under 18, restricted by guardian controls", _BASE_ACCOUNT | {"ai:chat", "exams:take", "bookings:create"}),
     "parent": RoleDef("Parent / Guardian", "Manages linked child accounts", _BASE_ACCOUNT | {"ai:chat", "family:manage", "content:suggest", "bookings:create", "tutor:apply"}),
-    "teacher": RoleDef("Teacher / Freelancer", "Verified marketplace tutor (granted when a verifier approves the profile)", _BASE_LEARNER | {"tutor:teach"}),
-    "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER | {"content:create"}),
+    "teacher": RoleDef("Teacher / Freelancer", "Verified marketplace tutor (granted when a verifier approves the profile)", _BASE_LEARNER | {"tutor:teach", "classes:teach"}),
+    "school_teacher": RoleDef("School Teacher", "Teacher at a school organization", _BASE_LEARNER | {"content:create", "classes:teach"}),
     "content_contributor": RoleDef("Content Contributor", "Creates draft content", _BASE_ACCOUNT | {"content:create", "content:suggest"}),
     "curriculum_reviewer": RoleDef(
         "Curriculum Reviewer", "Reviews assigned content; no financial or private student data",

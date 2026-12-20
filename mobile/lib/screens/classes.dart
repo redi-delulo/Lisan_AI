@@ -1,0 +1,138 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../i18n.dart';
+import '../session.dart';
+import '../ui.dart';
+import 'exams.dart';
+
+/// Classes: join a teacher's class with a code and see homework. (Teachers run classes on the website.)
+class ClassesScreen extends StatefulWidget {
+  const ClassesScreen({super.key});
+  @override
+  State<ClassesScreen> createState() => _ClassesScreenState();
+}
+
+class _ClassesScreenState extends State<ClassesScreen> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  int _reload = 0;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join() async {
+    final code = _code.text.trim();
+    if (code.length < 4) return;
+    setState(() => _busy = true);
+    try {
+      final r = await context.read<Session>().api.post('/classes/join', {'code': code});
+      if (!mounted) return;
+      toast(context, r['status'] == 'active' ? tr('You joined {name}.', {'name': r['class_name']}) : tr('Asked your parent or guardian to allow {name}.', {'name': r['class_name']}));
+      _code.clear();
+      setState(() => _reload++);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<Session>().api;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Classes'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Muted("Join your teacher's class with a code and see your homework."),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const Key('class-code'),
+              controller: _code,
+              maxLength: 12,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: tr('Class code from your teacher'), counterText: ''),
+              onSubmitted: (_) => _join(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(key: const Key('class-join'), onPressed: _busy ? null : _join, child: Text(tr('Join'))),
+        ]),
+        const SizedBox(height: 16),
+        Loader<dynamic>(
+          key: ValueKey(_reload),
+          load: () => api.get('/classes/me'),
+          builder: (context, d, reload) {
+            final classes = (d['classes'] as List).cast<Map>();
+            final waiting = (d['waiting_for_guardian'] as List).cast<Map>();
+            if (classes.isEmpty && waiting.isEmpty) {
+              return const Empty('No classes yet', 'When your teacher gives you a class code, type it above.', icon: Icons.school_outlined);
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final c in waiting)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    H(c['name'] as String, size: 16),
+                    const Muted('Waiting for your parent or guardian to allow this class.', size: 13),
+                  ])),
+                ),
+              for (final c in classes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    H(c['name'] as String, size: 17),
+                    Text(tr('Teacher: {name}', {'name': c['teacher']}), style: const TextStyle(color: Brand.textSecondary)),
+                    const SizedBox(height: 8),
+                    if ((c['homework'] as List).isEmpty) const Muted('No homework yet.', size: 13),
+                    for (final h in (c['homework'] as List).cast<Map>()) _HomeworkRow(h),
+                  ])),
+                ),
+            ]);
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+class _HomeworkRow extends StatelessWidget {
+  const _HomeworkRow(this.h);
+  final Map h;
+  @override
+  Widget build(BuildContext context) {
+    final done = h['status'] == 'done';
+    final due = h['due_at'] as String?;
+    final pct = h['best_percent'];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        const Icon(Icons.assignment_outlined, color: Color(0xFFC2410C)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(h['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text([h['kind'] == 'assessment' ? tr('Quiz') : tr('Chapter practice'), if (due != null) tr('Due {date}', {'date': when(due)})].join(' · '),
+                style: const TextStyle(fontSize: 12, color: Brand.textSecondary)),
+            if ((h['instructions'] as String? ?? '').isNotEmpty) Text(h['instructions'] as String, style: const TextStyle(fontSize: 13)),
+          ]),
+        ),
+        if (done)
+          Text(
+            [pct != null ? tr('Done · {n}%', {'n': pct}) : tr('Done'), if (h['late'] == true) tr('late')].join(' · '),
+            style: TextStyle(fontWeight: FontWeight.w800, color: h['late'] == true ? const Color(0xFFC2410C) : const Color(0xFF137A28)),
+          )
+        else if (h['kind'] == 'assessment')
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen())), child: Text(tr('Open Exams')))
+        else
+          Text(tr('Not yet'), style: const TextStyle(color: Brand.textSecondary, fontWeight: FontWeight.w700)),
+      ]),
+    );
+  }
+}

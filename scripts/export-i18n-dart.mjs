@@ -8,8 +8,8 @@ import { join } from "node:path"
 
 const CHECK = process.argv.includes("--check")
 const OUT = "mobile/lib/i18n_data.dart"
-const SOURCES = ["lib/i18n-stage1.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts", "lib/i18n-stage8.ts", "lib/i18n-mobile.ts"]
-const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "am7", "am8", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "ar7", "ar8", "arM"] }
+const SOURCES = ["lib/i18n-stage1.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts", "lib/i18n-stage8.ts", "lib/i18n-stage9.ts", "lib/i18n-mobile.ts"]
+const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "am7", "am8", "am9", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "ar7", "ar8", "ar9", "arM"] }
 
 const src = SOURCES.filter(existsSync).map((p) => readFileSync(p, "utf8")).join("\n")
 const blocks = src.split(/\n(?:export )?const /)
@@ -34,7 +34,7 @@ const used = new Map()
 let problems = 0
 // Fully translated screens: the English given to the shared widgets that translate their own text
 // (H, Muted, Pill, Empty, ErrorBox, toast in ui.dart) must be in the dictionary too.
-const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart", "screens/school.dart", "screens/exams.dart", "screens/tutors.dart", "screens/progress.dart", "screens/competitions.dart", "screens/siltigna.dart", "screens/listening.dart", "screens/notices.dart", "photo.dart", "pronunciation.dart"]
+const TRANSLATED = ["main.dart", "ui.dart", "i18n.dart", "screens/auth.dart", "screens/home.dart", "screens/learn.dart", "screens/report.dart", "screens/profile.dart", "language.dart", "screens/school.dart", "screens/exams.dart", "screens/tutors.dart", "screens/progress.dart", "screens/competitions.dart", "screens/siltigna.dart", "screens/listening.dart", "screens/notices.dart", "screens/classes.dart", "photo.dart", "pronunciation.dart"]
 const STR = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`
 const WIDGET_TEXT = [new RegExp(String.raw`\b(?:H|Muted|Pill|ErrorBox)\(\s*` + STR, "g"), new RegExp(String.raw`\bEmpty\(\s*` + STR + String.raw`\s*,\s*` + STR, "g"), new RegExp(String.raw`\btoast\(\s*\w+\s*,\s*` + STR, "g")]
 for (const f of files) {

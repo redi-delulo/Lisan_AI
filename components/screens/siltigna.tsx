@@ -368,7 +368,7 @@ function Guide() {
       <Card className="space-y-3">
         <h2 className="text-xl font-black text-[var(--navy)]">{t("Reading the 7 letter forms")}</h2>
         <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Each Ethiopic letter has 7 forms. In Siltigna they stand for 10 vowels, so the same spelling can have a short or long vowel.")}</p>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("Reading the 7 letter forms")}>
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("Reading the 7 letter forms")}>
           <table className="w-full min-w-[520px] text-start text-sm">
             <thead><tr className="text-xs text-[var(--text-secondary)]"><th className="py-1">{t("Form")}</th><th>{t("Letter")}</th><th>{t("Read as")}</th><th>{t("Examples")}</th></tr></thead>
             <tbody>

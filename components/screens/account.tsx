@@ -222,7 +222,7 @@ function UsersPanel() {
       {!data && !error && <LoadingState />}
       {data && data.items.length === 0 && <p className="py-6 text-center font-semibold text-[var(--text-secondary)]">{t("No users found.")}</p>}
       {data && data.items.length > 0 && (
-        <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t("Users")}>
+        <div className="relative mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t("Users")}>
           <table className="w-full min-w-[760px] text-start text-sm">
             <thead className="bg-[var(--soft-blue)] text-[var(--navy)]">
               <tr><th className="p-3">{t("User")}</th><th className="p-3">{t("Roles")}</th><th className="p-3">{t("Status")}</th><th className="p-3">{t("Actions")}</th></tr>
@@ -284,7 +284,7 @@ function AuditPanel() {
       {error && <ErrorState message={error} />}
       {!data && !error && <LoadingState />}
       {data && (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("Audit log")}>
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("Audit log")}>
           <table className="w-full min-w-[640px] text-start text-sm">
             <thead className="bg-[var(--soft-blue)] text-[var(--navy)]"><tr><th className="p-3">{t("When")}</th><th className="p-3">{t("Action")}</th><th className="p-3">{t("Actor")}</th><th className="p-3">{t("Target")}</th></tr></thead>
             <tbody>

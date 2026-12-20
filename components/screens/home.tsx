@@ -10,7 +10,7 @@ import Link from "next/link"
 import { ReactNode } from "react"
 import {
   ArrowRight, Atom, BarChart3, BookOpen, Calculator, CheckCircle2, ClipboardCheck, Flame, Globe2, GraduationCap,
-  Headphones, Landmark, Languages, Leaf, MessageCircle, Mic, Monitor, ShieldCheck, SpellCheck, Sparkles, Target, Trophy, Users,
+  Headphones, Landmark, Languages, Leaf, MessageCircle, Mic, Monitor, ShieldCheck, SpellCheck, Sparkles, School, Target, Trophy, Users,
 } from "lucide-react"
 
 import { useAchievements, WeekDots } from "@/components/achievements"
@@ -161,6 +161,7 @@ export function HomeScreen() {
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           <Feature icon={<Target />} title="Exam Preparation" text="Practice tests, mock exams and feedback." />
           <Link href="/competitions" className="block"><Feature icon={<Trophy />} title="Competitions" text="Math, science, English and coding challenges." /></Link>
+          <Link href="/classes" className="block"><Feature icon={<School />} title="Classes" text="Join your teacher's class with a code and see your homework." /></Link>
           <Feature icon={<Users />} title="Parent Control" text="Add children, set limits and see their AI practice." />
           <Feature icon={<ClipboardCheck />} title="Textbooks & Practice" text="Licensed curriculum books with AI help, chapter by chapter." />
           <Feature icon={<BarChart3 />} title="Progress & Reports" text="Track learning, results and improvement." />
