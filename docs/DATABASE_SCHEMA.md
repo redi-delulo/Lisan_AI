@@ -69,3 +69,7 @@ profile columns `ethiopic_font`, `arabic_font`, `text_size`. Seeds the Ethiopian
 ## offline_study_days (migration 0018)
 
 One row per learner per day studied offline in the app (`user_id`, `day` in the learner's time zone, `recorded_at`). Unique per (user_id, day); deleted with the user. Counts for the streak only.
+
+## notices (migration 0019)
+
+One row per notice: `user_id`, `kind`, `key` (template in app/services/notices.py), `params` (JSON), `note` (someone's own words), `link` (a screen), `created_at`, `read_at`. Deleted with the user. Profiles gain `study_reminder`, `study_reminder_hour` (default 18) and `study_reminder_email`.

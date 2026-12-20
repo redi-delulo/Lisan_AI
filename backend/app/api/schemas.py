@@ -69,6 +69,9 @@ class ProfileOut(BaseModel):
     arabic_font: str = "sans"
     text_size: str = "normal"
     weekly_report_email: bool = True
+    study_reminder: bool = False
+    study_reminder_hour: int = 18
+    study_reminder_email: bool = False
     preferred_language: str
     learning_language: str | None
     proficiency_level: str | None
@@ -110,6 +113,9 @@ class ProfileUpdateIn(StrictModel):
     arabic_font: ArabicFont | None = None
     text_size: TextSize | None = None
     weekly_report_email: bool | None = None
+    study_reminder: bool | None = None
+    study_reminder_hour: int | None = Field(default=None, ge=0, le=23)
+    study_reminder_email: bool | None = None
 
     @field_validator("country")
     @classmethod

@@ -12,6 +12,7 @@ from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
 from app.models.moderation import Report
 from app.models.achievement import OfflineStudyDay, UserBadge
+from app.models.notice import Notice
 from app.models.competition import Competition, CompetitionEntry
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
@@ -19,6 +20,7 @@ __all__ = [
     "Base",
     "UserBadge",
     "OfflineStudyDay",
+    "Notice",
     "Competition",
     "CompetitionEntry",
     "User",

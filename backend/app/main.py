@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace, payments, membership, photos, reports, competitions
+from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace, payments, membership, photos, reports, competitions, notices
 from app.core.config import get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -86,5 +86,5 @@ def ready() -> JSONResponse:
         return JSONResponse({"status": "database unavailable"}, status_code=503)
 
 
-for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, marketplace.router, payments.router, membership.router, reports.router, photos.router, competitions.router):
+for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, marketplace.router, payments.router, membership.router, reports.router, photos.router, competitions.router, notices.router):
     app.include_router(router, prefix="/api/v1")

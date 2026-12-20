@@ -30,7 +30,7 @@ from app.payments.providers import Payer, PaymentProvider, PaymentUnavailable, g
 from app.payments.service import apply_verification, earnings, settle, split
 from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
 from app.services import audit, family
-from app.services.mailer import send_email
+from app.services.notices import iso, notify
 from app.services.mfa import decrypt_secret, encrypt_secret
 
 router = APIRouter(tags=["payments"])
@@ -48,9 +48,6 @@ def _require(provider: PaymentProvider | None) -> PaymentProvider:
     return provider
 
 
-def _notify(user: User | None, subject: str, text: str) -> None:
-    if user is not None and user.email:
-        send_email(user.email, subject, text + "\n\n— Lisan AI Tutor")
 
 
 def _birr(cents: int) -> str:
@@ -133,15 +130,15 @@ def _after_paid(db: Session, p: Payment) -> None:
     if p.purpose == "membership":
         sub = db.get(Subscription, p.subscription_id) if p.subscription_id else None
         if sub and sub.ends_at:
-            _notify(db.get(User, p.payer_user_id) if p.payer_user_id else None, "Membership active",
-                    f"Thank you! The {sub.plan_name} plan is active until {as_utc(sub.ends_at):%Y-%m-%d}. We received {_birr(p.amount_cents)}.")
+            notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.membership", commit=False,
+                   plan=sub.plan_name, date=f"{as_utc(sub.ends_at):%Y-%m-%d}", amount=_birr(p.amount_cents))
         return
     b = db.get(Booking, p.booking_id) if p.booking_id else None
     t = db.get(TutorProfile, b.tutor_profile_id) if b else None
     if b and t:
-        when = f"{as_utc(b.start_at):%Y-%m-%d %H:%M} UTC"
-        _notify(db.get(User, t.user_id), "A lesson was paid", f"The {b.subject} lesson on {when} is paid. Please add the meeting link in Lessons.")
-        _notify(db.get(User, p.payer_user_id) if p.payer_user_id else None, "Payment received", f"We received {_birr(p.amount_cents)} for the {b.subject} lesson on {when}. Thank you!")
+        notify(db, db.get(User, t.user_id), "payment.lesson_paid", commit=False, subject=b.subject, when=iso(b.start_at))
+        notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.received", commit=False,
+               amount=_birr(p.amount_cents), subject=b.subject, when=iso(b.start_at))
 
 
 @router.get("/payments/{payment_id}/status", response_model=PaymentOut)
@@ -301,7 +298,7 @@ def set_payout_account(body: PayoutAccountIn, request: Request, ctx: AuthContext
     db.add(acc)
     audit.record(db, "payout.account_changed", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request)
     db.commit()
-    _notify(ctx.user, "Your payout account changed", f"Your payout account was set to {acc.method} ending in {acc.account_last4}. If this wasn't you, contact Lisan support now.")
+    notify(db, ctx.user, "payout.account_changed", method=acc.method, last4=acc.account_last4)
     return PayoutAccountOut(method=acc.method, bank_name=acc.bank_name, account_name=acc.account_name, account_last4=acc.account_last4)
 
 
@@ -409,7 +406,7 @@ def mark_refunded(payment_id: str, body: ReferenceIn, request: Request, ctx: Aut
     audit.record(db, "payment.refunded", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
                  details={"amount_cents": p.amount_cents, "reference": body.reference})
     db.commit()
-    _notify(db.get(User, p.payer_user_id) if p.payer_user_id else None, "Refund sent", f"We refunded {_birr(p.amount_cents)} for a cancelled lesson. Reference: {body.reference}.")
+    notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.refund", amount=_birr(p.amount_cents), reference=body.reference)
     return _fin_payment(db, p)
 
 
@@ -450,7 +447,7 @@ def mark_payout_paid(payout_id: str, body: ReferenceIn, request: Request, ctx: A
     audit.record(db, "payout.paid", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request,
                  details={"amount_cents": p.amount_cents, "reference": body.reference})
     db.commit()
-    _notify(db.get(User, t.user_id) if t else None, "Payout sent", f"We sent {_birr(p.amount_cents)} to your {p.method} account ending in {p.account_last4}. Reference: {body.reference}.")
+    notify(db, db.get(User, t.user_id) if t else None, "payout.sent", amount=_birr(p.amount_cents), method=p.method, last4=p.account_last4, reference=body.reference)
     return _payout_out(db, p, with_name=True)
 
 
@@ -470,5 +467,5 @@ def reject_payout(payout_id: str, body: RejectIn, request: Request, ctx: AuthCon
     audit.record(db, "payout.rejected", actor_user_id=ctx.user.id, target_type="payout", target_id=p.id, request=request)
     db.commit()
     t = db.get(TutorProfile, p.tutor_profile_id)
-    _notify(db.get(User, t.user_id) if t else None, "Payout not sent", f"Your payout request of {_birr(p.amount_cents)} was not sent: {body.note}. The money is back in your available balance.")
+    notify(db, db.get(User, t.user_id) if t else None, "payout.rejected", note=body.note, amount=_birr(p.amount_cents))
     return _payout_out(db, p, with_name=True)

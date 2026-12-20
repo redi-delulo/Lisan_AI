@@ -1,0 +1,247 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../i18n.dart';
+import '../session.dart';
+import '../ui.dart';
+
+/// Texts the server sends for notices (backend app/services/notices.py), so they are translated.
+const i18nServerTexts = [
+  'Please approve a tutor lesson',
+  '{name} asked for a {subject} lesson on {when}. Open Family to approve or decline it.',
+  'New lesson request',
+  'You have a new {subject} lesson request for {when}. Open Lessons to accept or decline it.',
+  "You have a new {subject} lesson request for {when}, approved by the student's guardian.",
+  'Your lesson was accepted',
+  'Your {subject} lesson on {when} was accepted.',
+  'Your {subject} lesson on {when} was accepted. Please pay in Lessons to confirm it.',
+  "A tutor accepted your child's lesson",
+  'The {subject} lesson on {when} was accepted.',
+  'The {subject} lesson on {when} was accepted. Please pay in Family to confirm it.',
+  'Lesson update',
+  'Your {subject} lesson request for {when} was declined by the tutor.',
+  'Your {subject} lesson on {when} was cancelled by the tutor.',
+  'A lesson was cancelled',
+  'The {subject} lesson on {when} was cancelled by the student.',
+  'Lesson cancelled',
+  'Your {subject} lesson on {when} was cancelled because the tutor is no longer available.',
+  'Your tutor application',
+  'Your tutor profile is approved and now visible to students.',
+  'Your tutor application needs changes.',
+  'Your tutor profile was suspended.',
+  'Membership active',
+  'Thank you! The {plan} plan is active until {date}. We received {amount}.',
+  'A lesson was paid',
+  'The {subject} lesson on {when} is paid. Please add the meeting link in Lessons.',
+  'Payment received',
+  'We received {amount} for the {subject} lesson on {when}. Thank you!',
+  'Refund sent',
+  'We refunded {amount} for a cancelled lesson. Reference: {reference}.',
+  'Your payout account changed',
+  "Your payout account was set to {method} ending in {last4}. If this wasn't you, contact Lisan support now.",
+  'Payout sent',
+  'We sent {amount} to your {method} account ending in {last4}. Reference: {reference}.',
+  'Payout not sent',
+  'Your payout request of {amount} was not sent. The money is back in your available balance.',
+  'Time to learn',
+  'A few minutes today keeps your {streak}-day streak going.',
+  'A few minutes of learning today starts a new streak.',
+];
+
+/// Fill a translated notice text; lesson times show in the phone's time zone and language.
+String noticeText(String text, Map params) {
+  final vars = <String, Object?>{...params.map((k, v) => MapEntry('$k', v))};
+  final w = params['when'];
+  if (w is String) {
+    try {
+      vars['when'] = when(w);
+    } catch (_) {}
+  }
+  return tr(text, vars);
+}
+
+IconData _icon(String kind) => switch (kind) {
+      'lesson' => Icons.menu_book,
+      'payment' => Icons.payments_outlined,
+      'account' => Icons.verified_user_outlined,
+      'reminder' => Icons.local_fire_department,
+      _ => Icons.notifications_none,
+    };
+
+/// Bell on Home with the number of new notices.
+class NoticeBell extends StatefulWidget {
+  const NoticeBell({super.key});
+  @override
+  State<NoticeBell> createState() => _NoticeBellState();
+}
+
+class _NoticeBellState extends State<NoticeBell> {
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    try {
+      final r = await context.read<Session>().api.get('/notices?limit=1');
+      if (mounted) setState(() => _unread = (r['unread'] as num?)?.toInt() ?? 0);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _unread > 0 ? tr('Notices, {count} new', {'count': _unread}) : tr('Notices');
+    return IconButton(
+      key: const Key('notice-bell'),
+      tooltip: label,
+      icon: Badge(isLabelVisible: _unread > 0, label: Text(_unread > 9 ? '9+' : '$_unread'), child: const Icon(Icons.notifications_none)),
+      onPressed: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()));
+        _check();
+      },
+    );
+  }
+}
+
+class NoticesScreen extends StatefulWidget {
+  const NoticesScreen({super.key});
+  @override
+  State<NoticesScreen> createState() => _NoticesScreenState();
+}
+
+class _NoticesScreenState extends State<NoticesScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<Session>();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Notices'))),
+      body: Loader<dynamic>(
+        load: () async {
+          final r = await s.api.get('/notices');
+          if (((r['unread'] as num?) ?? 0) > 0) {
+            try {
+              await s.api.post('/notices/read');
+            } catch (_) {}
+          }
+          return r;
+        },
+        builder: (context, r, reload) {
+          final items = (r['items'] as List).cast<Map>();
+          if (items.isEmpty) return const Empty('No notices yet', 'Lesson updates, payments and study reminders show here.', icon: Icons.notifications_none);
+          return RefreshIndicator(
+            onRefresh: () async => reload(),
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              const Muted('Lesson updates, payments and study reminders. Important ones are emailed too.', size: 13),
+              const SizedBox(height: 12),
+              for (final n in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Box(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      CircleAvatar(backgroundColor: const Color(0xFFFFF4E5), child: Icon(_icon(n['kind'] as String), color: const Color(0xFFC2410C))),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(child: H(noticeText(n['title'] as String, n['params'] as Map), size: 15)),
+                            if (n['read'] != true) const Pill('New', color: Colors.white, bg: Color(0xFFC2410C)),
+                          ]),
+                          const SizedBox(height: 4),
+                          Text(noticeText(n['body'] as String, n['params'] as Map)),
+                          if (n['note'] != null) ...[
+                            const SizedBox(height: 6),
+                            Text('${tr('Message:')} ${n['note']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                          ],
+                          const SizedBox(height: 6),
+                          Muted(when(n['created_at'] as String), size: 12),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Daily study reminder settings (Profile).
+class StudyReminderScreen extends StatefulWidget {
+  const StudyReminderScreen({super.key});
+  @override
+  State<StudyReminderScreen> createState() => _StudyReminderScreenState();
+}
+
+class _StudyReminderScreenState extends State<StudyReminderScreen> {
+  bool _busy = false;
+
+  Future<void> _save(Map<String, Object> body) async {
+    final s = context.read<Session>();
+    setState(() => _busy = true);
+    try {
+      await s.api.patch('/me/profile', body);
+      await s.refresh();
+    } catch (_) {
+      if (mounted) toast(context, 'Could not save. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _hour(int h) {
+    final d = DateTime(2026, 1, 1, h);
+    final t = TimeOfDay.fromDateTime(d);
+    return MaterialLocalizations.of(context).formatTimeOfDay(t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<Session>();
+    final p = (s.user?['profile'] as Map?) ?? const {};
+    final on = p['study_reminder'] == true;
+    final hour = (p['study_reminder_hour'] as num?)?.toInt() ?? 18;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Daily study reminder'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Muted('On days you have not learned yet, we remind you once at the time you choose.'),
+        const SizedBox(height: 12),
+        Box(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            SwitchListTile(
+              key: const Key('reminder-switch'),
+              value: on,
+              onChanged: _busy ? null : (v) => _save({'study_reminder': v}),
+              title: Text(tr('Daily study reminder'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            if (on) ...[
+              ListTile(
+                title: Text(tr('Remind me at')),
+                subtitle: Text(tr('Your time zone: {zone}', {'zone': p['time_zone'] ?? 'UTC'})),
+                trailing: DropdownButton<int>(
+                  key: const Key('reminder-hour'),
+                  value: hour,
+                  onChanged: _busy ? null : (v) => v == null ? null : _save({'study_reminder_hour': v}),
+                  items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text(_hour(h)))],
+                ),
+              ),
+              CheckboxListTile(
+                key: const Key('reminder-email'),
+                value: p['study_reminder_email'] == true,
+                onChanged: _busy || s.user?['email_verified'] != true ? null : (v) => _save({'study_reminder_email': v == true}),
+                title: Text(tr('Also send it by email')),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 12),
+        const Muted('Reminders show in Notices and, if you choose, by email.', size: 13),
+      ]),
+    );
+  }
+}

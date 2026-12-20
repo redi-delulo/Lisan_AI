@@ -125,6 +125,7 @@ export const amM: Record<string, string> = {
   "Saved for offline — tap to remove": "ከመስመር ውጪ እንዲከፈት ተቀምጧል — ለማስወገድ ይንኩ",
   "Saved. This chapter opens without internet.": "ተቀምጧል። ይህ ምዕራፍ ያለ በይነመረብ ይከፈታል።",
   "Removed from offline.": "ከመስመር ውጪ ዝርዝር ተወግዷል።",
+  "Reminders show in Notices and, if you choose, by email.": "ማስታወሻዎች በማሳወቂያዎች ውስጥ ይታያሉ፤ ከፈለጉም በኢሜይል ይላካሉ።",
 }
 
 export const arM: Record<string, string> = {
@@ -248,4 +249,5 @@ export const arM: Record<string, string> = {
   "Saved for offline — tap to remove": "محفوظ للاستخدام دون إنترنت — اضغط للإزالة",
   "Saved. This chapter opens without internet.": "تم الحفظ. سيُفتح هذا الفصل دون إنترنت.",
   "Removed from offline.": "أُزيل من المحفوظات دون إنترنت.",
+  "Reminders show in Notices and, if you choose, by email.": "تظهر التذكيرات في الإشعارات، وبالبريد الإلكتروني إن اخترت ذلك.",
 }

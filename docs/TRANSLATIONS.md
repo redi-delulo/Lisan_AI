@@ -75,3 +75,7 @@ The AI tutor's own answers are not affected: they follow the language chosen in 
 ## Offline texts (rc20)
 
 The offline banner, "Save for offline" button, saved list and toasts are in `lib/i18n-mobile.ts` (am and ar). They still need native-speaker review like the rest.
+
+## Notices (rc21)
+
+Notice texts come from the server as English templates (`app/services/notices.py`). They are listed in `components/screens/notices.tsx` (`NOTICE_TEXTS`) and `mobile/lib/screens/notices.dart` (`i18nServerTexts`) and translated in `lib/i18n-stage8.ts`. `backend/tests/test_notices.py` fails if a template is added without listing it in both places. Amounts and plan names inside a notice stay as the server wrote them.

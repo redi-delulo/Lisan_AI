@@ -36,6 +36,7 @@ const LearnScreen = dynamic(() => import("@/components/screens/home").then((m) =
 const PrivacyScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.PrivacyScreen), { loading: () => <LoadingState /> })
 const TermsScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.TermsScreen), { loading: () => <LoadingState /> })
 const PricingScreen = dynamic(() => import("@/components/screens/pricing").then((m) => m.PricingScreen), { loading: () => <LoadingState /> })
+const NoticesScreen = dynamic(() => import("@/components/screens/notices").then((m) => m.NoticesScreen), { loading: () => <LoadingState /> })
 const ProgressScreen = dynamic(() => import("@/components/screens/progress").then((m) => m.ProgressScreen), { loading: () => <LoadingState /> })
 const CompetitionsScreen = dynamic(() => import("@/components/screens/competitions").then((m) => m.CompetitionsScreen), { loading: () => <LoadingState /> })
 const BookingsScreen = dynamic(() => import("@/components/screens/bookings").then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
@@ -60,6 +61,7 @@ const SCREENS: Record<string, ScreenDef> = {
   "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, render: () => <EarningsScreen /> },
   progress: { nav: "none", auth: true, render: () => <ProgressScreen /> },
+  notices: { nav: "none", auth: true, render: () => <NoticesScreen /> },
   competitions: { nav: "learn", auth: true, render: () => <CompetitionsScreen /> },
   privacy: { nav: "none", render: () => <PrivacyScreen /> },
   terms: { nav: "none", render: () => <TermsScreen /> },

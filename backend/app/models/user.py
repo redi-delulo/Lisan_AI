@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, true
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -49,6 +49,11 @@ class Profile(IdMixin, TimestampMixin, Base):
     arabic_font: Mapped[str] = mapped_column(String(16), default="sans", server_default="sans", nullable=False)
     text_size: Mapped[str] = mapped_column(String(16), default="normal", server_default="normal", nullable=False)
     weekly_report_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)  # parents: weekly child summary
+    # Daily study reminder (off until the learner turns it on): a notice at this hour in their time zone if they
+    # have not learned yet that day, and an email too when study_reminder_email is on.
+    study_reminder: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    study_reminder_hour: Mapped[int] = mapped_column(Integer, default=18, server_default="18", nullable=False)
+    study_reminder_email: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
 
     user: Mapped[User] = relationship(back_populates="profile")
 

@@ -1,0 +1,107 @@
+"use client"
+
+/** Notices: lesson updates, payments, account changes and study reminders, newest first. */
+import Link from "next/link"
+import { useEffect, useState } from "react"
+import { Bell, BookOpen, CreditCard, Flame, ShieldCheck } from "lucide-react"
+
+import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
+import { useI18n, useT } from "@/components/i18n-provider"
+import { api, ApiError, Notice } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+/** The texts the server sends (see backend app/services/notices.py), listed so they are translated. */
+export const NOTICE_TEXTS = (t: (s: string) => string) => [
+  t("Please approve a tutor lesson"), t("{name} asked for a {subject} lesson on {when}. Open Family to approve or decline it."),
+  t("New lesson request"), t("You have a new {subject} lesson request for {when}. Open Lessons to accept or decline it."),
+  t("You have a new {subject} lesson request for {when}, approved by the student's guardian."),
+  t("Your lesson was accepted"), t("Your {subject} lesson on {when} was accepted."),
+  t("Your {subject} lesson on {when} was accepted. Please pay in Lessons to confirm it."),
+  t("A tutor accepted your child's lesson"), t("The {subject} lesson on {when} was accepted."),
+  t("The {subject} lesson on {when} was accepted. Please pay in Family to confirm it."),
+  t("Lesson update"), t("Your {subject} lesson request for {when} was declined by the tutor."), t("Your {subject} lesson on {when} was cancelled by the tutor."),
+  t("A lesson was cancelled"), t("The {subject} lesson on {when} was cancelled by the student."),
+  t("Lesson cancelled"), t("Your {subject} lesson on {when} was cancelled because the tutor is no longer available."),
+  t("Your tutor application"), t("Your tutor profile is approved and now visible to students."), t("Your tutor application needs changes."), t("Your tutor profile was suspended."),
+  t("Membership active"), t("Thank you! The {plan} plan is active until {date}. We received {amount}."),
+  t("A lesson was paid"), t("The {subject} lesson on {when} is paid. Please add the meeting link in Lessons."),
+  t("Payment received"), t("We received {amount} for the {subject} lesson on {when}. Thank you!"),
+  t("Refund sent"), t("We refunded {amount} for a cancelled lesson. Reference: {reference}."),
+  t("Your payout account changed"), t("Your payout account was set to {method} ending in {last4}. If this wasn't you, contact Lisan support now."),
+  t("Payout sent"), t("We sent {amount} to your {method} account ending in {last4}. Reference: {reference}."),
+  t("Payout not sent"), t("Your payout request of {amount} was not sent. The money is back in your available balance."),
+  t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
+]
+
+const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame } as const
+
+/** Fill a translated notice text: lesson times in the reader's own time zone and language. */
+export function useNoticeText() {
+  const { t, locale } = useI18n()
+  return (text: string, params: Record<string, string>) => {
+    const vars: Record<string, string> = { ...params }
+    if (params.when) {
+      const d = new Date(params.when)
+      if (!Number.isNaN(d.getTime())) vars.when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(d)
+    }
+    return t(text, vars)
+  }
+}
+
+export function NoticesScreen() {
+  const t = useT()
+  const { locale } = useI18n()
+  const fill = useNoticeText()
+  const [items, setItems] = useState<Notice[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function load() {
+    setError(null)
+    try {
+      const r = await api.notices()
+      setItems(r.items)
+      if (r.unread) {
+        await api.readNotices()
+        window.dispatchEvent(new Event("lisan:notices-read"))
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t("Could not load notices."))
+    }
+  }
+  useEffect(() => { void load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <header>
+        <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><Bell className="h-8 w-8 text-[var(--orange)]" /> {t("Notices")}</h1>
+        <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Lesson updates, payments and study reminders. Important ones are emailed too.")}</p>
+      </header>
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
+      {!items && !error && <LoadingState />}
+      {items && items.length === 0 && <EmptyState title="No notices yet" text="Lesson updates, payments and study reminders show here." />}
+      {items && items.length > 0 && (
+        <ul className="space-y-3">
+          {items.map((n) => {
+            const Icon = ICONS[n.kind as keyof typeof ICONS] ?? Bell
+            return (
+              <li key={n.id}>
+                <Card className={cn("flex gap-4", !n.read && "border-[var(--orange)]")}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#FFF4E5] text-[var(--orange-text)]"><Icon className="h-5 w-5" aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="font-black text-[var(--navy)]">{fill(n.title, n.params)}{!n.read && <span className="ms-2 rounded-full bg-[var(--orange-text)] px-2 py-0.5 text-xs text-white">{t("New")}</span>}</h2>
+                      <time dateTime={n.created_at} className="text-xs font-semibold text-[var(--text-muted)]">{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(n.created_at))}</time>
+                    </div>
+                    <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{fill(n.body, n.params)}</p>
+                    {n.note && <p className="mt-2 rounded-[var(--radius-md)] bg-[#F3F7FC] p-3 text-sm text-[var(--navy)]" dir="auto"><span className="font-bold">{t("Message:")}</span> {n.note}</p>}
+                    {n.link && <Link href={`/${n.link}`} className="mt-3 inline-block text-sm font-black text-[var(--orange-text)] hover:underline">{t("Open")}</Link>}
+                  </div>
+                </Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

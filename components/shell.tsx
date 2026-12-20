@@ -6,13 +6,14 @@
  */
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ReactNode } from "react"
-import { AlertCircle, ArrowLeft, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
+import { ReactNode, useEffect, useState } from "react"
+import { AlertCircle, ArrowLeft, Bell, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { MfaCodeForm } from "@/components/mfa-code-form"
+import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 /**
@@ -65,10 +66,11 @@ const mobileNav: Array<{ key: NavKey; href: string; label: string; icon: typeof 
 export function AppLogo({ centered = false, light = false, compact = false, wideOnly = false }: { centered?: boolean; light?: boolean; compact?: boolean; wideOnly?: boolean }) {
   const { locale, t } = useI18n()
   return (
-    <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")} aria-label={t("Lisan AI Tutor home")}>
+    <Link href="/home" className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")}>
+      <span className="sr-only">{t("Lisan AI Tutor home")}</span>
       <img src={assets.logoMark} alt="" className={cn("shrink-0 object-contain", compact ? "h-10 w-10" : "h-12 w-12")} />
       {/* wideOnly: the name shows only on wide screens, so the menu has room for long Amharic and Arabic labels. */}
-      <span className={cn("min-w-0 leading-none", wideOnly && (locale === "en" ? "hidden xl:block" : "hidden"))}>
+      <span aria-hidden className={cn("min-w-0 leading-none", wideOnly && (locale === "en" ? "hidden xl:block" : "hidden"))}>
         <span className={cn("block truncate font-black tracking-tight", compact ? "text-xl" : "text-2xl", light ? "text-white" : "text-[var(--navy)]")}>
           Lisan <span className={light ? "text-[var(--orange)]" : "text-[var(--orange-text)]"}>AI</span> Tutor
         </span>
@@ -136,6 +138,7 @@ function DesktopNavbar({ active }: { active: NavKey }) {
           <Link href="/help" aria-label={t("Student Help Center")} title={t("Help")} className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", active === "help" && "bg-white/15")}>
             <CircleHelp className="h-6 w-6" />
           </Link>
+          {user && <NoticeBell light />}
           {loading ? (
             <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-label={t("Loading...")} />
           ) : user ? (
@@ -155,6 +158,29 @@ function DesktopNavbar({ active }: { active: NavKey }) {
         </div>
       </div>
     </nav>
+  )
+}
+
+/** The bell: unread notices. Checks on each page and every two minutes while the tab is open. */
+function NoticeBell({ light = false }: { light?: boolean }) {
+  const t = useT()
+  const [unread, setUnread] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const check = () => { if (document.visibilityState === "visible") api.notices().then((r) => alive && setUnread(r.unread)).catch(() => {}) }
+    const read = () => setUnread(0)
+    check()
+    const id = window.setInterval(check, 120_000)
+    window.addEventListener("lisan:notices-read", read)
+    return () => { alive = false; window.clearInterval(id); window.removeEventListener("lisan:notices-read", read) }
+  }, [])
+  const label = unread ? t("Notices, {count} new", { count: unread }) : t("Notices")
+  return (
+    <Link href="/notices" aria-label={label} title={label} data-testid="notice-bell"
+      className={cn("relative grid h-10 w-10 place-items-center rounded-full", light ? "hover:bg-white/10" : "h-11 w-11 text-[var(--navy)]")}>
+      <Bell className="h-6 w-6" aria-hidden />
+      {unread > 0 && <span className="absolute -end-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--error)] px-1 text-[11px] font-black text-white" aria-hidden>{unread > 9 ? "9+" : unread}</span>}
+    </Link>
   )
 }
 
@@ -197,8 +223,9 @@ function MobileTopBar() {
       <div className="flex items-center gap-1">
         <LanguageSwitcher compact />
         <Link href="/help" aria-label={t("Student Help Center")} className="grid h-11 w-11 place-items-center rounded-full text-[var(--navy)]"><CircleHelp className="h-6 w-6" /></Link>
+        {user && <NoticeBell />}
         {user ? (
-          <Link href="/profile" aria-label={t("Open profile")}><Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} /></Link>
+          <Link href="/profile"><Avatar name={user.profile.full_name} photoUrl={user.profile.photo_url} /><span className="sr-only">{t("Open profile")}</span></Link>
         ) : (
           <Link href="/signin" className="text-sm font-bold text-[var(--navy)]">{t("Login")}</Link>
         )}

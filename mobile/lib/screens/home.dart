@@ -8,6 +8,7 @@ import 'exams.dart';
 import 'progress.dart';
 import 'competitions.dart';
 import 'listening.dart';
+import 'notices.dart';
 import 'siltigna.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -19,7 +20,7 @@ class HomeScreen extends StatelessWidget {
     final s = context.watch<Session>();
     final u = s.user!;
     return Scaffold(
-      appBar: AppBar(title: Row(children: [Image.asset('assets/logo.png', height: 32), const SizedBox(width: 10), const Text('Lisan AI Tutor')])),
+      appBar: AppBar(title: Row(children: [Image.asset('assets/logo.png', height: 32), const SizedBox(width: 10), const Text('Lisan AI Tutor')]), actions: const [NoticeBell()]),
       body: RefreshIndicator(
         onRefresh: s.refresh,
         child: ListView(padding: const EdgeInsets.all(16), children: [

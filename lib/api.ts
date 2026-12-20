@@ -21,6 +21,22 @@ export interface Profile {
   arabic_font: ArabicFont
   text_size: TextSize
   weekly_report_email?: boolean
+  study_reminder?: boolean
+  study_reminder_hour?: number
+  study_reminder_email?: boolean
+}
+
+export interface Notice {
+  id: string
+  kind: "lesson" | "payment" | "account" | "reminder" | string
+  key: string
+  title: string
+  body: string
+  params: Record<string, string>
+  note: string | null
+  link: string | null
+  created_at: string
+  read: boolean
 }
 
 export type EthiopicFont = "sans" | "serif" | "abyssinica" | "menbere"
@@ -533,6 +549,8 @@ export const api = {
   createCompetition: (body: CompetitionInput) => request<Competition>("POST", "/admin/competitions", body),
   competitionAction: (id: string, action: "publish" | "cancel" | "publish-results") => request<Competition>("POST", `/admin/competitions/${encodeURIComponent(id)}/${action}`),
   myAchievements: () => request<Achievements>("GET", "/achievements/me"),
+  notices: () => request<{ items: Notice[]; unread: number }>("GET", "/notices"),
+  readNotices: (ids?: string[]) => request<{ unread: number }>("POST", "/notices/read", ids ? { ids } : {}),
   childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),
   myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),
   childReport: (childId: string, days: 7 | 30) => request<LearnerReport>("GET", `/family/children/${encodeURIComponent(childId)}/report?days=${days}`),

@@ -36,7 +36,7 @@ from app.core.config import get_settings
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
 from app.school.uploads import UploadRejected, safe_display_name, validate_upload
 from app.services import audit, family
-from app.services.mailer import send_email
+from app.services.notices import iso, notify
 from app.services.storage import get_storage
 
 router = APIRouter(tags=["marketplace"])
@@ -44,9 +44,6 @@ router = APIRouter(tags=["marketplace"])
 LANGS = {"en": "English", "am": "Amharic", "ar": "Arabic", "om": "Afaan Oromo", "ti": "Tigrinya", "so": "Somali", "sil": "Siltigna"}
 
 
-def _notify(user: User | None, subject: str, text: str) -> None:
-    if user is not None and user.email:
-        send_email(user.email, subject, text + "\n\n— Lisan AI Tutor")
 
 
 def _first_name(user: User) -> str:
@@ -442,11 +439,10 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
     db.flush()
     audit.record(db, "booking.created", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
     db.commit()
-    when = start.strftime("%Y-%m-%d %H:%M UTC")
     if needs_guardian:
-        _notify(guardian, "Please approve a tutor lesson", f"{ctx.user.profile.full_name} asked for a {body.subject} lesson on {when}. Open Family in Lisan AI Tutor to approve or decline it.")
+        notify(db, guardian, "lesson.guardian_approval", name=ctx.user.profile.full_name, subject=body.subject, when=iso(start))
     else:
-        _notify(db.get(User, t.user_id), "New lesson request", f"You have a new {body.subject} lesson request for {when}. Open Bookings in Lisan AI Tutor to accept or decline.")
+        notify(db, db.get(User, t.user_id), "lesson.new_request", subject=body.subject, when=iso(start))
     return _booking_out(db, b, "student")
 
 
@@ -496,12 +492,11 @@ def accept_booking(booking_id: str, request: Request, ctx: AuthContext = Depends
     audit.record(db, "booking.accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
     db.commit()
     student = db.get(User, b.student_user_id)
-    pay = " Please pay in Lessons to confirm it." if b.payment_status == "awaiting_payment" else ""
+    pay = "_pay" if b.payment_status == "awaiting_payment" else ""
     if not family.is_minor(db, b.student_user_id):
-        _notify(student, "Your lesson was accepted", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.{pay}")
+        notify(db, student, "lesson.accepted" + pay, subject=b.subject, when=iso(b.start_at))
     if b.guardian_user_id:
-        pay_g = " Please pay in Family → Tutor lessons to confirm it." if b.payment_status == "awaiting_payment" else ""
-        _notify(db.get(User, b.guardian_user_id), "A tutor accepted your child's lesson", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was accepted.{pay_g}")
+        notify(db, db.get(User, b.guardian_user_id), "lesson.child_accepted" + pay, subject=b.subject, when=iso(b.start_at))
     return _booking_out(db, b, "tutor")
 
 
@@ -519,7 +514,8 @@ def decline_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(
     elif b.payment_status == "awaiting_payment":
         b.payment_status = "not_required"
     db.commit()
-    _notify(db.get(User, b.student_user_id), "Lesson update", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was {b.status} by the tutor. {body.reason}".strip())
+    notify(db, db.get(User, b.student_user_id), "lesson.declined" if b.status == "declined" else "lesson.cancelled_by_tutor",
+           note=b.status_reason, subject=b.subject, when=iso(b.start_at))
     return _booking_out(db, b, "tutor")
 
 
@@ -576,7 +572,7 @@ def cancel_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(c
     db.commit()
     if was_with_tutor:
         t = db.get(TutorProfile, b.tutor_profile_id)
-        _notify(db.get(User, t.user_id) if t else None, "A lesson was cancelled", f"The {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was cancelled by the student.")
+        notify(db, db.get(User, t.user_id) if t else None, "lesson.cancelled_by_student", subject=b.subject, when=iso(b.start_at))
     return _booking_out(db, b, "student")
 
 
@@ -632,7 +628,7 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
     audit.record(db, "booking.guardian_" + ("approved" if approve else "declined"), actor_user_id=parent.id, target_type="booking", target_id=b.id, request=request)
     db.commit()
     if approve:
-        _notify(db.get(User, t.user_id) if t else None, "New lesson request", f"You have a new {b.subject} lesson request for {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC (approved by the student's guardian).")
+        notify(db, db.get(User, t.user_id) if t else None, "lesson.new_request_approved", subject=b.subject, when=iso(b.start_at))
     return _booking_out(db, b, "guardian")
 
 
@@ -731,15 +727,14 @@ def admin_review_tutor(tutor_id: str, body: TutorDecisionIn, request: Request, c
             b.status, b.status_reason, b.cancelled_by = "cancelled", "The tutor is no longer available.", "tutor"
             if not start_refund(db, b, "Tutor suspended.") and b.payment_status == "awaiting_payment":
                 b.payment_status = "not_required"
-            _notify(db.get(User, b.student_user_id), "Lesson cancelled", f"Your {b.subject} lesson on {as_utc(b.start_at):%Y-%m-%d %H:%M} UTC was cancelled because the tutor is no longer available.")
+            notify(db, db.get(User, b.student_user_id), "lesson.tutor_unavailable", commit=False, subject=b.subject, when=iso(b.start_at))
     t.review_comment, t.reviewed_by = body.comment, ctx.user.id
     audit.record(db, f"tutor.{body.decision}", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request,
                  details={"minors_cleared": t.minors_cleared})
     db.commit()
     applicant = db.get(User, t.user_id)
-    msg = {"approve": "Your tutor profile is approved and now visible to students.",
-           "reject": f"Your tutor application needs changes: {body.comment}", "suspend": f"Your tutor profile was suspended: {body.comment}"}[body.decision]
-    _notify(applicant, "Your Lisan tutor application", msg)
+    key = {"approve": "tutor.approved", "reject": "tutor.changes", "suspend": "tutor.suspended"}[body.decision]
+    notify(db, applicant, key, note=None if body.decision == "approve" else body.comment)
     return _admin_out(db, t)
 
 

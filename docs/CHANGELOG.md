@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc21 — Notices and daily study reminders (2026-12-20)
+
+- Notices: lesson requests, approvals, cancellations, payments, refunds, payouts and tutor-application decisions are now saved in Lisan as well as emailed. A bell with the number of new notices sits in the top menu (website) and on Home (app); the Notices page lists them newest first and marks them read.
+- Notices show in English, Amharic or Arabic, with lesson times in the reader's own time zone. A tutor's reason or an admin's comment is shown as written. A test checks every notice text is translated on the website and in the app.
+- Daily study reminder (off by default): learners choose the hour; on days they have not learned yet they get one notice, and an email if they ask for it. Run `python -m app.reports.reminders` every hour (see DEPLOYMENT.md).
+- An email that fails to send no longer turns the action into an error: the notice is still saved and the failure is logged.
+- Notices are in "Download my data" and are deleted with the account. Migration 0019.
+- Accessibility: logo and profile links name themselves from their text (WCAG 2.5.3); 0 axe violations on the new pages in 3 languages and 2 sizes.
+- Not yet: phone push notifications (need a Firebase project and keys). Reminders reach the phone through Notices and email for now.
+- Tests: backend 180 passed (SQLite and PostgreSQL), app 23/23, website notices browser test 10/10, all earlier browser tests pass.
+
 ## 1.0.0-rc20 — Offline learning in the app (2026-12-19)
 
 - The app keeps a copy of learning pages it has opened: grades, subjects, textbooks, chapters, Siltigna guide, word cards and proverbs, reports, streak and badges, plan, competitions. Without internet these open from the saved copy; pages never opened say there is no internet. Payments, tutors, chat and admin are never saved.

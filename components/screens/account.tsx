@@ -17,7 +17,7 @@ import { SecurityCard } from "@/components/screens/security"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { useT } from "@/components/i18n-provider"
+import { useI18n, useT } from "@/components/i18n-provider"
 
 /** Profile photo with Change / Remove. The server re-saves it as a square JPEG without hidden data (like GPS). */
 export function PhotoPicker({ name, photoUrl, onPick, onRemove }: { name: string; photoUrl: string | null; onPick: (f: File) => Promise<void>; onRemove: () => Promise<void> }) {
@@ -114,6 +114,7 @@ export function ProfileScreen() {
       </Card>
 
       <ReadingPrefsCard />
+      {user.roles.includes("student") && <StudyReminderCard />}
       {user.permissions.includes("family:manage") && <WeeklyEmailCard />}
       <YourDataCard />
 
@@ -313,6 +314,54 @@ function Pager({ total, offset, size, onPage }: { total: number; offset: number;
       <span>{t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(offset + size, total), total })}</span>
       <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">{t("Next")}</button>
     </div>
+  )
+}
+
+function StudyReminderCard() {
+  const t = useT()
+  const { locale } = useI18n()
+  const { user, setUser } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!user) return null
+  const p = user.profile
+  const on = p.study_reminder === true
+  const hour = p.study_reminder_hour ?? 18
+  async function save(body: { study_reminder?: boolean; study_reminder_hour?: number; study_reminder_email?: boolean }) {
+    setBusy(true)
+    setError(null)
+    try { setUser(await api.updateProfile(body)) } catch { setError(t("Could not save. Please try again.")) } finally { setBusy(false) }
+  }
+  const hourLabel = (h: number) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 1, h)))
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-black text-[var(--navy)]">{t("Daily study reminder")}</h2>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("On days you have not learned yet, we remind you once at the time you choose.")}</p>
+        </div>
+        <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => void save({ study_reminder: !on })} className={cn("relative h-8 w-14 rounded-full transition", on ? "bg-[var(--green)]" : "bg-gray-300")}>
+          <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", on ? "left-7" : "left-1")} />
+          <span className="sr-only">{t("Daily study reminder")}</span>
+        </button>
+      </div>
+      {on && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-bold text-[var(--navy)]">
+            {t("Remind me at")}
+            <select value={hour} disabled={busy} onChange={(e) => void save({ study_reminder_hour: Number(e.target.value) })} className="mt-1 block w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-3 py-2">
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+            </select>
+            <span className="mt-1 block text-xs font-semibold text-[var(--text-muted)]">{t("Your time zone: {zone}", { zone: p.time_zone })}</span>
+          </label>
+          <label className="flex items-center gap-3 self-center text-sm font-bold text-[var(--navy)]">
+            <input type="checkbox" checked={p.study_reminder_email === true} disabled={busy || !user.email_verified} onChange={(e) => void save({ study_reminder_email: e.target.checked })} className="h-5 w-5" />
+            {t("Also send it by email")}
+          </label>
+        </div>
+      )}
+      {error && <ErrorState message={error} />}
+    </Card>
   )
 }
 

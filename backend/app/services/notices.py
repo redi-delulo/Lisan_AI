@@ -1,0 +1,120 @@
+"""Send a notice: saved in Lisan (the bell on the website, Notices in the app) and, usually, emailed.
+
+Every notice uses a template below. Titles and bodies are plain English with {placeholders}; the website and the
+app translate them (the same texts are listed in components/screens/notices.tsx and mobile/lib/screens/notices.dart,
+and a test checks they match). Params are filled in after translating:
+
+- {when}: a lesson time, stored as an ISO time and shown in the reader's own time zone (UTC in emails)
+- {date}: a date (YYYY-MM-DD)
+- everything else: shown as given (names, subjects, amounts, plan names, references)
+
+`note` is text someone else wrote (a tutor's reason, an admin's comment): shown as written, not translated.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+from app.models.notice import Notice
+from app.models.user import User
+from app.services.mailer import send_email
+
+log = logging.getLogger("lisan.notices")
+
+# key: (kind, link, title, body)
+TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
+    # Lessons
+    "lesson.guardian_approval": ("lesson", "family", "Please approve a tutor lesson",
+                                 "{name} asked for a {subject} lesson on {when}. Open Family to approve or decline it."),
+    "lesson.new_request": ("lesson", "bookings", "New lesson request",
+                           "You have a new {subject} lesson request for {when}. Open Lessons to accept or decline it."),
+    "lesson.new_request_approved": ("lesson", "bookings", "New lesson request",
+                                    "You have a new {subject} lesson request for {when}, approved by the student's guardian."),
+    "lesson.accepted": ("lesson", "bookings", "Your lesson was accepted", "Your {subject} lesson on {when} was accepted."),
+    "lesson.accepted_pay": ("lesson", "bookings", "Your lesson was accepted",
+                            "Your {subject} lesson on {when} was accepted. Please pay in Lessons to confirm it."),
+    "lesson.child_accepted": ("lesson", "family", "A tutor accepted your child's lesson", "The {subject} lesson on {when} was accepted."),
+    "lesson.child_accepted_pay": ("lesson", "family", "A tutor accepted your child's lesson",
+                                  "The {subject} lesson on {when} was accepted. Please pay in Family to confirm it."),
+    "lesson.declined": ("lesson", "bookings", "Lesson update", "Your {subject} lesson request for {when} was declined by the tutor."),
+    "lesson.cancelled_by_tutor": ("lesson", "bookings", "Lesson update", "Your {subject} lesson on {when} was cancelled by the tutor."),
+    "lesson.cancelled_by_student": ("lesson", "bookings", "A lesson was cancelled", "The {subject} lesson on {when} was cancelled by the student."),
+    "lesson.tutor_unavailable": ("lesson", "bookings", "Lesson cancelled",
+                                 "Your {subject} lesson on {when} was cancelled because the tutor is no longer available."),
+    # Tutor application
+    "tutor.approved": ("account", "teach", "Your tutor application", "Your tutor profile is approved and now visible to students."),
+    "tutor.changes": ("account", "teach", "Your tutor application", "Your tutor application needs changes."),
+    "tutor.suspended": ("account", "teach", "Your tutor application", "Your tutor profile was suspended."),
+    # Payments
+    "payment.membership": ("payment", "pricing", "Membership active",
+                           "Thank you! The {plan} plan is active until {date}. We received {amount}."),
+    "payment.lesson_paid": ("payment", "bookings", "A lesson was paid",
+                            "The {subject} lesson on {when} is paid. Please add the meeting link in Lessons."),
+    "payment.received": ("payment", "bookings", "Payment received", "We received {amount} for the {subject} lesson on {when}. Thank you!"),
+    "payment.refund": ("payment", "bookings", "Refund sent", "We refunded {amount} for a cancelled lesson. Reference: {reference}."),
+    "payout.account_changed": ("account", "earnings", "Your payout account changed",
+                               "Your payout account was set to {method} ending in {last4}. If this wasn't you, contact Lisan support now."),
+    "payout.sent": ("payment", "earnings", "Payout sent", "We sent {amount} to your {method} account ending in {last4}. Reference: {reference}."),
+    "payout.rejected": ("payment", "earnings", "Payout not sent",
+                        "Your payout request of {amount} was not sent. The money is back in your available balance."),
+    # Study reminders
+    "reminder.streak": ("reminder", "learn", "Time to learn", "A few minutes today keeps your {streak}-day streak going."),
+    "reminder.start": ("reminder", "learn", "Time to learn", "A few minutes of learning today starts a new streak."),
+}
+
+
+def _fill(template: str, params: dict[str, str], *, email: bool) -> str:
+    out = template
+    for k, v in params.items():
+        if k == "when" and email:
+            try:
+                v = datetime.fromisoformat(v).strftime("%Y-%m-%d %H:%M UTC")
+            except ValueError:
+                pass
+        out = out.replace("{" + k + "}", str(v))
+    return out
+
+
+def iso(dt: datetime) -> str:
+    """A lesson time for {when}: always stored in UTC."""
+    from app.models.base import as_utc
+
+    return as_utc(dt).isoformat()
+
+
+def notify(db: Session, user: User | None, key: str, *, note: str | None = None, email: bool = True, commit: bool = True,
+           **params: str) -> Notice | None:
+    """Save a notice for `user` and email it (unless email=False or the account has no email).
+
+    commit=False when the caller commits later (inside a bigger change). An email that fails is logged, not raised:
+    the notice is still in Lisan.
+    """
+    if user is None or not user.is_active:
+        return None
+    kind, link, title, body = TEMPLATES[key]
+    params = {k: str(v) for k, v in params.items()}
+    missing = [p for p in params if "{" + p + "}" not in title + body]
+    assert not missing, f"notice {key}: unknown params {missing}"
+    n = Notice(user_id=user.id, kind=kind, key=key, params=params, note=(note or "").strip() or None, link=link)
+    db.add(n)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    if email and user.email:
+        text = _fill(body, params, email=True) + (f"\n\n{n.note}" if n.note else "")
+        try:
+            send_email(user.email, _fill(title, params, email=True), text + "\n\n— Lisan AI Tutor")
+        except Exception:  # noqa: BLE001 — delivery problems must not undo the change the notice is about
+            log.exception("Notice email failed (key=%s)", key)
+    return n
+
+
+def notice_out(n: Notice) -> dict:
+    kind, link, title, body = TEMPLATES.get(n.key, (n.kind, n.link, "Notice", ""))
+    from app.models.base import as_utc
+
+    return {"id": n.id, "kind": n.kind, "key": n.key, "title": title, "body": body, "params": n.params or {}, "note": n.note,
+            "link": n.link, "created_at": as_utc(n.created_at).isoformat(), "read": n.read_at is not None}

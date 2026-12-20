@@ -12,6 +12,7 @@ import 'package:lisan_ai/offline.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
+import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -22,6 +23,8 @@ final user = {
   'id': 'u1', 'email': 'sara@example.com', 'username': null, 'email_verified': true, 'roles': ['student'],
   'permissions': ['ai:chat', 'exams:take', 'bookings:create'], 'profile': {'full_name': 'Sara Ali'}, 'is_minor': false, 'guardian_status': 'none',
 };
+
+bool noticeRead = false;
 
 /// A tiny fake Lisan backend. Records every request.
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
@@ -79,6 +82,19 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return json({'recorded': days.length, 'ignored': 0});
         case '/api/v1/school/chapters/CH1':
           return json({'id': 'CH1', 'title': 'Fractions', 'number': 3, 'pages': [], 'sections': []});
+        case '/api/v1/notices':
+          return json({'unread': noticeRead ? 0 : 1, 'items': [
+            {'id': 'N1', 'kind': 'lesson', 'key': 'lesson.declined', 'title': 'Lesson update', 'body': 'Your {subject} lesson request for {when} was declined by the tutor.',
+             'params': {'subject': 'Mathematics', 'when': '2026-12-22T09:00:00+00:00'}, 'note': 'I am away that week.', 'link': 'bookings',
+             'created_at': '2026-12-19T08:00:00+00:00', 'read': noticeRead},
+          ]});
+        case '/api/v1/notices/read':
+          noticeRead = true;
+          return json({'unread': 0});
+        case '/api/v1/me/profile':
+          final b = jsonDecode(req.body) as Map;
+          user['profile'] = <String, dynamic>{...(user['profile'] as Map), ...b};
+          return json(user);
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -109,6 +125,10 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     Lang.instance.reset();
     (user['profile'] as Map).remove('preferred_language');
+    for (final k in ['study_reminder', 'study_reminder_hour', 'study_reminder_email']) {
+      (user['profile'] as Map).remove(k);
+    }
+    noticeRead = false;
   });
 
   test('login uses the mobile client, stores the token and sends it as Bearer', () async {
@@ -428,6 +448,57 @@ void main() {
       OfflineStore.instance.offline.value = false;
       await tester.pump();
       expect(find.byKey(const Key('offline-banner')), findsNothing);
+    });
+  });
+
+  group('Notices and reminders', () {
+    testWidgets('bell shows new notices; the list fills the text and marks them read', (tester) async {
+      final session = Session(Api(client: fakeBackend([])));
+      await session.start();
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Home').last); // earlier tests may leave another tab open
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Notices, 1 new'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('notice-bell')));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Lesson update'), findsOneWidget);
+      expect(find.textContaining('Your Mathematics lesson request for '), findsOneWidget);
+      expect(find.textContaining('{'), findsNothing);
+      expect(find.text('Message: I am away that week.'), findsOneWidget);
+      expect(noticeRead, isTrue);
+      await tester.pageBack();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Notices'), findsOneWidget);
+    });
+
+    testWidgets('Amharic: notice text is translated', (tester) async {
+      await Lang.instance.choose('am');
+      final session = Session(Api(client: fakeBackend([])));
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: NoticesScreen())));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('የትምህርት መረጃ'), findsOneWidget);
+      expect(find.textContaining('የMathematics ትምህርት ጥያቄ በአስጠኚው ተቀባይነት አላገኘም።'), findsOneWidget);
+    });
+
+    testWidgets('daily reminder: turn on, choose a time, email option', (tester) async {
+      final seen = <http.Request>[];
+      final session = Session(Api(client: fakeBackend(seen)));
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: StudyReminderScreen())));
+      await tester.pump();
+      expect(find.byKey(const Key('reminder-hour')), findsNothing);
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/me/profile').body), {'study_reminder': true});
+      expect(find.byKey(const Key('reminder-hour')), findsOneWidget);
+      expect(find.text('6:00 PM'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('reminder-email')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/me/profile').body), {'study_reminder_email': true});
     });
   });
 }
