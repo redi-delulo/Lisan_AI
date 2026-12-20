@@ -124,9 +124,22 @@ def test_admin_overview():
     o = admin.get("/api/v1/admin/overview?days=7").json()
     assert o["users_total"] == 3 and o["new_users"] == 3 and len(o["new_users_by_day"]) == 7 and sum(p["value"] for p in o["new_users_by_day"]) == 3
     assert (o["active_learners"], o["ai_messages"], o["tutors_live"], o["bookings_requested"]) == (1, 5, 1, 1)
-    assert o["money"] is None  # platform admins without finance access see no money
+    assert o["money"] is None and o["payments_by_day"] is None  # platform admins without finance access see no money
+    # Daily series: one point per day, today last.
+    for key in ("active_learners_by_day", "ai_messages_by_day", "ai_cost_by_day"):
+        assert len(o[key]) == 7, key
+    assert o["active_learners_by_day"][-1]["value"] == 1 and sum(p["value"] for p in o["ai_messages_by_day"]) == 5
+    rp = {r["key"]: r for r in o["review_progress"]}
+    assert set(rp) == {"siltigna_entries", "siltigna_suggestions", "questions", "chapters", "lessons"}
+    assert all(set(r) == {"key", "approved", "waiting", "needs_changes", "rejected"} for r in rp.values())
+    assert (o["classes_active"], o["homework_set"]) == (0, 0)
     grant("admin@example.com", "finance_admin")
-    assert admin.get("/api/v1/admin/overview").json()["money"]["received_cents"] == 0
+    o = admin.get("/api/v1/admin/overview").json()
+    assert o["money"]["received_cents"] == 0 and len(o["payments_by_day"]) == 30 and sum(p["value"] for p in o["payments_by_day"]) == 0
+    # A native speaker's suggestion shows as waiting in the review progress.
+    s.post("/api/v1/siltigna/suggestions", json={"prompt_key": "greet_hello", "siltigna_text": "X", "agree_to_license": True}, headers=csrf(s))
+    rp = {r["key"]: r for r in admin.get("/api/v1/admin/overview").json()["review_progress"]}
+    assert rp["siltigna_suggestions"]["waiting"] == 1
     assert admin.get("/api/v1/admin/overview?days=5").status_code == 422
     _ = select
 
@@ -137,3 +150,30 @@ def test_as_utc_converts_server_time_zone():
     ny = timezone(timedelta(hours=-5))
     v = as_utc(datetime(2026, 12, 9, 21, 4, tzinfo=ny))  # = 02:04 UTC on the 10th
     assert v.tzinfo == timezone.utc and v.date().day == 10 and v.hour == 2
+
+
+def test_overview_days_are_utc_days_counted_in_the_database():
+    from datetime import datetime, time, timedelta, timezone
+
+    from app.core.db import SessionLocal
+    from app.models.ai import AIConversation, AIMessage
+
+    admin, tc, tid = live_tutor()
+    user("late@example.com")
+    me = uid("late@example.com")
+    today = datetime.now(timezone.utc).date()
+    late_yesterday = datetime.combine(today - timedelta(days=1), time(23, 30), tzinfo=timezone.utc)
+    early_today = datetime.combine(today, time(0, 15), tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        conv = AIConversation(user_id=me, title="t")
+        db.add(conv)
+        db.flush()
+        for t in (late_yesterday, late_yesterday + timedelta(minutes=5), early_today):
+            db.add(AIMessage(conversation_id=conv.id, role="user", content="x", created_at=t))
+        db.add(AIMessage(conversation_id=conv.id, role="assistant", content="y", created_at=early_today))  # not counted
+        db.commit()
+    o = admin.get("/api/v1/admin/overview?days=7").json()
+    msgs = {p["date"]: p["value"] for p in o["ai_messages_by_day"]}
+    assert msgs[str(today - timedelta(days=1))] == 2 and msgs[str(today)] == 1
+    active = {p["date"]: p["value"] for p in o["active_learners_by_day"]}
+    assert active[str(today - timedelta(days=1))] == 1 and active[str(today)] == 1  # one person, counted once per day

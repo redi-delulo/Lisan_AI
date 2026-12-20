@@ -12,6 +12,7 @@ class User(IdMixin, TimestampMixin, Base):
     """An account. Personal details live in `profiles`; roles in `user_roles`."""
 
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_created_at", "created_at"),)
 
     # Email is optional only for child accounts created by a parent (they sign in with a username).
     email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)

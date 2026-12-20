@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -15,6 +15,7 @@ from app.models.base import Base, IdMixin, TimestampMixin
 
 class Payment(IdMixin, TimestampMixin, Base):
     __tablename__ = "payments"
+    __table_args__ = (Index("ix_payments_paid_at", "paid_at"),)
 
     purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership
     booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True)

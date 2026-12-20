@@ -70,7 +70,7 @@ class AssessmentQuestion(IdMixin, Base):
 
 class Attempt(IdMixin, Base):
     __tablename__ = "attempts"
-    __table_args__ = (Index("ix_attempts_user_started", "user_id", "started_at"),)
+    __table_args__ = (Index("ix_attempts_user_started", "user_id", "started_at"), Index("ix_attempts_started", "started_at"))
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     mode: Mapped[str] = mapped_column(String(16), nullable=False)  # assessment | chapter_practice

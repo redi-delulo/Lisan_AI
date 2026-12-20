@@ -24,7 +24,7 @@ class AIConversation(IdMixin, TimestampMixin, Base):
 
 class AIMessage(IdMixin, Base):
     __tablename__ = "ai_messages"
-    __table_args__ = (Index("ix_ai_messages_conversation_created", "conversation_id", "created_at"),)
+    __table_args__ = (Index("ix_ai_messages_conversation_created", "conversation_id", "created_at"), Index("ix_ai_messages_created", "created_at"))
 
     conversation_id: Mapped[str] = mapped_column(ForeignKey("ai_conversations.id", ondelete="CASCADE"), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False)  # user | assistant
@@ -40,7 +40,7 @@ class AIUsageRecord(IdMixin, Base):
     """One row per provider call (successful or failed) for cost and abuse monitoring."""
 
     __tablename__ = "ai_usage_records"
-    __table_args__ = (Index("ix_ai_usage_user_created", "user_id", "created_at"),)
+    __table_args__ = (Index("ix_ai_usage_user_created", "user_id", "created_at"), Index("ix_ai_usage_created", "created_at"))
 
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     provider: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -81,7 +81,7 @@ class AIPracticeItem(IdMixin, Base):
     """An AI-generated practice item. The correct answer stays on the server until the student answers."""
 
     __tablename__ = "ai_practice_items"
-    __table_args__ = (Index("ix_ai_practice_items_user_created", "user_id", "created_at"),)
+    __table_args__ = (Index("ix_ai_practice_items_user_created", "user_id", "created_at"), Index("ix_ai_practice_items_created", "created_at"))
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)  # vocabulary | grammar | listening

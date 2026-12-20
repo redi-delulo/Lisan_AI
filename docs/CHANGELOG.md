@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc25 — Admin dashboard charts (2026-12-20)
+
+- Admin overview (7, 30 or 90 days) now has trend charts: new accounts, active learners, AI tutor messages, AI cost, and payments received (finance staff only). Each chart has a hover and keyboard read-out (arrow keys, Home, End) and a table view with every day's number.
+- Content review progress: Siltigna words and proverbs, Siltigna suggestions and answers, exam questions, textbook chapters and lessons, split into approved / waiting / needs changes / rejected, with a legend, counts in text and a table view.
+- New tiles: open classes and homework set.
+- Faster counting: daily numbers are counted by the database, grouped by UTC day, instead of loading every event into the server. Each table is scanned once (totals come from the daily numbers; active learners come from one de-duplicated list of person-days). New indexes on the time columns the reports filter by (migration 0023). Measured on PostgreSQL with 300,000 AI messages over 90 days: the whole overview takes 0.94 s; the previous way took 1.99 s for two of the charts alone.
+- Days are UTC days on both SQLite and PostgreSQL, whatever the database server's time zone (tested).
+- Tests: backend 190 passed (SQLite and PostgreSQL), overview browser test 11/11 (charts, keyboard read-out, table totals, English/Amharic/Arabic, phone width, 0 accessibility violations).
+
 ## 1.0.0-rc24 — Teacher classrooms (2026-12-20)
 
 - Teachers (school teachers and verified tutors; new permission `classes:teach`) create classes, optionally for a grade and subject. Each class has a 6-letter join code (no look-alike letters); a new code stops the old one.

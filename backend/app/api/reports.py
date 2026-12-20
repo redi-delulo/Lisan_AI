@@ -16,7 +16,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import distinct, func, select, union
+from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session
 
 from app.api.schemas import StrictModel
@@ -30,7 +30,9 @@ from app.models.membership import Subscription
 from app.models.moderation import Report
 from app.models.payments import Payment, Payout
 from app.models.rbac import Role, UserRole
-from app.models.school import Lesson, TextbookVersion
+from app.models.school import Chapter, Lesson, TextbookVersion
+from app.models.siltigna import SiltignaEntry, SiltignaSuggestion
+from app.models.classroom import Classroom, Homework
 from app.models.user import User
 from app.rbac.deps import AuthContext, current_auth, require_permission
 from app.reports.achievements import Achievements, achievements
@@ -203,6 +205,19 @@ class Point(BaseModel):
     value: int
 
 
+class FloatPoint(BaseModel):
+    date: date
+    value: float
+
+
+class ReviewProgress(BaseModel):
+    key: str            # siltigna_entries | siltigna_suggestions | questions | chapters | lessons
+    approved: int
+    waiting: int
+    needs_changes: int
+    rejected: int
+
+
 class Overview(BaseModel):
     days: int
     users_total: int
@@ -226,6 +241,28 @@ class Overview(BaseModel):
     average_tutor_rating: float | None
     open_reports: int
     money: dict | None
+    # Daily series for the charts (UTC days, oldest first, one point per day).
+    active_learners_by_day: list[Point] = []
+    ai_messages_by_day: list[Point] = []
+    ai_cost_by_day: list[FloatPoint] = []
+    payments_by_day: list[Point] | None = None  # cents received; finance:read only
+    review_progress: list[ReviewProgress] = []
+    classes_active: int = 0
+    homework_set: int = 0
+
+
+def _utc_day(db: Session):  # noqa: ANN202
+    """The UTC calendar day of a timestamp column, computed by the database.
+
+    SQLite stores times as UTC text, so date() is already the UTC day. PostgreSQL stores an instant; convert it to UTC
+    first so the answer does not depend on the server's time zone setting."""
+    if db.get_bind().dialect.name == "postgresql":
+        return lambda col: func.date(func.timezone("UTC", col))
+    return lambda col: func.date(col)
+
+
+def _as_date(v) -> date:  # noqa: ANN001 — SQLite gives "YYYY-MM-DD", PostgreSQL a date
+    return v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
 
 
 @router.get("/admin/overview", response_model=Overview)
@@ -240,15 +277,8 @@ def overview(days: int = Query(default=30), ctx: AuthContext = Depends(require_p
         return int(db.scalar(stmt) or 0)
 
     roles = {k: n for k, n in db.execute(select(Role.key, func.count(UserRole.id)).join(UserRole, UserRole.role_id == Role.id).group_by(Role.key))}
-    signups = db.scalars(select(User.created_at).where(User.created_at >= since)).all()
-    per_day: dict[date, int] = {}
-    for t in signups:
-        per_day[as_utc(t).date()] = per_day.get(as_utc(t).date(), 0) + 1
-    active_ids = union(
-        select(AIConversation.user_id).join(AIMessage, AIMessage.conversation_id == AIConversation.id).where(AIMessage.role == "user", AIMessage.created_at >= since),
-        select(AIPracticeItem.user_id).where(AIPracticeItem.created_at >= since),
-        select(Attempt.user_id).where(Attempt.started_at >= since),
-    ).subquery()
+    signup_day = _utc_day(db)(User.created_at)
+    signups_per_day = {_as_date(d): int(n) for d, n in db.execute(select(signup_day, func.count()).where(User.created_at >= since).group_by(signup_day))}
     attempts = db.scalars(select(Attempt).where(Attempt.status != "in_progress", Attempt.submitted_at >= since)).all()
     pcts = [round(100 * a.score / a.max_score) for a in attempts if a.max_score and a.score is not None]
     rating = db.scalar(select(func.avg(TutorReview.rating)).where(TutorReview.hidden.is_(False)))
@@ -264,11 +294,66 @@ def overview(days: int = Query(default=30), ctx: AuthContext = Depends(require_p
             "payouts_waiting": count(select(func.count(Payout.id)).where(Payout.status == "requested")),
             "refunds_waiting": count(select(func.count(Payment.id)).where(Payment.status == "refund_pending")),
         }
+    day_list = [start_day + timedelta(days=i) for i in range(days)]
+    # Counting happens in the database, grouped by UTC day (one row per day comes back, not one per event).
+    day = _utc_day(db)
+
+    def per_day(stmt) -> dict[date, float]:  # noqa: ANN001 — stmt selects (day, value) grouped by day
+        return {_as_date(d): float(v or 0) for d, v in db.execute(stmt)}
+
+    def series(values: dict[date, float]) -> list[Point]:
+        return [Point(date=d, value=int(values.get(d, 0))) for d in day_list]
+
+    msg_day = day(AIMessage.created_at)
+    ai_messages_by_day = series(per_day(select(msg_day, func.count()).where(AIMessage.role == "user", AIMessage.created_at >= since).group_by(msg_day)))
+    # Active learners per day: distinct people who messaged the AI tutor, made a practice set or started a quiz that day.
+    pairs = union(
+        select(day(AIMessage.created_at).label("d"), AIConversation.user_id.label("u")).join(AIConversation, AIConversation.id == AIMessage.conversation_id)
+        .where(AIMessage.role == "user", AIMessage.created_at >= since),
+        select(day(AIPracticeItem.created_at).label("d"), AIPracticeItem.user_id.label("u")).where(AIPracticeItem.created_at >= since),
+        select(day(Attempt.started_at).label("d"), Attempt.user_id.label("u")).where(Attempt.started_at >= since),
+    ).subquery()
+    # One pass: the union already removes repeats, so this returns one row per (day, person) — far fewer rows than events.
+    people_per_day: dict[date, int] = {}
+    people: set[str] = set()
+    for d, u in db.execute(select(pairs.c.d, pairs.c.u)):
+        people_per_day[_as_date(d)] = people_per_day.get(_as_date(d), 0) + 1
+        people.add(u)
+    active_by_day = series(people_per_day)
+    cost_day = day(AIUsageRecord.created_at)
+    cost = per_day(select(cost_day, func.sum(AIUsageRecord.cost_estimate_usd)).where(AIUsageRecord.created_at >= since).group_by(cost_day))
+    payments_by_day = None
+    if money is not None:
+        pay_day = day(Payment.paid_at)
+        payments_by_day = series(per_day(select(pay_day, func.sum(Payment.amount_cents))
+                                         .where(Payment.status.in_(("paid", "refund_pending", "refunded")), Payment.paid_at >= since).group_by(pay_day)))
+
+    def by_status(col, mapping: dict[str, str]) -> dict[str, int]:  # noqa: ANN001
+        out = {"approved": 0, "waiting": 0, "needs_changes": 0, "rejected": 0}
+        for st, n in db.execute(select(col, func.count()).group_by(col)):
+            bucket = mapping.get(st)
+            if bucket:
+                out[bucket] += int(n)
+        return out
+
+    review_progress = [
+        ReviewProgress(key="siltigna_entries", **by_status(SiltignaEntry.review_status, {"approved": "approved", "unreviewed": "waiting", "needs_changes": "needs_changes", "rejected": "rejected"})),
+        ReviewProgress(key="siltigna_suggestions", **by_status(SiltignaSuggestion.status, {"accepted": "approved", "open": "waiting", "rejected": "rejected"})),
+        ReviewProgress(key="questions", **by_status(Question.review_status, {"approved": "approved", "in_review": "waiting", "needs_changes": "needs_changes", "retired": "rejected"})),
+        ReviewProgress(key="chapters", **by_status(Chapter.review_status, {"approved": "approved", "proposed": "waiting", "rejected": "rejected"})),
+        ReviewProgress(key="lessons", **by_status(Lesson.review_status, {"approved": "approved", "in_review": "waiting", "needs_changes": "needs_changes"})),
+    ]
+
     return Overview(
-        days=days, users_total=count(select(func.count(User.id))), users_by_role=roles, new_users=len(signups),
-        new_users_by_day=[Point(date=start_day + timedelta(days=i), value=per_day.get(start_day + timedelta(days=i), 0)) for i in range(days)],
-        active_learners=count(select(func.count(distinct(active_ids.c[0])))),
-        ai_messages=count(select(func.count(AIMessage.id)).where(AIMessage.role == "user", AIMessage.created_at >= since)),
+        active_learners_by_day=active_by_day, ai_messages_by_day=ai_messages_by_day,
+        ai_cost_by_day=[FloatPoint(date=d, value=round(cost.get(d, 0.0), 4)) for d in day_list],
+        payments_by_day=payments_by_day, review_progress=review_progress,
+        classes_active=count(select(func.count(Classroom.id)).where(Classroom.status == "active")),
+        homework_set=count(select(func.count(Homework.id)).where(Homework.created_at >= since)),
+        days=days, users_total=count(select(func.count(User.id))), users_by_role=roles, new_users=sum(signups_per_day.values()),
+        new_users_by_day=[Point(date=start_day + timedelta(days=i), value=signups_per_day.get(start_day + timedelta(days=i), 0)) for i in range(days)],
+        active_learners=len(people),
+        ai_messages=sum(p.value for p in ai_messages_by_day),
         practice_sets=count(select(func.count(AIPracticeItem.id)).where(AIPracticeItem.created_at >= since)),
         ai_cost_usd=round(float(db.scalar(select(func.coalesce(func.sum(AIUsageRecord.cost_estimate_usd), 0)).where(AIUsageRecord.created_at >= since)) or 0), 4),
         exams_finished=len(attempts), exam_average_percent=round(sum(pcts) / len(pcts)) if pcts else None,

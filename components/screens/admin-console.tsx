@@ -8,6 +8,7 @@ import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, ModReport, Overview } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { DailyBars, ReviewProgress } from "@/components/charts"
 
 function errorText(e: unknown) {
   if (e instanceof ApiError) return e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page to do this." : e.message
@@ -20,6 +21,13 @@ function Stat({ label, value, href, warn }: { label: string; value: string | num
   return href ? <Link href={href} className="block">{inner}</Link> : inner
 }
 
+const REVIEW_LABELS: Record<string, string> = {
+  siltigna_entries: "Siltigna words and proverbs", siltigna_suggestions: "Siltigna suggestions and answers", questions: "Exam questions",
+  chapters: "Textbook chapters", lessons: "Lessons",
+}
+/** Listed so the labels are translated. */
+export const REVIEW_TEXTS = (t: (s: string) => string) => [t("Siltigna words and proverbs"), t("Siltigna suggestions and answers"), t("Exam questions"), t("Textbook chapters"), t("Lessons")]
+
 export function OverviewPanel() {
   const t = useT()
   const birr = (c: number) => t("{n} Birr", { n: (c / 100).toLocaleString(undefined, { maximumFractionDigits: 0 }) })
@@ -28,7 +36,6 @@ export function OverviewPanel() {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { setO(null); api.adminOverview(days).then(setO).catch((e) => setError(errorText(e))) }, [days])
   if (error) return <ErrorState message={error} />
-  const max = o ? Math.max(1, ...o.new_users_by_day.map((p) => p.value)) : 1
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
@@ -50,12 +57,15 @@ export function OverviewPanel() {
             <Stat label={t("Active learners ({n} days)", { n: o.days })} value={o.active_learners} />
             <Stat label="Students · parents · tutors" value={`${o.users_by_role.student ?? 0} · ${o.users_by_role.parent ?? 0} · ${o.users_by_role.teacher ?? 0}`} />
           </div>
-          <Card className="space-y-2">
-            <p className="text-sm font-black text-[var(--navy)]">{t("New accounts per day")}</p>
-            <div className="flex h-24 items-end gap-[2px]" role="img" aria-label={t("New accounts per day")}>
-              {o.new_users_by_day.map((p) => <div key={p.date} title={`${p.date}: ${p.value}`} className="flex-1 rounded-t bg-[var(--orange)]" style={{ height: `${p.value ? Math.max(6, (100 * p.value) / max) : 2}%`, opacity: p.value ? 1 : 0.25 }} />)}
-            </div>
-          </Card>
+          <h3 className="font-black text-[var(--navy)]">{t("Trends ({n} days)", { n: o.days })}</h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            <DailyBars title={t("New accounts per day")} points={o.new_users_by_day} total={o.new_users.toLocaleString()} />
+            <DailyBars title={t("Active learners per day")} points={o.active_learners_by_day} total={o.active_learners.toLocaleString()} />
+            <DailyBars title={t("AI tutor messages per day")} points={o.ai_messages_by_day} total={o.ai_messages.toLocaleString()} />
+            <DailyBars title={t("AI cost per day (estimate, USD)")} points={o.ai_cost_by_day} format={(v) => `$${v.toFixed(2)}`} total={`$${o.ai_cost_usd.toFixed(2)}`} />
+            {o.money && o.payments_by_day && <DailyBars title={t("Payments received per day")} points={o.payments_by_day} format={birr} total={birr(o.money.received_cents)} />}
+          </div>
+          <ReviewProgress rows={o.review_progress.map((r) => ({ ...r, label: REVIEW_LABELS[r.key] ?? r.key }))} />
           <h3 className="font-black text-[var(--navy)]">{t("Learning ({n} days)", { n: o.days })}</h3>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="AI tutor messages" value={o.ai_messages.toLocaleString()} />
@@ -66,6 +76,8 @@ export function OverviewPanel() {
             <Stat label="Published textbooks" value={o.textbooks_published} />
             <Stat label="Approved questions" value={o.questions_approved} />
             <Stat label="Published exams" value={o.exams_published} />
+            <Stat label="Open classes" value={o.classes_active} />
+            <Stat label={t("Homework set ({n} days)", { n: o.days })} value={o.homework_set} />
           </div>
           <h3 className="font-black text-[var(--navy)]">{t("Tutors")}</h3>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
