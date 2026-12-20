@@ -148,6 +148,15 @@ export interface UsageReport {
 
 export interface VocabWord { word: string; meaning: string; example: string; part_of_speech?: string | null }
 
+export interface PhraseRequest {
+  key: string
+  topic: string
+  english: string
+  amharic: string
+  status: "needed" | "waiting" | "done"
+  answered_by_me: boolean
+}
+
 export interface SiltignaEntry {
   id: string
   entry_type: "word" | "phrase" | "proverb"
@@ -161,6 +170,7 @@ export interface SiltignaEntry {
   example_siltigna: string | null
   note: string | null
   dialect: string | null
+  topic?: string | null
   source_title: string
   source_ref: string
 }
@@ -193,6 +203,8 @@ export interface Suggestion {
   amharic_text: string | null
   english_text: string | null
   comment: string
+  prompt_key?: string | null
+  topic?: string | null
   status: string
   created_at: string
 }
@@ -412,11 +424,14 @@ export const api = {
   // Siltigna
   siltignaStatus: () => request<{ published_entries: number; published_words: number; published_proverbs: number; tutoring_available: boolean }>("GET", "/siltigna/status"),
   siltignaSearch: (q: string) => request<SiltignaEntry[]>("GET", `/siltigna/search?q=${encodeURIComponent(q)}`),
-  siltignaFlashcards: (count = 10) => request<SiltignaEntry[]>("GET", `/siltigna/flashcards?count=${count}`),
+  siltignaFlashcards: (count = 10, topic?: string) =>
+    request<SiltignaEntry[]>("GET", `/siltigna/flashcards?count=${count}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`),
+  siltignaTopics: () => request<Array<{ topic: string; count: number }>>("GET", "/siltigna/topics"),
+  siltignaPrompts: () => request<{ topics: string[]; items: PhraseRequest[] }>("GET", "/siltigna/prompts"),
   siltignaProverbs: (count = 5) => request<SiltignaEntry[]>("GET", `/siltigna/proverbs?count=${count}`),
   siltignaQuiz: (count = 5) => request<Array<{ entry_id: string; siltigna_text: string; options: string[] }>>("GET", `/siltigna/quiz?count=${count}`),
   siltignaQuizCheck: (entry_id: string, choice: string) => request<{ correct: boolean; answer: string }>("POST", "/siltigna/quiz/check", { entry_id, choice }),
-  siltignaSuggest: (body: { entry_id?: string; siltigna_text?: string; amharic_text?: string; english_text?: string; comment: string; agree_to_license: boolean }) =>
+  siltignaSuggest: (body: { entry_id?: string; prompt_key?: string; siltigna_text?: string; amharic_text?: string; english_text?: string; comment: string; agree_to_license: boolean }) =>
     request<{ id: string; message: string }>("POST", "/siltigna/suggestions", body),
   reviewSources: () => request<ContentSource[]>("GET", "/siltigna/review/sources"),
   recordLicense: (id: string, body: { license_status: string; permission_reference: string; license_notes?: string }) =>

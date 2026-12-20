@@ -2,13 +2,23 @@
 
 /** Siltigna learning: dictionary search, word cards, proverbs, quiz and native-speaker suggestions. */
 import { FormEvent, useEffect, useState } from "react"
-import { BookOpen, CheckCircle2, Languages, Lightbulb, Loader2, MessageSquarePlus, Search, ShieldCheck, XCircle } from "lucide-react"
+import { BookOpen, CheckCircle2, Clock3, HandHeart, Languages, Lightbulb, Loader2, MessageSquarePlus, Search, ShieldCheck, XCircle } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
-import { SiltignaGuide, api, ApiError, SiltignaEntry } from "@/lib/api"
+import { PhraseRequest, SiltignaGuide, api, ApiError, SiltignaEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
+
+/** Topic names (keys from the server, app/siltigna/prompts.py). */
+export const TOPIC_NAMES: Record<string, string> = {
+  greetings: "Greetings", family: "Family", numbers: "Numbers", food: "Food and drink", market: "Market and money",
+  time: "Time", school: "School", body: "Body", home: "Home",
+}
+/** Listed so the topic names are translated. */
+export const TOPIC_TEXTS = (t: (s: string) => string) => [
+  t("Greetings"), t("Family"), t("Numbers"), t("Food and drink"), t("Market and money"), t("Time"), t("School"), t("Body"), t("Home"),
+]
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
@@ -60,6 +70,7 @@ export function SiltignaScreen() {
           {tab === "quiz" && <Quiz />}
         </>
       )}
+      {can("content:suggest") && <PhraseRequests />}
       {can("content:suggest") && <SuggestForm />}
     </div>
   )
@@ -118,11 +129,23 @@ function WordCards() {
   const t = useT()
   const [cards, setCards] = useState<SiltignaEntry[] | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const load = () => { setCards(null); setOpen(new Set()); api.siltignaFlashcards(8).then(setCards).catch(() => setCards([])) }
-  useEffect(load, [])
+  const [topics, setTopics] = useState<Array<{ topic: string; count: number }>>([])
+  const [topic, setTopic] = useState<string | null>(null)
+  const load = (tp: string | null = topic) => { setCards(null); setOpen(new Set()); api.siltignaFlashcards(8, tp ?? undefined).then(setCards).catch(() => setCards([])) }
+  useEffect(() => { load(null); api.siltignaTopics().then(setTopics).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cards) return <LoadingState />
   return (
     <div className="space-y-3">
+      {topics.length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-label={t("Topics")} role="group">
+          {[null, ...topics.map((x) => x.topic)].map((k) => (
+            <button key={k ?? "all"} type="button" aria-pressed={topic === k} onClick={() => { setTopic(k); load(k) }}
+              className={cn("rounded-full px-3 py-1.5 text-sm font-bold", topic === k ? "bg-[var(--green-dark)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
+              {k ? `${t(TOPIC_NAMES[k] ?? k)} · ${topics.find((x) => x.topic === k)?.count ?? 0}` : t("All topics")}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {cards.map((c) => (
           <button key={c.id} type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 text-start shadow-[var(--shadow-card)]" aria-expanded={open.has(c.id)}>
@@ -131,7 +154,7 @@ function WordCards() {
           </button>
         ))}
       </div>
-      <button type="button" onClick={load} className="btn-secondary px-5">{t("New cards")}</button>
+      <button type="button" onClick={() => load()} className="btn-secondary px-5">{t("New cards")}</button>
     </div>
   )
 }
@@ -195,6 +218,76 @@ function Quiz() {
           <button type="button" onClick={() => { setI(i + 1); setPicked(null); setResult(null) }} className="btn-primary w-full">{t("Next")}</button>
         </>
       )}
+    </Card>
+  )
+}
+
+/** Everyday words and sentences we still need. Native speakers give the Siltigna; reviewers check every answer. */
+function PhraseRequests() {
+  const t = useT()
+  const [data, setData] = useState<{ topics: string[]; items: PhraseRequest[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [topic, setTopic] = useState("greetings")
+  const [agree, setAgree] = useState(false)
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const [sent, setSent] = useState<string | null>(null)
+  useEffect(() => { api.siltignaPrompts().then(setData).catch((e) => setError(errorText(e))) }, [])
+  if (error) return <ErrorState message={error} />
+  if (!data) return null
+  const left = data.items.filter((i) => i.status === "needed").length
+  async function send(p: PhraseRequest) {
+    const text = (answers[p.key] ?? "").trim()
+    if (!text) return
+    setBusy(p.key)
+    setError(null)
+    try {
+      await api.siltignaSuggest({ prompt_key: p.key, siltigna_text: text, comment: "", agree_to_license: agree })
+      setData((d) => d && { ...d, items: d.items.map((i) => (i.key === p.key ? { ...i, status: "waiting", answered_by_me: true } : i)) })
+      setSent(p.key)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <Card className="space-y-4" aria-labelledby="help-build">
+      <div>
+        <h2 id="help-build" className="flex items-center gap-2 text-xl font-black text-[var(--navy)]"><HandHeart className="h-6 w-6 text-[var(--orange)]" /> {t("Help build Siltigna")}</h2>
+        <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{t("Do you speak Siltigna? Tell us how you say these everyday words. A reviewer checks every answer before students see it.")}</p>
+        <p className="mt-1 text-sm font-bold text-[var(--green-dark)]">{t("{n} still needed", { n: left })}</p>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Topics")}>
+        {data.topics.map((k) => (
+          <button key={k} type="button" aria-pressed={topic === k} onClick={() => setTopic(k)}
+            className={cn("rounded-full px-3 py-1.5 text-sm font-bold", topic === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{t(TOPIC_NAMES[k] ?? k)}</button>
+        ))}
+      </div>
+      <label className="flex items-start gap-2 text-sm font-semibold text-[var(--navy)]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--orange)]" /> {t("I wrote this myself and I allow Lisan AI Tutor to use it in lessons after a reviewer checks it.")}</label>
+      <ul className="divide-y divide-[var(--border)]">
+        {data.items.filter((i) => i.topic === topic).map((p) => (
+          <li key={p.key} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-[10rem] flex-1">
+              <p className="font-ethiopic text-lg font-black text-[var(--navy)]" lang="am">{p.amharic}</p>
+              <p className="text-sm font-semibold text-[var(--text-secondary)]" lang="en">{p.english}</p>
+            </div>
+            {p.status === "done" ? (
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-[var(--green-dark)]"><CheckCircle2 className="h-4 w-4" /> {t("Done — thank you!")}</span>
+            ) : p.status === "waiting" ? (
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-[var(--text-secondary)]"><Clock3 className="h-4 w-4" /> {p.answered_by_me ? t("Sent. A reviewer will check it.") : t("Someone answered. Waiting for a reviewer.")}</span>
+            ) : (
+              <form method="post" className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void send(p) }}>
+                <input value={answers[p.key] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [p.key]: e.target.value }))} maxLength={500} lang="stv"
+                  aria-label={t("Siltigna for “{text}”", { text: p.english })} placeholder={t("In Siltigna")} className="font-ethiopic h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3" />
+                <button type="submit" disabled={!agree || busy === p.key || !(answers[p.key] ?? "").trim()} className="btn-primary min-h-0 px-4">{busy === p.key ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Send")}</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!agree && <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("Tick the box above to send answers.")}</p>}
+      {sent && <p className="sr-only" role="status">{t("Sent. A reviewer will check it.")}</p>}
     </Card>
   )
 }

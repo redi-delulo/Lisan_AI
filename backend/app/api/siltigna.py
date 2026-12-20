@@ -20,11 +20,14 @@ from app.models.base import utcnow
 from app.models.siltigna import LICENSE_STATUSES, ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
 from app.services import audit
+from app.models.user import User
+from app.services.notices import notify
+from app.siltigna.prompts import BY_KEY as PROMPT_BY_KEY, PROMPTS, TOPICS
 from app.siltigna.service import build_search_text, normalize, published, search
 
 router = APIRouter(prefix="/siltigna", tags=["siltigna"])
 
-EDITABLE = ("siltigna_text", "amharic_text", "english_text", "part_of_speech", "example_amharic", "example_siltigna", "note", "dialect")
+EDITABLE = ("siltigna_text", "amharic_text", "english_text", "part_of_speech", "example_amharic", "example_siltigna", "note", "dialect", "topic")
 
 
 # --- Shapes -------------------------------------------------------------------------------
@@ -41,6 +44,7 @@ class EntryOut(BaseModel):
     example_siltigna: str | None
     note: str | None
     dialect: str | None
+    topic: str | None = None
     source_title: str
     source_ref: str
 
@@ -61,7 +65,7 @@ def _entry_out(e: SiltignaEntry, sources: dict[str, ContentSource], review: bool
     data = dict(
         id=e.id, entry_type=e.entry_type, siltigna_text=e.siltigna_text, amharic_text=e.amharic_text,
         english_text=e.english_text, part_of_speech=e.part_of_speech, sense=e.sense, parent_headword=e.parent_headword,
-        example_amharic=e.example_amharic, example_siltigna=e.example_siltigna, note=e.note, dialect=e.dialect,
+        example_amharic=e.example_amharic, example_siltigna=e.example_siltigna, note=e.note, dialect=e.dialect, topic=e.topic,
         source_title=src.title, source_ref=e.source_ref,
     )
     if review:
@@ -104,9 +108,41 @@ def _random_published(db: Session, types: tuple[str, ...], count: int) -> list[S
 
 
 @router.get("/flashcards", response_model=list[EntryOut])
-def flashcards(count: int = Query(default=10, ge=1, le=30), ctx: AuthContext = Depends(_learner), db: Session = Depends(get_db)) -> list[EntryOut]:
+def flashcards(count: int = Query(default=10, ge=1, le=30), topic: str | None = Query(default=None, max_length=16),
+               ctx: AuthContext = Depends(_learner), db: Session = Depends(get_db)) -> list[EntryOut]:
     sources = _src_cache(db)
+    if topic:
+        stmt = published(select(SiltignaEntry)).where(SiltignaEntry.entry_type.in_(("word", "phrase")), SiltignaEntry.topic == topic)
+        return [_entry_out(e, sources) for e in db.scalars(stmt.order_by(func.random()).limit(count))]
     return [_entry_out(e, sources) for e in _random_published(db, ("word", "phrase"), count)]
+
+
+@router.get("/topics")
+def topics(ctx: AuthContext = Depends(_learner), db: Session = Depends(get_db)) -> list[dict]:
+    """Topics that have approved words or phrases, with how many (for word cards by topic)."""
+    rows = dict(db.execute(published(select(SiltignaEntry.topic, func.count(SiltignaEntry.id)))
+                           .where(SiltignaEntry.topic.is_not(None), SiltignaEntry.entry_type.in_(("word", "phrase")))
+                           .group_by(SiltignaEntry.topic)).all())
+    return [{"topic": t, "count": int(rows[t])} for t in TOPICS if rows.get(t)]
+
+
+@router.get("/prompts")
+def phrase_requests(ctx: AuthContext = Depends(require_permission("content:suggest")), db: Session = Depends(get_db)) -> dict:
+    """Everyday words and sentences we still need in Siltigna. Native speakers answer them; reviewers check each answer.
+
+    status: needed (nobody answered yet) | waiting (an answer is waiting for a reviewer) | done (approved)
+    """
+    done = set(db.scalars(published(select(SiltignaEntry.source_ref)).where(SiltignaEntry.source_ref.like("prompt:%"))))
+    pending_entries = set(db.scalars(select(SiltignaEntry.source_ref).where(SiltignaEntry.source_ref.like("prompt:%"),
+                                                                          SiltignaEntry.review_status.in_(("unreviewed", "needs_changes")))))
+    open_s = set(db.scalars(select(SiltignaSuggestion.prompt_key).where(SiltignaSuggestion.status == "open", SiltignaSuggestion.prompt_key.is_not(None))))
+    mine = set(db.scalars(select(SiltignaSuggestion.prompt_key).where(SiltignaSuggestion.submitted_by == ctx.user.id, SiltignaSuggestion.prompt_key.is_not(None))))
+    items = []
+    for p in PROMPTS:
+        ref = f"prompt:{p.key}"
+        state = "done" if ref in done else "waiting" if (ref in pending_entries or p.key in open_s) else "needed"
+        items.append({"key": p.key, "topic": p.topic, "english": p.english, "amharic": p.amharic, "status": state, "answered_by_me": p.key in mine})
+    return {"topics": list(TOPICS), "items": items}
 
 
 @router.get("/proverbs", response_model=list[EntryOut])
@@ -151,6 +187,7 @@ def quiz_check(body: QuizCheckIn, ctx: AuthContext = Depends(_learner), db: Sess
 
 class SuggestionIn(StrictModel):
     entry_id: str | None = Field(default=None, max_length=64)
+    prompt_key: str | None = Field(default=None, max_length=32)  # answering a phrase request
     siltigna_text: str | None = Field(default=None, max_length=500)
     amharic_text: str | None = Field(default=None, max_length=500)
     english_text: str | None = Field(default=None, max_length=500)
@@ -167,12 +204,22 @@ def suggest(body: SuggestionIn, ctx: AuthContext = Depends(require_permission("c
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Thank you! You have reached today's limit for suggestions.")
     if body.entry_id and db.get(SiltignaEntry, body.entry_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found.")
+    prompt = None
+    if body.prompt_key:
+        prompt = PROMPT_BY_KEY.get(body.prompt_key)
+        if prompt is None or body.entry_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown phrase request.")
+        if not (body.siltigna_text or "").strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please write the Siltigna.")
+        # The Amharic and English are the request's own; the speaker gives the Siltigna.
+        body.amharic_text, body.english_text = prompt.amharic, prompt.english
     if not body.entry_id and not (body.siltigna_text and body.amharic_text):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A new entry needs both the Siltigna and the Amharic text.")
     if not any([body.siltigna_text, body.amharic_text, body.english_text, body.comment.strip()]):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please write your correction.")
-    s = SiltignaSuggestion(entry_id=body.entry_id, submitted_by=ctx.user.id, siltigna_text=body.siltigna_text,
-                           amharic_text=body.amharic_text, english_text=body.english_text, comment=body.comment)
+    s = SiltignaSuggestion(entry_id=body.entry_id, submitted_by=ctx.user.id, siltigna_text=(body.siltigna_text or "").strip() or None,
+                           amharic_text=body.amharic_text, english_text=body.english_text, comment=body.comment,
+                           prompt_key=prompt.key if prompt else None, topic=prompt.topic if prompt else None)
     db.add(s)
     db.commit()
     return {"id": s.id, "message": "Thank you! A reviewer will check your suggestion."}
@@ -271,6 +318,8 @@ def apply_review(db: Session, e: SiltignaEntry, reviewer_id: str, action: str, e
     bad = set(edits) - set(EDITABLE)
     if bad:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"These fields cannot be edited: {', '.join(sorted(bad))}")
+    if edits.get("topic") and edits["topic"] not in TOPICS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown topic.")
     changes: dict[str, list] = {}
     for f, v in edits.items():
         v = v.strip() if isinstance(v, str) else v
@@ -332,6 +381,8 @@ class SuggestionOut(BaseModel):
     amharic_text: str | None
     english_text: str | None
     comment: str
+    prompt_key: str | None = None
+    topic: str | None = None
     status: str
     created_at: str
 
@@ -345,7 +396,8 @@ def list_suggestions(status_: Literal["open", "accepted", "rejected"] = Query(de
         entry = db.get(SiltignaEntry, s.entry_id) if s.entry_id else None
         out.append(SuggestionOut(id=s.id, entry_id=s.entry_id, current=_entry_out(entry, sources, review=True) if entry else None,  # type: ignore[arg-type]
                                  siltigna_text=s.siltigna_text, amharic_text=s.amharic_text, english_text=s.english_text,
-                                 comment=s.comment, status=s.status, created_at=s.created_at.isoformat()))
+                                 comment=s.comment, prompt_key=s.prompt_key, topic=s.topic,
+                                 status=s.status, created_at=s.created_at.isoformat()))
     return out
 
 
@@ -379,7 +431,8 @@ def handle_suggestion(suggestion_id: str, body: HandleSuggestionIn, ctx: AuthCon
                 src = ContentSource(**COMMUNITY)
                 db.add(src)
                 db.flush()
-            e = SiltignaEntry(source_id=src.id, import_key=f"suggestion:{s.id}", source_ref="community",
+            e = SiltignaEntry(source_id=src.id, import_key=f"suggestion:{s.id}",
+                              source_ref=f"prompt:{s.prompt_key}" if s.prompt_key else "community", topic=s.topic,
                               entry_type="phrase" if " " in (s.amharic_text or "") else "word",
                               siltigna_text=s.siltigna_text or "", amharic_text=s.amharic_text or "", english_text=s.english_text,
                               review_status="unreviewed")
@@ -389,6 +442,9 @@ def handle_suggestion(suggestion_id: str, body: HandleSuggestionIn, ctx: AuthCon
             entry_id = e.id
     s.status = "accepted" if body.action == "accept" else "rejected"
     s.handled_by, s.handled_at = ctx.user.id, utcnow()
+    if s.submitted_by and s.submitted_by != ctx.user.id:
+        notify(db, db.get(User, s.submitted_by), "siltigna.accepted" if s.status == "accepted" else "siltigna.not_used", commit=False, email=False,
+               note=body.comment or None, siltigna=s.siltigna_text or "")
     db.commit()
     return {"status": s.status, "entry_id": entry_id}
 

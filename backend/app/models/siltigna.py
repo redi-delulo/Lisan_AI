@@ -57,6 +57,7 @@ class SiltignaEntry(IdMixin, TimestampMixin, Base):
     note: Mapped[str | None] = mapped_column(Text)
     see_also: Mapped[str | None] = mapped_column(String(255))
     dialect: Mapped[str | None] = mapped_column(String(64))
+    topic: Mapped[str | None] = mapped_column(String(16), index=True)  # see app.siltigna.prompts.TOPICS
     review_status: Mapped[str] = mapped_column(String(16), default="unreviewed", nullable=False)
     reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -92,6 +93,9 @@ class SiltignaSuggestion(IdMixin, Base):
     amharic_text: Mapped[str | None] = mapped_column(Text)
     english_text: Mapped[str | None] = mapped_column(Text)
     comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # Answer to a phrase request (app.siltigna.prompts), if it is one.
+    prompt_key: Mapped[str | None] = mapped_column(String(32), index=True)
+    topic: Mapped[str | None] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="open", nullable=False)  # open | accepted | rejected
     handled_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

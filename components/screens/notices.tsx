@@ -30,6 +30,8 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Your payout account changed"), t("Your payout account was set to {method} ending in {last4}. If this wasn't you, contact Lisan support now."),
   t("Payout sent"), t("We sent {amount} to your {method} account ending in {last4}. Reference: {reference}."),
   t("Payout not sent"), t("Your payout request of {amount} was not sent. The money is back in your available balance."),
+  t("Thank you for your Siltigna"), t("A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
+  t("About your Siltigna suggestion"), t("A reviewer did not use your Siltigna “{siltigna}” this time."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
 ]
 

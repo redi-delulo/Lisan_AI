@@ -10,6 +10,7 @@ import { useReauth } from "@/components/screens/family"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, ContentSource, ReviewEntry, Suggestion } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { TOPIC_NAMES } from "@/components/screens/siltigna"
 
 function errorText(e: unknown) {
   if (e instanceof ApiError) return e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page first." : e.message
@@ -136,6 +137,7 @@ function ReviewCard({ entry, onDone }: { entry: ReviewEntry; onDone: (e: ReviewE
     const f = new FormData(event.currentTarget)
     const edits: Record<string, string | null> = {}
     for (const k of ["siltigna_text", "amharic_text", "english_text", "part_of_speech", "example_siltigna", "example_amharic", "dialect"]) edits[k] = String(f.get(k) ?? "")
+    edits.topic = String(f.get("topic") ?? "") || null
     void act("edit", edits)
   }
 
@@ -153,6 +155,12 @@ function ReviewCard({ entry, onDone }: { entry: ReviewEntry; onDone: (e: ReviewE
           {([["siltigna_text", "Siltigna"], ["amharic_text", "Amharic"], ["english_text", "English (verified)"], ["part_of_speech", "Part of speech"], ["example_siltigna", "Example (Siltigna)"], ["example_amharic", "Example (Amharic)"], ["dialect", "Dialect / variant"]] as const).map(([k, l]) => (
             <label key={k} className="text-xs font-bold text-[var(--navy)]">{t(l)}<input name={k} defaultValue={(entry[k] as string | null) ?? ""} className="font-ethiopic mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
           ))}
+          <label className="text-xs font-bold text-[var(--navy)]">{t("Topic")}
+            <select name="topic" defaultValue={entry.topic ?? ""} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] bg-white px-2 text-sm">
+              <option value="">{t("No topic")}</option>
+              {Object.entries(TOPIC_NAMES).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
+            </select>
+          </label>
           <div className="flex gap-2 sm:col-span-2">
             <button type="submit" disabled={busy} className="btn-primary min-h-0 px-4 py-2">{t("Save edit")}</button>
             <button type="button" onClick={() => setEditing(false)} className="btn-secondary min-h-0 px-4 py-2">{t("Cancel")}</button>
@@ -270,7 +278,7 @@ function Suggestions() {
     <div className="space-y-3">
       {rows.map((s) => (
         <Card key={s.id} className="space-y-2">
-          <p className="text-xs font-bold text-[var(--text-secondary)]">{s.entry_id ? t("Correction to an existing entry") : t("New entry")} · {new Date(s.created_at).toLocaleDateString()}</p>
+          <p className="text-xs font-bold text-[var(--text-secondary)]">{s.entry_id ? t("Correction to an existing entry") : s.prompt_key ? t("Answer to a phrase request") : t("New entry")}{s.topic ? ` · ${t(TOPIC_NAMES[s.topic] ?? s.topic)}` : ""} · {new Date(s.created_at).toLocaleDateString()}</p>
           {s.current && <p className="font-ethiopic text-sm text-[var(--text-secondary)]">{t("Now:")} {s.current.siltigna_text} — {s.current.amharic_text}</p>}
           <p className="font-ethiopic font-bold text-[var(--navy)]">{t("Proposed:")} {[s.siltigna_text, s.amharic_text, s.english_text].filter(Boolean).join(" — ") || t("(comment only)")}</p>
           {s.comment && <p className="text-sm font-semibold text-[var(--text-secondary)]">“{s.comment}”</p>}

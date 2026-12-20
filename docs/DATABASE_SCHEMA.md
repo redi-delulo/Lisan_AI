@@ -73,3 +73,7 @@ One row per learner per day studied offline in the app (`user_id`, `day` in the 
 ## notices (migration 0019)
 
 One row per notice: `user_id`, `kind`, `key` (template in app/services/notices.py), `params` (JSON), `note` (someone's own words), `link` (a screen), `created_at`, `read_at`. Deleted with the user. Profiles gain `study_reminder`, `study_reminder_hour` (default 18) and `study_reminder_email`.
+
+## Siltigna topics and phrase requests (migration 0020)
+
+`siltigna_entries.topic`; `siltigna_suggestions.prompt_key` and `topic`. An entry made from a request has `source_ref = "prompt:<key>"` in the community source.

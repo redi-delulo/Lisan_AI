@@ -186,6 +186,9 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - `GET /api/v1/admin/moderation/reports?status=open|resolved|dismissed` · `POST /admin/moderation/reports/{id}/resolve` `{decision, note, hide_review}` (moderation:manage)
 - `GET /api/v1/admin/overview?days=7|30|90` (reports:read; `money` only with finance:read)
 - `PATCH /api/v1/me/profile` accepts `weekly_report_email`
+- `GET /api/v1/siltigna/prompts` (content:suggest) → `{topics, items: [{key, topic, english, amharic, status: needed|waiting|done, answered_by_me}]}`
+- `POST /api/v1/siltigna/suggestions` also accepts `prompt_key` (answer to a request: send only `siltigna_text`)
+- `GET /api/v1/siltigna/topics` → `[{topic, count}]` (approved words and phrases); `GET /api/v1/siltigna/flashcards?topic=greetings`
 - `GET /api/v1/notices?limit=1..50` → `{items: [{id, kind: lesson|payment|account|reminder, key, title, body, params, note, link, created_at, read}], unread}`. `title` and `body` are English templates: translate, then fill `{params}` (`when` is an ISO time — show it in local time). `note` is someone's own words: show as written.
 - `POST /api/v1/notices/read` `{ids?: [...]}` → `{unread}` (all when `ids` is left out)
 - `PATCH /api/v1/me/profile` also accepts `study_reminder`, `study_reminder_hour` (0–23, learner's time zone), `study_reminder_email`

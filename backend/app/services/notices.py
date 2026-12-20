@@ -59,6 +59,11 @@ TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
     "payout.sent": ("payment", "earnings", "Payout sent", "We sent {amount} to your {method} account ending in {last4}. Reference: {reference}."),
     "payout.rejected": ("payment", "earnings", "Payout not sent",
                         "Your payout request of {amount} was not sent. The money is back in your available balance."),
+    # Siltigna contributions
+    "siltigna.accepted": ("account", "siltigna", "Thank you for your Siltigna",
+                          "A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
+    "siltigna.not_used": ("account", "siltigna", "About your Siltigna suggestion",
+                          "A reviewer did not use your Siltigna “{siltigna}” this time."),
     # Study reminders
     "reminder.streak": ("reminder", "learn", "Time to learn", "A few minutes today keeps your {streak}-day streak going."),
     "reminder.start": ("reminder", "learn", "Time to learn", "A few minutes of learning today starts a new streak."),

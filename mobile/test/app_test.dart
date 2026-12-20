@@ -13,6 +13,7 @@ import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
+import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -74,6 +75,21 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
                 {'key': 'streak_3', 'title': '3-day streak', 'description': 'Learn 3 days in a row.', 'icon': 'flame', 'target': 3, 'progress': 3, 'earned': true, 'earned_at': '2026-12-08T06:00:00Z'},
                 {'key': 'practice_10', 'title': 'Practice habit', 'description': 'Finish 10 practice sets.', 'icon': 'practice', 'target': 10, 'progress': 4, 'earned': false, 'earned_at': null},
               ]});
+        case '/api/v1/siltigna/prompts':
+          return json({'topics': ['greetings', 'family'], 'items': [
+            {'key': 'greet_hello', 'topic': 'greetings', 'english': 'Hello', 'amharic': 'ሰላም', 'status': 'needed', 'answered_by_me': false},
+            {'key': 'greet_thanks', 'topic': 'greetings', 'english': 'Thank you.', 'amharic': 'አመሰግናለሁ።', 'status': 'done', 'answered_by_me': false},
+            {'key': 'fam_mother', 'topic': 'family', 'english': 'mother', 'amharic': 'እናት', 'status': 'waiting', 'answered_by_me': false},
+          ]});
+        case '/api/v1/siltigna/suggestions':
+          return json({'id': 'S1', 'message': 'Thank you! A reviewer will check your suggestion.'}, 201);
+        case '/api/v1/siltigna/topics':
+          return json([{'topic': 'greetings', 'count': 1}]);
+        case '/api/v1/siltigna/flashcards':
+          final topic = req.url.queryParameters['topic'];
+          return json([
+            {'id': 'E1', 'siltigna_text': topic == 'greetings' ? 'SIL-HELLO' : 'SIL-ANY', 'amharic_text': 'ሰላም', 'english_text': null, 'source_title': 'Community contributions (native speakers)', 'topic': topic},
+          ]);
         case '/api/v1/siltigna/guide':
           return json({'facts': ['Siltigna has 5 short and 5 long vowels.'], 'vowel_orders': [{'order': '4th (a)', 'example_letter': 'ላ', 'reads_as': 'aa (long)', 'examples': [['ጋራሽ', 'gaaraaš', 'your (f.) house']]}],
               'attribution': {'text': 'Adapted from Wikipedia', 'url': 'https://en.wikipedia.org/wiki/Silt%CA%BCe_language', 'license': 'CC BY-SA 4.0'}});
@@ -499,6 +515,47 @@ void main() {
       await tester.tap(find.byKey(const Key('reminder-email')));
       await tester.pump(const Duration(milliseconds: 500));
       expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/me/profile').body), {'study_reminder_email': true});
+    });
+  });
+
+  group('Help build Siltigna', () {
+    testWidgets('native speakers answer phrase requests; only the Siltigna is sent', (tester) async {
+      final seen = <http.Request>[];
+      final session = Session(Api(client: fakeBackend(seen)));
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: PhraseRequests()))));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('ሰላም'), findsOneWidget);
+      expect(find.text('Done — thank you!'), findsOneWidget);
+      expect(find.text('1 still needed'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('answer-greet_hello')), 'SIL-HELLO');
+      await tester.pump();
+      // Sending needs the licence agreement first.
+      expect(tester.widget<FilledButton>(find.byKey(const Key('send-greet_hello'))).onPressed, isNull);
+      await tester.tap(find.byKey(const Key('phrase-agree')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('send-greet_hello')));
+      await tester.pump(const Duration(milliseconds: 500));
+      final body = jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/siltigna/suggestions').body);
+      expect(body, {'prompt_key': 'greet_hello', 'siltigna_text': 'SIL-HELLO', 'comment': '', 'agree_to_license': true});
+      expect(find.text('Sent. A reviewer will check it.'), findsWidgets);
+      await tester.tap(find.text('Family'));
+      await tester.pump();
+      expect(find.text('Someone answered. Waiting for a reviewer.'), findsOneWidget);
+    });
+
+    testWidgets('word cards by topic', (tester) async {
+      final session = Session(Api(client: fakeBackend([])));
+      await session.login('sara@example.com', 'right-password');
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: SiltignaScreen())));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Word cards'));
+      await tester.pumpAndSettle();
+      expect(find.text('SIL-ANY'), findsOneWidget);
+      expect(find.byKey(const Key('tab-help-build')), findsNothing); // this account cannot suggest
+      await tester.tap(find.text('Greetings · 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('SIL-HELLO'), findsOneWidget);
     });
   });
 }

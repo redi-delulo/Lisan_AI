@@ -12,22 +12,198 @@ import '../ui.dart';
 class SiltignaScreen extends StatelessWidget {
   const SiltignaScreen({super.key});
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
+  Widget build(BuildContext context) {
+    final helper = context.read<Session>().can('content:suggest');
+    return DefaultTabController(
+        length: helper ? 5 : 4,
         child: Scaffold(
           appBar: AppBar(
             title: Text(Lang.instance.code == 'am' ? 'ስልጥኛ' : 'ስልጥኘ · ${tr('Siltigna')}'),
             bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
-                tabs: [Tab(text: tr('Sounds & spelling')), Tab(text: tr('Dictionary')), Tab(text: tr('Proverbs')), Tab(text: tr('Word cards'))]),
+                tabs: [Tab(text: tr('Sounds & spelling')), Tab(text: tr('Dictionary')), Tab(text: tr('Proverbs')), Tab(text: tr('Word cards')),
+                  if (helper) Tab(key: const Key('tab-help-build'), text: tr('Help build Siltigna'))]),
           ),
           floatingActionButton: context.read<Session>().can('content:suggest')
               ? FloatingActionButton.extended(onPressed: () => suggestWord(context), icon: const Icon(Icons.add_comment), label: Text(tr('Suggest a word')),
                   backgroundColor: Brand.orange, foregroundColor: Colors.white)
               : null,
           body: TabBarView(children: [const _Guide(), const _Dictionary(), _EntryList(path: '/siltigna/proverbs?count=10', empty: tr('No checked proverbs yet.')),
-            _EntryList(path: '/siltigna/flashcards?count=15', empty: tr('No checked words yet.'))]),
+            const _WordCards(), if (helper) const PhraseRequests()]),
         ),
       );
+  }
+}
+
+/// Listed so the topic names are translated.
+const i18nServerTexts = ['Greetings', 'Family', 'Numbers', 'Food and drink', 'Market and money', 'Time', 'School', 'Body', 'Home'];
+
+/// Topic names (keys from the server, app/siltigna/prompts.py).
+const topicNames = {
+  'greetings': 'Greetings', 'family': 'Family', 'numbers': 'Numbers', 'food': 'Food and drink', 'market': 'Market and money',
+  'time': 'Time', 'school': 'School', 'body': 'Body', 'home': 'Home',
+};
+
+/// Word cards, optionally by topic.
+class _WordCards extends StatefulWidget {
+  const _WordCards();
+  @override
+  State<_WordCards> createState() => _WordCardsState();
+}
+
+class _WordCardsState extends State<_WordCards> {
+  String? _topic;
+  List<dynamic> _topics = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<Session>().api.get('/siltigna/topics').then((t) {
+      if (mounted) setState(() => _topics = t as List<dynamic>);
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        if (_topics.isNotEmpty)
+          SizedBox(
+            height: 56,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 10, 16, 6), children: [
+              for (final k in [null, ..._topics.map((t) => t['topic'] as String)])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
+                    selected: _topic == k,
+                    onSelected: (_) => setState(() => _topic = k),
+                    label: Text(k == null ? tr('All topics') : '${tr(topicNames[k] ?? k)} · ${_topics.firstWhere((t) => t['topic'] == k)['count']}'),
+                  ),
+                ),
+            ]),
+          ),
+        Expanded(
+          child: _EntryList(
+            key: ValueKey(_topic),
+            path: '/siltigna/flashcards?count=15${_topic == null ? '' : '&topic=$_topic'}',
+            empty: tr('No checked words yet.'),
+          ),
+        ),
+      ]);
+}
+
+/// Everyday words and sentences we still need. Native speakers give the Siltigna; reviewers check every answer.
+class PhraseRequests extends StatefulWidget {
+  const PhraseRequests({super.key});
+  @override
+  State<PhraseRequests> createState() => _PhraseRequestsState();
+}
+
+class _PhraseRequestsState extends State<PhraseRequests> {
+  String _topic = 'greetings';
+  bool _agree = false;
+  final Map<String, TextEditingController> _answers = {};
+  String? _busy;
+  Map? _data;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _answers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await context.read<Session>().api.get('/siltigna/prompts');
+      if (mounted) setState(() => _data = d as Map);
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    }
+  }
+
+  Future<void> _send(Map p) async {
+    final key = p['key'] as String;
+    final text = _answers[key]?.text.trim() ?? '';
+    if (text.isEmpty || !_agree) return;
+    setState(() => _busy = key);
+    try {
+      await context.read<Session>().api.post('/siltigna/suggestions', {'prompt_key': key, 'siltigna_text': text, 'comment': '', 'agree_to_license': true});
+      p['status'] = 'waiting';
+      p['answered_by_me'] = true;
+      if (mounted) toast(context, 'Sent. A reviewer will check it.');
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) return Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!));
+    final d = _data;
+    if (d == null) return const Center(child: CircularProgressIndicator());
+    final items = (d['items'] as List).cast<Map>();
+    final left = items.where((i) => i['status'] == 'needed').length;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Muted('Do you speak Siltigna? Tell us how you say these everyday words. A reviewer checks every answer before students see it.'),
+      const SizedBox(height: 6),
+      Text(tr('{n} still needed', {'n': left}), style: const TextStyle(color: Color(0xFF137A28), fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final k in (d['topics'] as List).cast<String>())
+          ChoiceChip(selected: _topic == k, onSelected: (_) => setState(() => _topic = k), label: Text(tr(topicNames[k] ?? k))),
+      ]),
+      CheckboxListTile(
+        key: const Key('phrase-agree'),
+        value: _agree,
+        onChanged: (v) => setState(() => _agree = v ?? false),
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(tr('This is my own knowledge, and I agree that Lisan may publish it after a reviewer checks it.'), style: const TextStyle(fontSize: 13)),
+      ),
+      for (final p in items.where((i) => i['topic'] == _topic))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Box(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p['amharic'] as String, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text(p['english'] as String, style: const TextStyle(color: Brand.textSecondary)),
+              const SizedBox(height: 6),
+              if (p['status'] == 'done')
+                Text(tr('Done — thank you!'), style: const TextStyle(color: Color(0xFF137A28), fontWeight: FontWeight.w800))
+              else if (p['status'] == 'waiting')
+                Text(p['answered_by_me'] == true ? tr('Sent. A reviewer will check it.') : tr('Someone answered. Waiting for a reviewer.'),
+                    style: const TextStyle(color: Brand.textSecondary, fontWeight: FontWeight.w700))
+              else
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      key: Key('answer-${p['key']}'),
+                      controller: _answers.putIfAbsent(p['key'] as String, TextEditingController.new),
+                      maxLength: 500,
+                      decoration: InputDecoration(labelText: tr('In Siltigna'), counterText: ''),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: Key('send-${p['key']}'),
+                    onPressed: !_agree || _busy == p['key'] ? null : () => _send(p),
+                    child: Text(tr('Send')),
+                  ),
+                ]),
+            ]),
+          ),
+        ),
+      if (!_agree) const Muted('Tick the box above to send answers.', size: 12),
+    ]);
+  }
 }
 
 class _Guide extends StatelessWidget {
@@ -106,7 +282,7 @@ class _DictionaryState extends State<_Dictionary> {
 }
 
 class _EntryList extends StatelessWidget {
-  const _EntryList({required this.path, required this.empty});
+  const _EntryList({super.key, required this.path, required this.empty});
   final String path;
   final String empty;
   @override

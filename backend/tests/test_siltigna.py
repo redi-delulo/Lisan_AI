@@ -283,3 +283,60 @@ def test_ai_gets_spelling_facts_but_still_no_invented_words():
     none = siltigna_block([])
     assert "SOUND AND SPELLING FACTS" in none and "Do NOT give any Siltigna word" in none
     assert siltigna_block(None) == ""  # not a Siltigna question: nothing added
+
+
+def test_phrase_requests_answered_by_native_speakers_reviewed_then_shown_by_topic():
+    from app.siltigna.prompts import BY_KEY, PROMPTS
+
+    s = make_client()
+    signup(s, "speaker@example.com")
+    p = s.get("/api/v1/siltigna/prompts").json()
+    assert len(p["items"]) == len(PROMPTS) and {i["status"] for i in p["items"]} == {"needed"}
+    assert "greetings" in p["topics"]
+    hello = next(i for i in p["items"] if i["key"] == "greet_hello")
+    assert hello["amharic"] == "ሰላም" and hello["english"] == "Hello"
+    # Answering needs the Siltigna and the licence agreement; unknown requests are refused.
+    base = {"prompt_key": "greet_hello", "agree_to_license": True}
+    assert s.post("/api/v1/siltigna/suggestions", json=base, headers=csrf(s)).status_code == 422
+    assert s.post("/api/v1/siltigna/suggestions", json={**base, "prompt_key": "nope", "siltigna_text": "X"}, headers=csrf(s)).status_code == 422
+    # The speaker gives only the Siltigna: the Amharic and English come from the request, whatever is sent.
+    r = s.post("/api/v1/siltigna/suggestions", json={**base, "siltigna_text": " SIL-HELLO ", "amharic_text": "something else"}, headers=csrf(s))
+    assert r.status_code == 201
+    mine = next(i for i in s.get("/api/v1/siltigna/prompts").json()["items"] if i["key"] == "greet_hello")
+    assert mine["status"] == "waiting" and mine["answered_by_me"] is True
+    # Nothing is shown to students yet.
+    assert s.get("/api/v1/siltigna/topics").json() == []
+
+    rev = staff()
+    sugg = rev.get("/api/v1/siltigna/review/suggestions").json()
+    a = next(x for x in sugg if x["prompt_key"] == "greet_hello")
+    assert (a["siltigna_text"], a["amharic_text"], a["english_text"], a["topic"]) == ("SIL-HELLO", "ሰላም", "Hello", "greetings")
+    accepted = rev.post(f"/api/v1/siltigna/review/suggestions/{a['id']}", json={"action": "accept", "comment": "Good."}, headers=csrf(rev)).json()
+    # Accepted but not yet approved: still waiting, still hidden.
+    assert next(i for i in s.get("/api/v1/siltigna/prompts").json()["items"] if i["key"] == "greet_hello")["status"] == "waiting"
+    assert s.get("/api/v1/siltigna/flashcards?topic=greetings").json() == []
+    n = s.get("/api/v1/notices").json()["items"][0]
+    assert n["key"] == "siltigna.accepted" and n["params"] == {"siltigna": "SIL-HELLO"} and n["note"] == "Good."
+    assert rev.post(f"/api/v1/siltigna/review/entries/{accepted['entry_id']}", json={"action": "approve"}, headers=csrf(rev)).status_code == 200
+    assert next(i for i in s.get("/api/v1/siltigna/prompts").json()["items"] if i["key"] == "greet_hello")["status"] == "done"
+    assert s.get("/api/v1/siltigna/topics").json() == [{"topic": "greetings", "count": 1}]
+    cards = s.get("/api/v1/siltigna/flashcards?topic=greetings").json()
+    assert [(c["siltigna_text"], c["amharic_text"], c["topic"]) for c in cards] == [("SIL-HELLO", BY_KEY["greet_hello"].amharic, "greetings")]
+    assert s.get("/api/v1/siltigna/flashcards?topic=food").json() == []
+    # Reviewers can set a topic, but only a known one.
+    e = accepted["entry_id"]
+    assert rev.post(f"/api/v1/siltigna/review/entries/{e}", json={"action": "edit", "edits": {"topic": "sports"}}, headers=csrf(rev)).status_code == 422
+    # Children cannot answer phrase requests (same rule as suggestions).
+    mum = parent_client()
+    create_child(mum)
+    kid = child_login()
+    assert kid.get("/api/v1/siltigna/prompts").status_code == 403
+
+
+def test_prompts_have_no_siltigna_and_are_well_formed():
+    from app.siltigna.prompts import PROMPTS, TOPICS
+
+    ethiopic = __import__("re").compile(r"[\u1200-\u139F]")
+    for p in PROMPTS:
+        assert p.topic in TOPICS and p.english.strip() and ethiopic.search(p.amharic), p
+        assert not ethiopic.search(p.english), p

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc22 — Help build Siltigna (2026-12-20)
+
+- Phrase requests: 61 everyday words and sentences (greetings, family, numbers, food, market, time, school, body, home) shown in Amharic and English. Native speakers give the Siltigna; it goes to the suggestion queue and is shown to students only after a reviewer accepts and approves it. Nothing in Siltigna was written by Lisan.
+- Each request shows "needed", "waiting for a reviewer" or "done". Speakers must agree to the licence before sending. Children cannot send (same rule as suggestions).
+- Contributors get a notice when a reviewer accepts or does not use their answer.
+- Topics: entries can have a topic (reviewers set it; answers to requests get it automatically). Word cards can be filtered by topic on the website and in the app.
+- Searched online for openly licensed Siltigna word lists (Wiktionary, ASJP, Kaikki): none usable today, so community answers are the way to grow content without the licensed dictionary.
+- Migration 0020. Tests: backend 182 passed (SQLite and PostgreSQL), app 25/25, new browser test 9/9, 0 accessibility violations on the Siltigna page in 3 languages.
+- Please ask a native speaker to check the Amharic of the requests (backend/app/siltigna/prompts.py).
+
 ## 1.0.0-rc21 — Notices and daily study reminders (2026-12-20)
 
 - Notices: lesson requests, approvals, cancellations, payments, refunds, payouts and tutor-application decisions are now saved in Lisan as well as emailed. A bell with the number of new notices sits in the top menu (website) and on Home (app); the Notices page lists them newest first and marks them read.
