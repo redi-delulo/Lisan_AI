@@ -58,6 +58,10 @@ class SiltignaEntry(IdMixin, TimestampMixin, Base):
     see_also: Mapped[str | None] = mapped_column(String(255))
     dialect: Mapped[str | None] = mapped_column(String(64))
     topic: Mapped[str | None] = mapped_column(String(16), index=True)  # see app.siltigna.prompts.TOPICS
+    # Pronunciation (MP3) recorded by a reviewer; storage key, see app.siltigna.audio.
+    audio_key: Mapped[str | None] = mapped_column(String(96))
+    audio_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    audio_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_status: Mapped[str] = mapped_column(String(16), default="unreviewed", nullable=False)
     reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

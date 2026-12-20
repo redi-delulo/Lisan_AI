@@ -171,6 +171,7 @@ export interface SiltignaEntry {
   note: string | null
   dialect: string | null
   topic?: string | null
+  has_audio?: boolean
   source_title: string
   source_ref: string
 }
@@ -426,6 +427,9 @@ export const api = {
   siltignaSearch: (q: string) => request<SiltignaEntry[]>("GET", `/siltigna/search?q=${encodeURIComponent(q)}`),
   siltignaFlashcards: (count = 10, topic?: string) =>
     request<SiltignaEntry[]>("GET", `/siltigna/flashcards?count=${count}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`),
+  siltignaAudioUrl: (id: string) => `${BASE}/siltigna/entries/${encodeURIComponent(id)}/audio`,
+  recordSiltignaAudio: (id: string, blob: Blob, name: string) => { const f = new FormData(); f.append("file", blob, name); return request<ReviewEntry>("PUT", `/siltigna/review/entries/${encodeURIComponent(id)}/audio`, f) },
+  removeSiltignaAudio: (id: string) => request<ReviewEntry>("DELETE", `/siltigna/review/entries/${encodeURIComponent(id)}/audio`),
   siltignaTopics: () => request<Array<{ topic: string; count: number }>>("GET", "/siltigna/topics"),
   siltignaPrompts: () => request<{ topics: string[]; items: PhraseRequest[] }>("GET", "/siltigna/prompts"),
   siltignaProverbs: (count = 5) => request<SiltignaEntry[]>("GET", `/siltigna/proverbs?count=${count}`),

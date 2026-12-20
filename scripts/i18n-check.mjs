@@ -8,7 +8,7 @@ const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSy
 walk("components")
 // Screens that are fully translated: plain English given to shared components (EmptyState title/text, ErrorState
 // message, Field label/hint, ...) is translated inside those components, so it must be in the dictionary too.
-const TRANSLATED = ["shell.tsx", "home.tsx", "auth.tsx", "chat.tsx", "practice.tsx", "school.tsx", "exams.tsx", "mic-button.tsx", "listen-button.tsx", "language-tutor.tsx", "tutors.tsx", "bookings.tsx", "family.tsx", "delete-account.tsx", "report-button.tsx", "achievements.tsx", "progress.tsx", "competitions.tsx", "siltigna.tsx", "help.tsx", "pricing.tsx", "reading-prefs.tsx", "security.tsx", "teach.tsx", "earnings.tsx", "review.tsx", "tutor-verification.tsx", "admin-console.tsx", "content.tsx", "exam-authoring.tsx", "finance.tsx", "admin-ai.tsx", "account.tsx", "notices.tsx"]
+const TRANSLATED = ["shell.tsx", "home.tsx", "auth.tsx", "chat.tsx", "practice.tsx", "school.tsx", "exams.tsx", "mic-button.tsx", "listen-button.tsx", "language-tutor.tsx", "tutors.tsx", "bookings.tsx", "family.tsx", "delete-account.tsx", "report-button.tsx", "achievements.tsx", "progress.tsx", "competitions.tsx", "siltigna.tsx", "help.tsx", "pricing.tsx", "reading-prefs.tsx", "security.tsx", "teach.tsx", "earnings.tsx", "review.tsx", "tutor-verification.tsx", "admin-console.tsx", "content.tsx", "exam-authoring.tsx", "finance.tsx", "admin-ai.tsx", "account.tsx", "notices.tsx", "pronunciation.tsx"]
 const used = new Map()
 for (const f of files) {
   const src = readFileSync(f, "utf8")

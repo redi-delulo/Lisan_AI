@@ -188,6 +188,8 @@ Verification (tutors:verify): `GET /api/v1/admin/tutors?status`, `GET /admin/tut
 - `PATCH /api/v1/me/profile` accepts `weekly_report_email`
 - `GET /api/v1/siltigna/prompts` (content:suggest) → `{topics, items: [{key, topic, english, amharic, status: needed|waiting|done, answered_by_me}]}`
 - `POST /api/v1/siltigna/suggestions` also accepts `prompt_key` (answer to a request: send only `siltigna_text`)
+- `PUT /api/v1/siltigna/review/entries/{id}/audio` (content:review, multipart `file`, ≤ 2 MB) → entry; `DELETE` removes it; `GET /api/v1/siltigna/review/audio-status` → `{available}`
+- `GET /api/v1/siltigna/entries/{id}/audio` → MP3 (approved entries; reviewers: any). `GET /api/v1/siltigna/entries/{id}/audio-link` → `{path}`, a 15-minute signed link `/siltigna/audio/{id}?exp=…&sig=…` that needs no sign-in (for the app's player). Entries have `has_audio`.
 - `GET /api/v1/siltigna/topics` → `[{topic, count}]` (approved words and phrases); `GET /api/v1/siltigna/flashcards?topic=greetings`
 - `GET /api/v1/notices?limit=1..50` → `{items: [{id, kind: lesson|payment|account|reminder, key, title, body, params, note, link, created_at, read}], unread}`. `title` and `body` are English templates: translate, then fill `{params}` (`when` is an ISO time — show it in local time). `note` is someone's own words: show as written.
 - `POST /api/v1/notices/read` `{ids?: [...]}` → `{unread}` (all when `ids` is left out)

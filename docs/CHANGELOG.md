@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc23 — Siltigna pronunciation (2026-12-20)
+
+- Reviewers (native speakers) record how a word is said, up to 10 seconds, from the review queue (microphone) or upload a recording. Any format phones and browsers make (WebM, Ogg, MP4/M4A, WAV, MP3) is accepted, checked by its content and converted on the server to MP3, which plays on iPhone, Android and every browser. Metadata is removed.
+- Learners hear it with a listen button on dictionary entries and word cards (website and app). Only approved, published entries play; a reviewer can replace or remove a recording, and each change is in the entry's history.
+- The app's player uses a link that works for 15 minutes (players cannot send the sign-in).
+- Needs ffmpeg on the server: `backend/railpack.json` installs it on Railway (fallback: service variable `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg`). Without it, recording says "not available" and nothing else breaks. CI installs it too.
+- App: adds the just_audio package (check the next Codemagic build).
+- Migration 0021. Tests: backend 184 passed (SQLite and PostgreSQL), app 25/25, website recording test 9/9 (real microphone recording with a test microphone), app playback in a browser 2/2, 0 accessibility violations.
+
 ## 1.0.0-rc22 — Help build Siltigna (2026-12-20)
 
 - Phrase requests: 61 everyday words and sentences (greetings, family, numbers, food, market, time, school, body, home) shown in Amharic and English. Native speakers give the Siltigna; it goes to the suggestion queue and is shown to students only after a reviewer accepts and approves it. Nothing in Siltigna was written by Lisan.

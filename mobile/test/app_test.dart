@@ -13,7 +13,7 @@ import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
-import 'package:lisan_ai/screens/siltigna.dart';
+import 'package:lisan_ai/pronunciation.dart';
 import 'package:lisan_ai/screens/progress.dart';
 import 'package:lisan_ai/screens/siltigna.dart';
 import 'package:lisan_ai/session.dart';
@@ -83,12 +83,14 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           ]});
         case '/api/v1/siltigna/suggestions':
           return json({'id': 'S1', 'message': 'Thank you! A reviewer will check your suggestion.'}, 201);
+        case '/api/v1/siltigna/entries/E1/audio-link':
+          return json({'path': '/siltigna/audio/E1?exp=1&sig=abc'});
         case '/api/v1/siltigna/topics':
           return json([{'topic': 'greetings', 'count': 1}]);
         case '/api/v1/siltigna/flashcards':
           final topic = req.url.queryParameters['topic'];
           return json([
-            {'id': 'E1', 'siltigna_text': topic == 'greetings' ? 'SIL-HELLO' : 'SIL-ANY', 'amharic_text': 'ሰላም', 'english_text': null, 'source_title': 'Community contributions (native speakers)', 'topic': topic},
+            {'id': 'E1', 'siltigna_text': topic == 'greetings' ? 'SIL-HELLO' : 'SIL-ANY', 'amharic_text': 'ሰላም', 'english_text': null, 'source_title': 'Community contributions (native speakers)', 'topic': topic, 'has_audio': topic == 'greetings'},
           ]);
         case '/api/v1/siltigna/guide':
           return json({'facts': ['Siltigna has 5 short and 5 long vowels.'], 'vowel_orders': [{'order': '4th (a)', 'example_letter': 'ላ', 'reads_as': 'aa (long)', 'examples': [['ጋራሽ', 'gaaraaš', 'your (f.) house']]}],
@@ -552,10 +554,18 @@ void main() {
       await tester.tap(find.text('Word cards'));
       await tester.pumpAndSettle();
       expect(find.text('SIL-ANY'), findsOneWidget);
+      expect(find.byKey(const Key('play-E1')), findsNothing); // no recording
       expect(find.byKey(const Key('tab-help-build')), findsNothing); // this account cannot suggest
       await tester.tap(find.text('Greetings · 1'));
       await tester.pumpAndSettle();
       expect(find.text('SIL-HELLO'), findsOneWidget);
+      // Words with a reviewer's recording have a play button; the player gets the short-lived link.
+      expect(find.byKey(const Key('play-E1')), findsOneWidget);
+      final played = <String>[];
+      playAudioUrl = (url) async => played.add(url);
+      await tester.tap(find.byKey(const Key('play-E1')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(played, ['http://localhost:8000/api/v1/siltigna/audio/E1?exp=1&sig=abc']);
     });
   });
 }

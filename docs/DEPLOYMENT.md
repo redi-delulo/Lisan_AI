@@ -61,3 +61,7 @@ Chapa webhook URL: `https://<api-domain>/api/v1/payments/chapa/webhook`. See PAY
 Add a Railway Cron service using the backend image and variables. Schedule `0 6 * * 1`; command `python -m app.reports.weekly`. Safe to re-run (once per parent per week).
 
 Daily study reminders: a second Cron service, schedule `5 * * * *` (every hour), command `python -m app.reports.reminders`. Each learner who turned reminders on gets at most one per day, at their chosen hour in their own time zone, only on days they have not learned yet. Safe to re-run.
+
+## ffmpeg (Siltigna pronunciation)
+
+The backend converts reviewers' recordings to MP3 with `ffmpeg`. `backend/railpack.json` adds it to the Railway image. If a build does not pick it up, set the service variable `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg`. Check with `GET /api/v1/siltigna/review/audio-status` (reviewers) → `{"available": true}`. Recordings are stored with the other uploads, so the uploads volume must be persistent.

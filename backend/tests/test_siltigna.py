@@ -340,3 +340,75 @@ def test_prompts_have_no_siltigna_and_are_well_formed():
     for p in PROMPTS:
         assert p.topic in TOPICS and p.english.strip() and ethiopic.search(p.amharic), p
         assert not ethiopic.search(p.english), p
+
+
+def _sound(fmt: str, seconds: int = 2) -> bytes:
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    codec = {"webm": ["-c:a", "libopus"], "m4a": ["-c:a", "aac"], "ogg": ["-c:a", "libvorbis"], "wav": []}[fmt]
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / f"s.{fmt}"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}", *codec, str(out)], check=True)
+        return out.read_bytes()
+
+
+needs_ffmpeg = pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="ffmpeg not installed")
+
+
+@needs_ffmpeg
+def test_pronunciation_recorded_by_reviewers_converted_to_mp3_and_only_published_entries_play():
+    from app.siltigna import audio
+
+    import_fixture()
+    rev = staff()
+    eid = entry_id("alpha")
+    put = lambda c, data, name="rec.webm": c.put(f"/api/v1/siltigna/review/entries/{eid}/audio", files={"file": (name, data, "audio/webm")}, headers=csrf(c))  # noqa: E731
+    # Students cannot record; non-audio is refused (by content, not by name).
+    s = make_client()
+    signup(s, "learner-audio@example.com")
+    assert put(s, _sound("webm")).status_code == 403
+    assert put(rev, b"<html>not audio</html>" * 40).status_code == 422
+    assert rev.get("/api/v1/siltigna/review/audio-status").json() == {"available": True}
+    # Every phone and browser format becomes MP3.
+    for fmt in ("webm", "m4a", "ogg", "wav"):
+        r = put(rev, _sound(fmt), f"rec.{fmt}")
+        assert r.status_code == 200, (fmt, r.text)
+        assert r.json()["has_audio"] is True
+    got = rev.get(f"/api/v1/siltigna/entries/{eid}/audio")
+    assert got.status_code == 200 and got.headers["content-type"] == "audio/mpeg" and audio.sniff(got.content) == "mp3"
+    # Not published yet: students get nothing (same answer as "no recording").
+    assert s.get(f"/api/v1/siltigna/entries/{eid}/audio").status_code == 404
+    publish_all()
+    assert s.get(f"/api/v1/siltigna/search?q=alpha").json()[0]["has_audio"] is True
+    assert s.get(f"/api/v1/siltigna/entries/{eid}/audio").status_code == 200
+    # The app's player uses a short-lived signed link (no sign-in header needed); a changed link fails.
+    path = s.get(f"/api/v1/siltigna/entries/{eid}/audio-link").json()["path"]
+    anon = make_client()
+    assert anon.get(f"/api/v1{path}").status_code == 200
+    assert anon.get(f"/api/v1{path[:-2]}00").status_code == 404
+    # Longer recordings are cut to 10 seconds.
+    put(rev, _sound("webm", 14))
+    import subprocess
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
+        f.write(rev.get(f"/api/v1/siltigna/entries/{eid}/audio").content)
+        f.flush()
+        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f.name], capture_output=True, text=True).stdout)
+    assert dur <= audio.MAX_SECONDS + 0.2
+    # Removing it; the history keeps the record.
+    assert rev.delete(f"/api/v1/siltigna/review/entries/{eid}/audio", headers=csrf(rev)).json()["has_audio"] is False
+    assert s.get(f"/api/v1/siltigna/entries/{eid}/audio").status_code == 404
+    assert anon.get(f"/api/v1{path}").status_code == 404
+    actions = [h["action"] for h in rev.get(f"/api/v1/siltigna/review/entries/{eid}/history").json()]
+    assert actions.count("audio_added") == 1 and actions.count("audio_replaced") == 4 and actions[-1] == "audio_removed"
+
+
+def test_recording_says_unavailable_without_ffmpeg(monkeypatch):
+    import_fixture()
+    rev = staff()
+    monkeypatch.setattr("app.siltigna.audio.shutil.which", lambda _: None)
+    assert rev.get("/api/v1/siltigna/review/audio-status").json() == {"available": False}
+    r = rev.put(f"/api/v1/siltigna/review/entries/{entry_id('alpha')}/audio", files={"file": ("a.webm", b"x", "audio/webm")}, headers=csrf(rev))
+    assert r.status_code == 503 and "not available" in r.json()["detail"]

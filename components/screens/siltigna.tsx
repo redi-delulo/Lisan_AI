@@ -9,6 +9,7 @@ import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { PhraseRequest, SiltignaGuide, api, ApiError, SiltignaEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { PlayPronunciation } from "@/components/pronunciation"
 
 /** Topic names (keys from the server, app/siltigna/prompts.py). */
 export const TOPIC_NAMES: Record<string, string> = {
@@ -80,7 +81,10 @@ function EntryCard({ e }: { e: SiltignaEntry }) {
   const t = useT()
   return (
     <Card className="space-y-1 p-4">
-      <p className="font-ethiopic text-xl font-black text-[var(--navy)]">{e.siltigna_text}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-ethiopic text-xl font-black text-[var(--navy)]">{e.siltigna_text}</p>
+        {e.has_audio && <PlayPronunciation entryId={e.id} label={e.siltigna_text} />}
+      </div>
       <p className="font-ethiopic font-semibold text-[var(--text-secondary)]">አማርኛ: {e.amharic_text}{e.part_of_speech && <span className="ms-2 text-xs uppercase">{e.part_of_speech}</span>}</p>
       {e.english_text && <p className="text-sm font-semibold text-[var(--navy)]">{t("English: {text}", { text: e.english_text })}</p>}
       {e.example_siltigna && <p className="font-ethiopic text-sm italic text-[var(--navy)]">“{e.example_siltigna}” — {e.example_amharic}</p>}
@@ -148,10 +152,13 @@ function WordCards() {
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         {cards.map((c) => (
-          <button key={c.id} type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-white p-4 text-start shadow-[var(--shadow-card)]" aria-expanded={open.has(c.id)}>
-            <span className="font-ethiopic block text-2xl font-black text-[var(--navy)]">{c.siltigna_text}</span>
-            {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
-          </button>
+          <div key={c.id} className="relative rounded-[var(--radius-lg)] border border-[var(--border)] bg-white shadow-[var(--shadow-card)]">
+            <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} className="block w-full p-4 pe-16 text-start" aria-expanded={open.has(c.id)}>
+              <span className="font-ethiopic block text-2xl font-black text-[var(--navy)]">{c.siltigna_text}</span>
+              {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
+            </button>
+            {c.has_audio && <PlayPronunciation entryId={c.id} label={c.siltigna_text} className="absolute end-3 top-3" />}
+          </div>
         ))}
       </div>
       <button type="button" onClick={() => load()} className="btn-secondary px-5">{t("New cards")}</button>

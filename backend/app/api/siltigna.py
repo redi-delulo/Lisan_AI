@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -23,6 +23,8 @@ from app.services import audit
 from app.models.user import User
 from app.services.notices import notify
 from app.siltigna.prompts import BY_KEY as PROMPT_BY_KEY, PROMPTS, TOPICS
+from app.services.storage import get_storage
+from app.siltigna import audio
 from app.siltigna.service import build_search_text, normalize, published, search
 
 router = APIRouter(prefix="/siltigna", tags=["siltigna"])
@@ -45,6 +47,7 @@ class EntryOut(BaseModel):
     note: str | None
     dialect: str | None
     topic: str | None = None
+    has_audio: bool = False
     source_title: str
     source_ref: str
 
@@ -65,7 +68,7 @@ def _entry_out(e: SiltignaEntry, sources: dict[str, ContentSource], review: bool
     data = dict(
         id=e.id, entry_type=e.entry_type, siltigna_text=e.siltigna_text, amharic_text=e.amharic_text,
         english_text=e.english_text, part_of_speech=e.part_of_speech, sense=e.sense, parent_headword=e.parent_headword,
-        example_amharic=e.example_amharic, example_siltigna=e.example_siltigna, note=e.note, dialect=e.dialect, topic=e.topic,
+        example_amharic=e.example_amharic, example_siltigna=e.example_siltigna, note=e.note, dialect=e.dialect, topic=e.topic, has_audio=bool(e.audio_key),
         source_title=src.title, source_ref=e.source_ref,
     )
     if review:
@@ -447,6 +450,96 @@ def handle_suggestion(suggestion_id: str, body: HandleSuggestionIn, ctx: AuthCon
                note=body.comment or None, siltigna=s.siltigna_text or "")
     db.commit()
     return {"status": s.status, "entry_id": entry_id}
+
+
+# --- Pronunciation recordings ---------------------------------------------------------------
+def _audio_response(data: bytes) -> Response:
+    return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
+                                                            "Content-Security-Policy": "default-src 'none'"})
+
+
+def _audio_entry(db: Session, entry_id: str, reviewer: bool) -> SiltignaEntry:
+    stmt = select(SiltignaEntry).where(SiltignaEntry.id == entry_id)
+    e = db.scalar(stmt if reviewer else published(stmt))
+    # Same answer for "no entry", "not published" and "no recording".
+    if e is None or not e.audio_key:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No recording.")
+    return e
+
+
+@router.get("/entries/{entry_id}/audio")
+def entry_audio(entry_id: str, ctx: AuthContext = Depends(_learner), db: Session = Depends(get_db)) -> Response:
+    """The recording of an approved entry (reviewers: any entry). Signed in with the website cookie or the app token."""
+    e = _audio_entry(db, entry_id, ctx.can("content:review"))
+    try:
+        return _audio_response(get_storage().read(e.audio_key))  # type: ignore[arg-type]
+    except OSError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No recording.") from None
+
+
+@router.get("/entries/{entry_id}/audio-link")
+def entry_audio_link(entry_id: str, ctx: AuthContext = Depends(_learner), db: Session = Depends(get_db)) -> dict:
+    """A link valid for 15 minutes, for audio players that cannot send the sign-in (the app)."""
+    e = _audio_entry(db, entry_id, ctx.can("content:review"))
+    return {"path": f"/siltigna/audio/{e.id}?{audio.signed_query(e.id, e.audio_key)}"}  # type: ignore[arg-type]
+
+
+@router.get("/audio/{entry_id}")
+def signed_audio(entry_id: str, exp: int = Query(...), sig: str = Query(max_length=64), db: Session = Depends(get_db)) -> Response:
+    e = db.get(SiltignaEntry, entry_id)
+    if e is None or not e.audio_key or not audio.check_signature(e.id, e.audio_key, exp, sig):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No recording.")
+    try:
+        return _audio_response(get_storage().read(e.audio_key))
+    except OSError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No recording.") from None
+
+
+@router.get("/review/audio-status")
+def audio_status(ctx: AuthContext = Depends(require_permission("content:review"))) -> dict:
+    return {"available": audio.available()}
+
+
+@router.put("/review/entries/{entry_id}/audio", response_model=ReviewEntryOut)
+async def record_audio(entry_id: str, file: UploadFile = File(...), ctx: AuthContext = Depends(require_permission("content:review")),
+                       db: Session = Depends(get_db)) -> ReviewEntryOut:
+    """A reviewer adds or replaces the pronunciation. Any format a phone or browser records; stored as MP3."""
+    e = db.get(SiltignaEntry, entry_id)
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found.")
+    if not limiter.hit(f"silt-audio:{ctx.user.id}", 120, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many recordings. Please try again later.")
+    if not audio.available():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Recording is not available on this server yet.")
+    data = await file.read(audio.MAX_UPLOAD_BYTES + 1)
+    try:
+        mp3 = audio.to_mp3(data)
+    except audio.AudioError as err:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from None
+    storage = get_storage()
+    old = e.audio_key
+    e.audio_key, e.audio_by, e.audio_at = storage.save(mp3, ".mp3"), ctx.user.id, utcnow()
+    db.add(SiltignaReviewRecord(entry_id=e.id, reviewer_id=ctx.user.id, action="audio_added" if not old else "audio_replaced",
+                                from_status=e.review_status, to_status=e.review_status, version=e.version, changes={}, comment=""))
+    db.commit()
+    if old:
+        storage.delete(old)
+    return _entry_out(e, _src_cache(db), review=True)  # type: ignore[return-value]
+
+
+@router.delete("/review/entries/{entry_id}/audio", response_model=ReviewEntryOut)
+def remove_audio(entry_id: str, ctx: AuthContext = Depends(require_permission("content:review")), db: Session = Depends(get_db)) -> ReviewEntryOut:
+    e = db.get(SiltignaEntry, entry_id)
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found.")
+    old = e.audio_key
+    if old:
+        e.audio_key, e.audio_by, e.audio_at = None, None, None
+        db.add(SiltignaReviewRecord(entry_id=e.id, reviewer_id=ctx.user.id, action="audio_removed", from_status=e.review_status,
+                                    to_status=e.review_status, version=e.version, changes={}, comment=""))
+        db.commit()
+        get_storage().delete(old)
+    return _entry_out(e, _src_cache(db), review=True)  # type: ignore[return-value]
 
 
 __all__ = ["router", "LICENSE_STATUSES"]

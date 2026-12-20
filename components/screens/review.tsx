@@ -11,6 +11,7 @@ import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/comp
 import { api, ApiError, ContentSource, ReviewEntry, Suggestion } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { TOPIC_NAMES } from "@/components/screens/siltigna"
+import { RecordPronunciation } from "@/components/pronunciation"
 
 function errorText(e: unknown) {
   if (e instanceof ApiError) return e.mfaSetupRequired ? "Turn on 2-step verification on your Profile page first." : e.message
@@ -176,6 +177,7 @@ function ReviewCard({ entry, onDone }: { entry: ReviewEntry; onDone: (e: ReviewE
           {entry.see_also && <p className="font-ethiopic text-xs text-[var(--text-secondary)]">{t("See also: {words}", { words: entry.see_also })}</p>}
         </div>
       )}
+      {!editing && <RecordPronunciation entry={entry} onSaved={onDone} />}
       {!editing && (
         <>
           <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder={t("Comment (required to reject or request changes)")} aria-label={t("Review comment")} className="h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm" />

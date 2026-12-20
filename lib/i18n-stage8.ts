@@ -78,6 +78,14 @@ export const am8: Record<string, string> = {
   "In Siltigna": "በስልጥኛ",
   "Send": "ላክ",
   "Tick the box above to send answers.": "መልስ ለመላክ ከላይ ያለውን ሳጥን ምልክት ያድርጉ።",
+  "Could not play the recording.": "ቅጂውን ማጫወት አልተቻለም።",
+  "Listen to {word}": "ያዳምጡ፦ {word}",
+  "Could not save the recording. Please try again.": "ቅጂውን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "Please allow the microphone to record.": "ለመቅዳት እባክዎ ማይክሮፎኑን ይፍቀዱ።",
+  "Pronunciation": "አነባበብ",
+  "Record again": "እንደገና ቅዳ",
+  "Record": "ቅዳ",
+  "Recording… (up to 10 seconds)": "እየተቀዳ ነው… (እስከ 10 ሰከንድ)",
 }
 
 export const ar8: Record<string, string> = {
@@ -158,4 +166,12 @@ export const ar8: Record<string, string> = {
   "In Siltigna": "بالسلطية",
   "Send": "إرسال",
   "Tick the box above to send answers.": "ضع علامة في المربع أعلاه لإرسال الإجابات.",
+  "Could not play the recording.": "تعذّر تشغيل التسجيل.",
+  "Listen to {word}": "استمع إلى {word}",
+  "Could not save the recording. Please try again.": "تعذّر حفظ التسجيل. يُرجى المحاولة مرة أخرى.",
+  "Please allow the microphone to record.": "يُرجى السماح باستخدام الميكروفون للتسجيل.",
+  "Pronunciation": "النطق",
+  "Record again": "سجّل مرة أخرى",
+  "Record": "سجّل",
+  "Recording… (up to 10 seconds)": "جارٍ التسجيل… (حتى 10 ثوانٍ)",
 }

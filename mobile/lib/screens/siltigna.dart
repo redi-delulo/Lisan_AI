@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../offline.dart';
+import '../pronunciation.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -310,7 +311,10 @@ class EntryCard extends StatelessWidget {
   final Map<String, dynamic> e;
   @override
   Widget build(BuildContext context) => Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(e['siltigna_text'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        Row(children: [
+          Expanded(child: Text(e['siltigna_text'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+          if (e['has_audio'] == true) PlayPronunciation(entryId: e['id'] as String, word: e['siltigna_text'] as String),
+        ]),
         if ((e['amharic_text'] as String?)?.isNotEmpty ?? false) Text('አማርኛ: ${e['amharic_text']}', style: const TextStyle(fontWeight: FontWeight.w600)),
         if ((e['english_text'] as String?)?.isNotEmpty ?? false) Text(tr('English: {text}', {'text': e['english_text']}), style: const TextStyle(color: Brand.textSecondary)),
         if ((e['example_siltigna'] as String?)?.isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 6), child: Text('“${e['example_siltigna']}”', style: const TextStyle(fontStyle: FontStyle.italic))),
