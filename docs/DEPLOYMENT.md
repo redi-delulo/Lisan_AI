@@ -5,7 +5,7 @@ One Railway project with three services:
 | Service | Root directory | Config | Notes |
 | --- | --- | --- | --- |
 | **postgres** | — | Railway PostgreSQL | Provides `DATABASE_URL` |
-| **backend** | `backend/` | `backend/railway.json` | Runs `alembic upgrade head` before each deploy; health check `/api/v1/health`. **Private networking only — no public domain.** |
+| **backend** | `backend/` | `backend/railway.json` | Runs `alembic upgrade head` before each deploy; health check `/api/v1/health/ready` (database must answer). **Private networking only — no public domain.** |
 | **web** | `/` | `railway.json` | Public domain; proxies `/api/v1/*` to the backend |
 
 ## Backend variables
@@ -36,10 +36,14 @@ The API refuses to start in production if `DATABASE_URL` is SQLite or the email 
 2. Deploy the backend. Migrations run automatically.
 3. Create the first super admin from a Railway shell on the backend service: `python -m app.cli create-superadmin --email … --name "…"`. Then sign in and turn on 2-step verification on the Profile page; admin tools stay locked until you do.
 4. Deploy the web service and open the public domain.
+5. Run `python -m app.ops.preflight --stage staging` (or `production`) in the backend shell and fix every FAIL line.
+
+Use a `staging` environment first; see [OPERATIONS.md](OPERATIONS.md) for staging, monitoring, backups and recovery,
+and [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) for the go-live steps.
 
 ## Before going live
 
-- Backups: turn on Railway PostgreSQL backups and test a restore (runbook in Phase 10).
+- Backups: turn on Railway PostgreSQL backups, set up the nightly off-site copies and do a restore drill (OPERATIONS.md §4).
 - Email: verify the sending domain in Resend (SPF/DKIM).
 - Run the security checklist in [SECURITY.md](SECURITY.md).
 
@@ -78,3 +82,8 @@ limiting on its own (logged), so sign-in keeps working.
 `middleware.ts` sets the website's policy with a new nonce for every page. Pages must stay server-rendered on
 request (they are: the layout reads the language cookie). If a page is ever made static, its scripts would be blocked.
 
+
+## Logs
+
+The API writes one line per request with a request ID (`lisan.request`), so the start command turns off uvicorn's own
+access log (`--no-access-log`). What to search for: OPERATIONS.md §3.

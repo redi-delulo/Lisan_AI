@@ -14,6 +14,7 @@ from app.models.moderation import Report
 from app.models.achievement import OfflineStudyDay, UserBadge
 from app.models.notice import Notice
 from app.models.push import PushDevice
+from app.models.ops import JobRun
 from app.models.classroom import ClassMember, Classroom, Homework
 from app.models.competition import Competition, CompetitionEntry
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion

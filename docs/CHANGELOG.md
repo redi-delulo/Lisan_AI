@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc30 — Launch readiness (2026-12-27)
+
+- Pre-launch check: `python -m app.ops.preflight --stage staging|production` lists what is fine, what needs a decision and what must be fixed (production settings, https addresses, email sender, Chapa test key on staging only, phone notifications, Redis, uploads volume, ffmpeg, malware scan, visitor addresses, PostgreSQL and its version, a super admin with 2-step, AI providers for adults and children, background jobs). Changes nothing, prints no secrets.
+- Monitoring: one log line per request with a request ID (also in the `X-Request-ID` header and in "Unhandled error" lines); 5xx and slow requests are warnings; no query strings or bodies are logged; health checks are not logged.
+- Background jobs (study reminders, weekly reports) record each run (`job_runs`, migration 0026); a late or failing job is reported.
+- Backups: `ops/backup_db.sh` (checked dump, checksum, owner-only, keeps the newest 14), `ops/backup_uploads.sh`, and `ops/restore_drill.sh` (restores into an empty scratch database only; refuses the live one).
+- New guides: docs/OPERATIONS.md (staging, monitoring, backups, restore, rollback, incidents). docs/LAUNCH_CHECKLIST.md rewritten as the go-live checklist; DEPLOYMENT.md updated.
+- Tests: backend 216 (SQLite) / 218 (PostgreSQL + Redis, including a real backup and restore).
+
 ## 1.0.0-rc29 — Phone notifications (2026-12-27)
 
 - Every notice can also come as a phone notification (Firebase Cloud Messaging). Off until the person turns it on in Profile → Phone notifications, and off for everyone until Firebase is set up: the app then says "not available yet". Setup steps: docs/PUSH_NOTIFICATIONS.md.

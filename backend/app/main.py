@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace, payments, membership, photos, reports, competitions, notices, classes, push
 from app.core.config import get_settings
+from app.ops.request_log import RequestLog, request_id
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("lisan")
@@ -45,6 +46,8 @@ if settings.cors_origins:
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 # Too-large bodies are refused before they are read (see app/core/body_limit.py).
 app.add_middleware(BodySizeLimit, upload_limit_bytes=settings.max_upload_mb * 1024 * 1024)
+# Outermost: one log line per request with a request ID (app/ops/request_log.py).
+app.add_middleware(RequestLog)
 
 
 @app.middleware("http")
@@ -66,7 +69,7 @@ async def validation_error(_request: Request, exc: RequestValidationError) -> JS
 
 @app.exception_handler(Exception)
 async def unhandled_error(_request: Request, exc: Exception) -> JSONResponse:
-    log.exception("Unhandled error: %s", type(exc).__name__)
+    log.exception("Unhandled error: %s rid=%s", type(exc).__name__, request_id.get())
     return JSONResponse(status_code=500, content={"detail": "Something went wrong. Please try again."})
 
 

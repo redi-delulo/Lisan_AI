@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
+from app.ops.jobs import track
 from app.models.audit import AuditLog
 from app.models.base import utcnow
 from app.models.family import ParentChildLink
@@ -64,8 +65,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
-    with SessionLocal() as db:
-        n = run(db, dry_run=args.dry_run)
+    if args.dry_run:
+        with SessionLocal() as db:
+            n = run(db, dry_run=True)
+    else:
+        with track("weekly") as record, SessionLocal() as db:
+            n = record.count = run(db)
     print(f"{'Would send' if args.dry_run else 'Sent'} {n} weekly report email(s).")
     return 0
 

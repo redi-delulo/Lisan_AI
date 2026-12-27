@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
+from app.ops.jobs import track
 from app.models.base import utcnow
 from app.models.notice import Notice
 from app.models.user import Profile, User
@@ -59,8 +60,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
-    with SessionLocal() as db:
-        n = run(db, dry_run=args.dry_run)
+    if args.dry_run:
+        with SessionLocal() as db:
+            n = run(db, dry_run=True)
+    else:
+        with track("reminders") as record, SessionLocal() as db:
+            n = record.count = run(db)
     print(f"{'Would send' if args.dry_run else 'Sent'} {n} study reminder(s).")
     return 0
 

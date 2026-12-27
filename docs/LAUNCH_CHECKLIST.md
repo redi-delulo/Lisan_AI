@@ -1,69 +1,99 @@
-# Launch checklist (Phase 10)
+# Launch checklist (go-live)
 
-Work top to bottom. Items marked ✅ were done and tested in the repository; ☐ items need you (accounts, keys, decisions) or a real deployment.
+Updated for 1.0.0-rc30. Work top to bottom. ✅ = done and tested in the repository. ☐ = needs you (an account, a key,
+a decision) or a real deployment. Nothing has been deployed yet.
 
-## 1. Code and tests ✅
+Related guides: [DEPLOYMENT.md](DEPLOYMENT.md) (services and variables), [OPERATIONS.md](OPERATIONS.md) (staging,
+monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), [PAYMENTS.md](PAYMENTS.md),
+[AI_PROVIDERS.md](AI_PROVIDERS.md), [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
-- Backend: 140 tests pass on SQLite and PostgreSQL (4 live-AI tests are skipped without keys).
-- Web: type-check and production build pass; browser tests for every phase pass, including with the new security headers.
-- Mobile: `flutter analyze` is clean and 5 tests pass. The browser preview was tested against the real API (sign in, plan, tutors, booking, lessons).
-- Dependencies: `npm audit` and `pip-audit` show no known vulnerabilities.
-- CI runs the backend, web, mobile and audit jobs on every push.
+## 1. Ready in the code ✅
 
-## 2. Railway (web + API + PostgreSQL) ☐
+- Backend: 216 tests pass on SQLite and 218 on PostgreSQL with Redis (a few live-AI tests are skipped without keys).
+  Database changes 0001–0026 go up, down and up again cleanly on both.
+- Website: type-check, production build, translation check (English, Amharic, Arabic) and browser tests pass.
+- App: `flutter analyze` clean, 29 app tests pass, browser tests of the app against the real API pass.
+- Security review done (docs/SECURITY_REVIEW.md); strict website security policy; shared rate limits with Redis.
+- Operations tools: pre-launch check (`python -m app.ops.preflight`), request log with request IDs, background job
+  records, backup and restore-drill scripts (tested on PostgreSQL).
+- CI runs backend, website, app and dependency-audit jobs.
 
-1. Create a project with three services:
-   - **PostgreSQL**
-   - **backend**: root directory `backend/`, using `backend/railway.json`
-   - **web**: repository root, using `railway.json`
-2. **Backend variables:**
-   - `ENVIRONMENT=production`
-   - `DATABASE_URL` (a reference to Postgres)
-   - `SECRET_KEY`: a long random value. **Never change it**, because 2-step verification secrets and payout account numbers are encrypted with it.
-   - `EMAIL_BACKEND=resend`, `RESEND_API_KEY`, `EMAIL_FROM`
-   - `WEB_BASE_URL`, `API_BASE_URL`
-   - `CORS_ORIGINS`: leave empty. The web reaches the API through its own proxy, and the mobile app doesn't need CORS.
-   - AI keys: read `docs/AI_PROVIDERS.md` first. Gemini does not allow apps used by under-18s, so use `GROQ_API_KEY` or `OPENAI_API_KEY`.
-   - `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`
-   - `UPLOAD_DIR=/data/uploads`, with a **volume** mounted at `/data`.
-   - Optional: `CLAMAV_HOST` and `REQUIRE_MALWARE_SCAN=true`
-3. **Web variables:** `BACKEND_URL=http://<backend private domain>:<port>`
-4. **Health check:** Railway calls `/api/v1/health/ready`, which also checks the database. Migrations run before each deploy (`alembic upgrade head`).
-5. **Cron service** for the weekly parent report: `python -m app.reports.weekly`, schedule `0 6 * * 1`.
-6. **Replicas: run one backend replica for now.** Rate limits are kept in memory; more replicas would need a shared store such as Redis.
-7. **Visitor IP check (important):** after the first deploy, sign in once on the website and once from the app. Then open Admin → Audit log and look at the IP recorded for each sign-in.
-   - If it shows Railway's internal address instead of yours, set `TRUSTED_PROXY_HOPS`.
-   - Usually 1 is right when the app calls the API directly, and 2 when requests go through the website's proxy.
-   - Redeploy and check again until both show your real address.
-   - Until this is right, per-IP limits (20 sign-ups an hour per address) count every visitor as one.
-8. **Domains:** add custom domains. The web gets HSTS automatically in production.
+## 2. Accounts and decisions ☐ (you)
 
-## 3. First real checks after deploy ☐
+- [ ] Hosting: Railway (as prepared) or Azure. Everything below assumes Railway.
+- [ ] Domain name, and who receives support email.
+- [ ] Company legal name and contact email for the Privacy Policy, Terms and store listings.
+- [ ] Resend account with your sending domain verified (SPF/DKIM).
+- [ ] Chapa account: test keys for staging, live keys for production.
+- [ ] An AI provider whose terms allow learners under 18 (not Gemini; see AI_PROVIDERS.md). Set a monthly budget.
+- [ ] Firebase project, only if phone notifications should work at launch (PUSH_NOTIFICATIONS.md).
+- [ ] Password manager entry for every secret, especially `SECRET_KEY`.
+- [ ] Merge `phase-1-foundation` into `main` (pull request) once you are happy.
 
-- Sign up, verify the email and sign in on both the website and the app.
-- Give a staff account a role and turn on 2-step verification.
-- In Admin → AI providers, turn on a provider, run its test call, and confirm "AI tutor available".
-- Make one Chapa **test** payment for a lesson and one for a plan. Check that Finance shows them and the webhook arrived (backend logs).
-- Upload one test textbook PDF. Check processing, then delete it if it isn't licensed.
-- Run `python -m app.reports.weekly --dry-run` in the Railway shell.
+## 3. Staging ☐
 
-## 4. Mobile store release ☐
+1. Create the Railway project with a `staging` environment: Postgres, Redis (optional), backend (with a volume at
+   `/data`), web, and two cron services (reminders hourly, weekly report Mondays). Details: DEPLOYMENT.md.
+2. Set the variables, using the Chapa **test** key and a staging domain.
+3. Deploy. Create the first super admin (`python -m app.cli create-superadmin ...`) and turn on 2-step verification.
+4. Run `python -m app.ops.preflight --stage staging` until there are no FAIL lines. Decide each WARN.
+5. Test on staging with test accounts (section 5).
+6. Do a restore drill on staging (OPERATIONS.md §4) and write down the time it took.
 
-- Codemagic: set the App Store Connect integration name, the `lisan_production` and `lisan_android_signing` groups (see `codemagic.yaml`), then push tag `mobile-v1.0.0`.
-- **Bundle IDs:** iOS `com.meliqtech.lisanAi`, Android `com.meliqtech.lisan_ai`. Confirm these are what you want **before** the first upload, because they can't be changed afterwards.
-- **Store listings:** screenshots, description, a privacy policy URL, and a support email.
-- **Store questionnaires** (the app has children's accounts):
-  - Apple: age rating and the Kids Category decision.
-  - Google Play: Families Policy and data safety form.
-  - Declare what's collected: account data, learning activity, AI chat text, payments through Chapa.
+## 4. Production ☐
 
-## 5. Legal and content (your decisions) ☐
+1. Make the `production` environment from staging and change what must differ: its own database, `SECRET_KEY`,
+   domain, Chapa **live** key, AI budget.
+2. Turn on Railway Postgres backups (and point-in-time recovery if your plan has it). Set up the nightly off-site
+   copies (`ops/backup_db.sh`, `ops/backup_uploads.sh`).
+3. Add an outside uptime monitor on the website and the sign-in page.
+4. Run `python -m app.ops.preflight --stage production`: no FAIL lines.
+5. After the first sign-ins, check visitor IPs in Admin → Audit log and set `TRUSTED_PROXY_HOPS` (DEPLOYMENT.md).
+6. Set up the Chapa webhook URL in the Chapa dashboard: `https://<domain>/api/v1/payments/chapa/webhook`.
 
-- **Privacy policy and terms of use:** drafts are at `/privacy` and `/terms`, written from how the software actually works. Before launch:
-  - Have a lawyer review them.
-  - Fill in the [bracketed] company name, contact email, date and the liability/governing-law section.
-  - Set `LEGAL_REVIEWED = true` in `components/screens/legal.tsx` to remove the draft notice.
-- **Account deletion:** in-app deletion is done ✅. Give the stores the URL `/privacy`, and say that deletion is at Profile → Delete my account.
-- **AI for under-18s:** Gemini's API terms don't allow apps likely to be used by under-18s. Keep `allow_minor_users` off for Gemini, and only switch it on for a provider whose terms allow children.
-- **Licences:** only upload textbooks and Siltigna data you have permission to publish. The licence gates enforce this, but someone has to record each licence honestly.
-- **Platinum price:** 300 Birr (confirmed by the owner on 2026-12-10; migration 0016).
+## 5. Tests on the real servers ☐ (staging first, then a short check on production)
+
+- [ ] Sign up, verify email, sign in: website and app. Parent creates a child; guardian invite email arrives.
+- [ ] AI tutor answers an adult; a child account gets an answer only from a provider approved for children.
+- [ ] Payment: one plan and one lesson with Chapa (test on staging; one small real payment on production, then refund).
+- [ ] Tutor flow: application, approval, booking, guardian approval for a child, lesson link, payout request.
+- [ ] Class: teacher creates a class, child asks to join, parent allows, homework appears in the parent's week.
+- [ ] Notices: bell on the website; study reminder arrives at the chosen hour (check the cron service ran).
+- [ ] Phone notification arrives (only if Firebase is set up).
+- [ ] Upload a licensed test file; check malware scanning if ClamAV is on.
+- [ ] Language switch: English, Amharic, Arabic (right-to-left) on the website and the app.
+- [ ] `python -m app.reports.weekly --dry-run` shows sensible reports.
+
+## 6. Legal and content ☐ (you)
+
+- [ ] Lawyer review of `/privacy` and `/terms`; fill in the [bracketed] parts; set `LEGAL_REVIEWED = true` in
+      `components/screens/legal.tsx`.
+- [ ] Native-speaker review of the Amharic and Arabic texts (website, app, phone notifications, Siltigna prompts).
+- [ ] Siltigna: only reviewed and licensed data is published. Create reviewer accounts for Siltigna speakers.
+- [ ] Textbooks: upload only books you have permission to publish, and record each licence honestly.
+
+## 7. App stores ☐ (you)
+
+- [ ] Confirm the app IDs before the first upload (they can't change later): iOS `com.meliqtech.lisanAi`,
+      Android `com.meliqtech.lisan_ai`.
+- [ ] Codemagic: App Store Connect integration, `lisan_production` and `lisan_android_signing` groups, `API_BASE_URL`
+      and `WEB_BASE_URL` pointing to production. Check that a build with the new Firebase and audio packages passes.
+- [ ] Store listings: screenshots, description, privacy policy URL, support email.
+- [ ] Children: Apple age rating and Kids Category decision; Google Play Families Policy and data safety form.
+      Declare: account data, learning activity, AI chat text, payments through Chapa, push token (if used).
+- [ ] Account deletion: in the app at Profile → Delete my account ✅; give the stores the `/privacy` URL.
+
+## 8. Launch day ☐
+
+1. Take a backup (or note the point-in-time) right before.
+2. Deploy production from the version that passed staging. Run the pre-launch check.
+3. Do the short production checks from section 5.
+4. Open sign-ups; watch the logs for `WARNING lisan.request` and `Unhandled error` for the first hours.
+5. Release the apps in the stores (or to testers first).
+
+## 9. First week ☐
+
+- [ ] Every day: logs, Admin dashboard (sign-ups, AI cost), Finance, the pre-launch check's job lines.
+- [ ] Check backups were made and copied off Railway.
+- [ ] Read user reports and support email; fix the top problems first.
+- [ ] Monthly from then on: restore drill, dependency updates, review of admin accounts and their 2-step status.
