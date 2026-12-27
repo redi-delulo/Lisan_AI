@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/pronunciation.dart';
+import 'package:lisan_ai/push.dart';
 import 'package:lisan_ai/screens/classes.dart';
 import 'package:lisan_ai/screens/family_week.dart';
 import 'package:lisan_ai/screens/progress.dart';
@@ -32,6 +34,8 @@ bool joinedClass = false;
 bool classAllowed = false;
 
 /// A tiny fake Lisan backend. Records every request.
+bool pushAvailable = true;
+
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
       final auth = req.headers['Authorization'];
@@ -138,6 +142,11 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'params': {'subject': 'Mathematics', 'when': '2026-12-22T09:00:00+00:00'}, 'note': 'I am away that week.', 'link': 'bookings',
              'created_at': '2026-12-19T08:00:00+00:00', 'read': noticeRead},
           ]});
+        case '/api/v1/push/status':
+          return json({'available': pushAvailable, 'phones': 0});
+        case '/api/v1/push/devices':
+        case '/api/v1/push/devices/remove':
+          return json({'ok': true});
         case '/api/v1/notices/read':
           noticeRead = true;
           return json({'unread': 0});
@@ -648,4 +657,89 @@ void main() {
     expect(find.text('Abel K wants to join “Grade 3” by Ato Kebede.'), findsNothing);
     semantics.dispose();
   });
+
+  testWidgets('phone notifications: turn on, tapped push opens Notices, push while open shows its title, turn off', (tester) async {
+    final fake = FakePush();
+    Push.instance.client = fake;
+    pushAvailable = true;
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    listenForPushes(session);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: PhoneNoticesScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Off'), findsOneWidget);
+    // The phone says no: nothing is sent and the person is told how to allow it.
+    fake.allow = false;
+    await tester.tap(find.byKey(const Key('push-switch')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('did not allow notifications'), findsOneWidget);
+    expect(seen.where((r) => r.url.path == '/api/v1/push/devices'), isEmpty);
+    // The phone allows it: this phone is registered with its language.
+    fake.allow = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byKey(const Key('push-switch')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/push/devices').body), {'token': 'phone-token-123456789012', 'platform': 'android', 'lang': 'en'});
+    expect(find.text('On for this phone'), findsOneWidget);
+    expect(await const FlutterSecureStorage().read(key: 'lisan_push_u1'), '1');
+
+    // A tapped push opens Notices; a push while the app is open shows its title.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pump(const Duration(milliseconds: 500));
+    fake.openedCtl.add(null);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(NoticesScreen), findsOneWidget);
+    fake.foregroundCtl.add('Lesson update');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.widgetWithText(SnackBar, 'Lesson update'), findsOneWidget);
+
+    // Turning it off removes this phone.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: PhoneNoticesScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('push-switch')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/push/devices/remove').body), {'token': 'phone-token-123456789012'});
+    expect(fake.deleted, isTrue);
+    expect(find.text('Off'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('phone notifications say "not available yet" until the server has Firebase', (tester) async {
+    Push.instance.client = FakePush();
+    pushAvailable = false;
+    final session = Session(Api(client: fakeBackend([])));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: PhoneNoticesScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Phone notifications are not available yet.'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('push-switch'))).onChanged, isNull);
+    pushAvailable = true;
+  });
+}
+
+class FakePush implements PushClient {
+  bool allow = true;
+  bool deleted = false;
+  final openedCtl = StreamController<void>.broadcast();
+  final foregroundCtl = StreamController<String>.broadcast();
+  @override
+  bool get configured => true;
+  @override
+  String get platform => 'android';
+  @override
+  Future<String?> requestToken() async => allow ? 'phone-token-123456789012' : null;
+  @override
+  Future<void> deleteToken() async => deleted = true;
+  @override
+  Stream<String> get tokenRefresh => const Stream.empty();
+  @override
+  Stream<void> get opened => openedCtl.stream;
+  @override
+  Stream<String> get foreground => foregroundCtl.stream;
 }

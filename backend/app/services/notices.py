@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.models.notice import Notice
 from app.models.user import User
+from app.services import push
 from app.services.mailer import send_email
 
 log = logging.getLogger("lisan.notices")
@@ -111,10 +112,10 @@ def notify(db: Session, user: User | None, key: str, *, note: str | None = None,
     assert not missing, f"notice {key}: unknown params {missing}"
     n = Notice(user_id=user.id, kind=kind, key=key, params=params, note=(note or "").strip() or None, link=link)
     db.add(n)
+    db.flush()
+    push.queue(db, n)  # sent to the person's phones after the commit (app.services.push)
     if commit:
         db.commit()
-    else:
-        db.flush()
     if email and user.email:
         text = _fill(body, params, email=True) + (f"\n\n{n.note}" if n.note else "")
         try:

@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'api.dart';
 import 'i18n.dart';
 import 'offline.dart';
+import 'push.dart';
 import 'screens/auth.dart';
 import 'screens/home.dart';
 import 'screens/learn.dart';
+import 'screens/notices.dart';
 import 'screens/profile.dart';
 import 'screens/school.dart';
 import 'screens/tutors.dart';
@@ -16,8 +20,37 @@ import 'ui.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.instance.load();
+  final push = Push.instance.client;
+  if (push is FirebasePushClient) unawaited(push.start());
   final session = Session(Api())..start();
+  listenForPushes(session);
   runApp(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+}
+
+// One key per language: a language change must rebuild the screens, and a shared global key would keep them.
+final _navKeys = <String, GlobalKey<NavigatorState>>{};
+final _messengerKeys = <String, GlobalKey<ScaffoldMessengerState>>{};
+GlobalKey<NavigatorState> get navigatorKey => _navKeys.putIfAbsent(Lang.instance.code, GlobalKey.new);
+GlobalKey<ScaffoldMessengerState> get messengerKey => _messengerKeys.putIfAbsent(Lang.instance.code, GlobalKey.new);
+
+/// A tapped push opens Notices; a push while the app is open shows its title.
+void listenForPushes(Session session) {
+  Push.instance.opened.stream.listen((_) {
+    if (session.user == null) return;
+    navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const NoticesScreen()));
+  });
+  Push.instance.arrivedTitle.stream.listen((title) {
+    if (title.isEmpty) return;
+    messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(title),
+        action: SnackBarAction(
+          label: tr('Open'),
+          onPressed: () => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const NoticesScreen())),
+        ),
+      ));
+  });
 }
 
 /// Remembered so a language change (which rebuilds the app) keeps the open tab.
@@ -33,6 +66,8 @@ class LisanApp extends StatelessWidget {
       // A new key on a language change rebuilds every screen with the new texts and direction.
       builder: (context, _) => MaterialApp(
         key: ValueKey(Lang.instance.code),
+        navigatorKey: navigatorKey,
+        scaffoldMessengerKey: messengerKey,
         title: 'Lisan AI Tutor',
         debugShowCheckedModeBanner: false,
         theme: lisanTheme(),

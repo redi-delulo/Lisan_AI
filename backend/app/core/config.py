@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     require_staff_mfa: bool = True          # administrative permissions need 2-step verification
     reauth_window_minutes: int = 10         # sensitive parent settings need a recent password check
     booking_min_notice_hours: int = 2
+    # --- Phone notifications (Firebase Cloud Messaging) --------------------------
+    # The whole service-account JSON file from Firebase (Project settings → Service accounts → Generate new private
+    # key), as one value. Without it, phone notifications are off and the app says so; notices still show in Lisan.
+    fcm_service_account_json: SecretStr | None = None
     # --- Payments (Chapa) -------------------------------------------------------
     # Secret key from the Chapa dashboard (test key starts with CHASECK_TEST-). Without it, payments are off.
     chapa_secret_key: SecretStr | None = None
@@ -137,6 +141,13 @@ class Settings(BaseSettings):
             problems.append("CHAPA_WEBHOOK_SECRET is required when CHAPA_SECRET_KEY is set")
         if self.chapa_secret_key and not self.api_base_url.startswith("https://"):
             problems.append("API_BASE_URL must be the public https URL of the API when payments are on")
+        if self.fcm_service_account_json:
+            from app.services.push import parse_service_account
+
+            try:
+                parse_service_account(self.fcm_service_account_json.get_secret_value())
+            except ValueError as e:
+                problems.append(f"FCM_SERVICE_ACCOUNT_JSON: {e}")
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

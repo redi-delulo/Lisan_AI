@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc29 — Phone notifications (2026-12-27)
+
+- Every notice can also come as a phone notification (Firebase Cloud Messaging). Off until the person turns it on in Profile → Phone notifications, and off for everyone until Firebase is set up: the app then says "not available yet". Setup steps: docs/PUSH_NOTIFICATIONS.md.
+- Private by design: a push shows only the translated notice title and "Open Lisan to see it." No names, times or amounts on the lock screen.
+- A phone gets pushes only while its sign-in is active (sign-out stops them); at most 5 phones per account; phones FCM reports as gone are removed. Nothing is sent if a change is rolled back; sending never slows a request.
+- Tapping a push opens Notices; a push while the app is open updates the bell and shows the title.
+- New: `push_devices` table (migration 0025), `/push/*` endpoints, `FCM_SERVICE_ACCOUNT_JSON` setting (checked at start in production), push texts generated from the shared translations.
+- Fixed: a language change could keep old screens when the app holds a navigator key; each language now has its own.
+- Tests: backend 209 (SQLite) / 210 (PostgreSQL + Redis), app 29/29, app browser tests pass (phone notifications screen 3/3). Phone builds still need checking on Codemagic (new Firebase packages).
+
 ## 1.0.0-rc28 — Parent weekly report in the app (2026-12-20)
 
 - Family in the app now starts with "This week": for each child, a 7-day activity strip, streak, and days active, AI tutor messages, practice sets and quizzes finished, each with the change from the week before (up/down arrows; read out as "2 more than last week"). Average quiz score, a subject that needs practice, class homework with status, and lesson approvals waiting.

@@ -43,6 +43,11 @@ workflows:
             --build-number=$PROJECT_BUILD_NUMBER \
             --dart-define=API_BASE_URL=$API_BASE_URL \
             --dart-define=WEB_BASE_URL=$WEB_BASE_URL \
+            --dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY:-} \
+            --dart-define=FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-} \
+            --dart-define=FIREBASE_SENDER_ID=${FIREBASE_SENDER_ID:-} \
+            --dart-define=FIREBASE_APP_ID_ANDROID=${FIREBASE_APP_ID_ANDROID:-} \
+            --dart-define=FIREBASE_APP_ID_IOS=${FIREBASE_APP_ID_IOS:-} \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
@@ -85,7 +90,12 @@ workflows:
           flutter build appbundle --release \
             --build-number=$PROJECT_BUILD_NUMBER \
             --dart-define=API_BASE_URL=$API_BASE_URL \
-            --dart-define=WEB_BASE_URL=$WEB_BASE_URL
+            --dart-define=WEB_BASE_URL=$WEB_BASE_URL \
+            --dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY:-} \
+            --dart-define=FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-} \
+            --dart-define=FIREBASE_SENDER_ID=${FIREBASE_SENDER_ID:-} \
+            --dart-define=FIREBASE_APP_ID_ANDROID=${FIREBASE_APP_ID_ANDROID:-} \
+            --dart-define=FIREBASE_APP_ID_IOS=${FIREBASE_APP_ID_IOS:-}
     artifacts:
       - build/app/outputs/bundle/release/*.aab
     publishing:

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
 import 'i18n.dart';
 import 'offline.dart';
+import 'push.dart';
 
 /// Signed-in user and API access for the whole app.
 class Session extends ChangeNotifier {
@@ -32,6 +35,8 @@ class Session extends ChangeNotifier {
     if (user == null) return;
     await OfflineStore.instance.setOwner(user!['id'] as String?);
     await syncOffline();
+    final id = user!['id'] as String?;
+    if (id != null) unawaited(Push.instance.signedIn(api, id));
   }
 
   void _onConnectionChange() {
@@ -79,6 +84,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await Push.instance.signingOut();
     await api.logout();
     await OfflineStore.instance.clear(); // saved lessons and reports are private: remove them on sign-out
     user = null;

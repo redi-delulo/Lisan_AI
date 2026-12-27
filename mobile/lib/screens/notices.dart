@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../i18n.dart';
+import '../push.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -95,6 +96,13 @@ class _NoticeBellState extends State<NoticeBell> {
   void initState() {
     super.initState();
     _check();
+    Push.instance.arrived.addListener(_check);
+  }
+
+  @override
+  void dispose() {
+    Push.instance.arrived.removeListener(_check);
+    super.dispose();
   }
 
   Future<void> _check() async {
@@ -253,8 +261,81 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
           ]),
         ),
         const SizedBox(height: 12),
-        const Muted('Reminders show in Notices and, if you choose, by email.', size: 13),
+        const Muted('Reminders show in Notices, on this phone if phone notifications are on, and by email if you choose.', size: 13),
       ]),
+    );
+  }
+}
+
+/// Phone notifications on or off for this phone (see push.dart).
+class PhoneNoticesScreen extends StatefulWidget {
+  const PhoneNoticesScreen({super.key});
+  @override
+  State<PhoneNoticesScreen> createState() => _PhoneNoticesScreenState();
+}
+
+class _PhoneNoticesScreenState extends State<PhoneNoticesScreen> {
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Push.instance.checkServer();
+  }
+
+  Future<void> _set(bool v) async {
+    final push = Push.instance;
+    setState(() => _busy = true);
+    try {
+      if (!v) {
+        await push.disable();
+        if (mounted) toast(context, 'Phone notifications are off.');
+        return;
+      }
+      final problem = await push.enable();
+      if (!mounted) return;
+      switch (problem) {
+        case null:
+          toast(context, 'Phone notifications are on.');
+        case PushProblem.unavailable:
+          toast(context, 'Phone notifications are not available yet.', error: true);
+        case PushProblem.notAllowed:
+          toast(context, 'Your phone did not allow notifications for Lisan. You can allow them in your phone settings.', error: true);
+        case PushProblem.failed:
+          toast(context, 'Could not save. Please try again.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Push.instance,
+      builder: (context, _) {
+        final push = Push.instance;
+        final available = push.configured && push.serverAvailable != false;
+        return Scaffold(
+          appBar: AppBar(title: Text(tr('Phone notifications'))),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            const Muted('Get a notification on this phone when there is a new notice: lessons, homework, payments, class requests and study reminders.'),
+            const SizedBox(height: 12),
+            Box(
+              padding: EdgeInsets.zero,
+              child: SwitchListTile(
+                key: const Key('push-switch'),
+                value: push.on && available,
+                onChanged: _busy || !available ? null : _set,
+                title: Text(tr('Phone notifications'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(!available ? tr('Phone notifications are not available yet.') : push.on ? tr('On for this phone') : tr('Off')),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Muted('To keep things private, a notification shows only a short title like “Lesson update”. Open Lisan to read the details.', size: 13),
+          ]),
+        );
+      },
     );
   }
 }

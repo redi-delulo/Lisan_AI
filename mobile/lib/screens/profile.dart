@@ -59,6 +59,7 @@ class ProfileScreen extends StatelessWidget {
           ]))),
         ),
         link(Icons.trending_up, tr('My progress report'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
+        link(Icons.notifications_active_outlined, tr('Phone notifications'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneNoticesScreen()))),
         if (((u['roles'] as List?) ?? const []).contains('student')) link(Icons.alarm, tr('Daily study reminder'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyReminderScreen()))),
         link(Icons.notifications_none, tr('Notices'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()))),
         if (s.can('bookings:create')) link(Icons.event, tr('My lessons'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen()))),

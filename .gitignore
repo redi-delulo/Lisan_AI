@@ -52,3 +52,4 @@ __pycache__/
 # Local uploaded files and browser-test data (never commit)
 /backend/uploads/
 /backend/e2e-uploads/
+dump.rdb
