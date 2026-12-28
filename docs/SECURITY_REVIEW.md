@@ -42,3 +42,7 @@ fail before the fix where that could be shown.
 - **Account lockout**: 5 wrong passwords in 15 minutes pause sign-in for that account; someone could do this on purpose to annoy a user (it does not reveal or change anything).
 - **Sign-up says when an email is already registered** (needed so people know to sign in instead).
 - **Payment provider's static signature header**: Chapa's `chapa-signature` is the same for every event; this is safe only because every event is re-checked with Chapa's verify API.
+
+## Known advisory skipped in CI (2026-12-28)
+
+- **CVE-2026-137940 (Pillow, `ImageMath`)**: no fixed Pillow release yet. Lisan never uses `ImageMath`; photo uploads are opened only as JPEG, PNG or WebP (`formats=` in `app/services/photos.py`), so other image readers never see an upload. The CI audit skips this one entry. **Remove the skip in `.github/workflows/ci.yml` and update Pillow as soon as a fixed version is released.**

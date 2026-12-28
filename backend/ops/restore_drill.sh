@@ -16,7 +16,11 @@ if [ -f "$file.sha256" ]; then (cd "$(dirname "$file")" && sha256sum --check --q
 tables=$(psql "$target" -tAc "select count(*) from information_schema.tables where table_schema='public'")
 if [ "$tables" != "0" ]; then echo "The scratch database is not empty ($tables tables)." >&2; exit 1; fi
 start=$(date +%s)
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$target" "$file"
+# A newer pg_dump writes settings an older server doesn't know (PostgreSQL 17 adds "SET transaction_timeout").
+# Drop only those lines; anything else that fails still stops the restore, and nothing is half-restored.
+pg_restore --no-owner --no-privileges --file=- "$file" \
+  | sed -E '/^SET transaction_timeout = /d' \
+  | psql "$target" -X -q -v ON_ERROR_STOP=1 --single-transaction > /dev/null
 echo "Restored in $(( $(date +%s) - start ))s. Database version: $(psql "$target" -tAc 'select version_num from alembic_version')"
 for t in users notices bookings payments siltigna_entries; do
   printf '  %-18s %s rows\n' "$t" "$(psql "$target" -tAc "select count(*) from $t")"

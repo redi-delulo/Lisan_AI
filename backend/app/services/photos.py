@@ -33,14 +33,14 @@ def process(data: bytes) -> bytes:
     if len(data) > MAX_BYTES:
         raise PhotoRejected("The photo is too large. Please choose one under 5 MB.")
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        with Image.open(io.BytesIO(data), formats=sorted(ALLOWED)) as probe:
             fmt = probe.format
             w, h = probe.size
         if fmt not in ALLOWED:
             raise PhotoRejected("Please choose a JPG, PNG or WebP photo.")
         if w * h > MAX_PIXELS or w < 64 or h < 64:
             raise PhotoRejected("Please choose a photo between 64×64 and about 40 megapixels.")
-        with Image.open(io.BytesIO(data)) as img:
+        with Image.open(io.BytesIO(data), formats=sorted(ALLOWED)) as img:
             img.load()
             img = ImageOps.exif_transpose(img)  # keep the photo the right way up, then drop all metadata
             if img.mode not in ("RGB", "L"):

@@ -16,6 +16,9 @@ url="${DATABASE_URL/postgresql+psycopg:/postgresql:}"
 umask 077
 mkdir -p "$dir"
 file="$dir/lisan-$(date -u +%Y%m%dT%H%M%SZ).dump"
+client=$(pg_dump --version | grep -oE '[0-9]+' | head -1)
+server=$(psql "$url" -X -tAc 'show server_version_num' | cut -c1-2)
+if [ "$client" -lt "$server" ]; then echo "pg_dump $client is older than the server ($server). Install a newer client." >&2; exit 1; fi
 pg_dump --format=custom --no-owner --no-privileges --dbname="$url" --file="$file.part"
 pg_restore --list "$file.part" > /dev/null
 mv "$file.part" "$file"
