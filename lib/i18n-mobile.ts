@@ -5,6 +5,9 @@
  */
 
 export const amM: Record<string, string> = {
+  "Shown while you are in a video lesson.": "በቪዲዮ ትምህርት ውስጥ ሳሉ ይታያል።",
+  "Lesson in progress": "ትምህርት በመካሄድ ላይ",
+  "Tap to go back to your lesson.": "ወደ ትምህርትዎ ለመመለስ ይንኩ።",
   "New requests": "አዲስ ጥያቄዎች",
   "Upcoming lessons": "የሚመጡ ትምህርቶች",
   "Past lessons": "ያለፉ ትምህርቶች",
@@ -174,6 +177,9 @@ export const amM: Record<string, string> = {
 }
 
 export const arM: Record<string, string> = {
+  "Shown while you are in a video lesson.": "يظهر أثناء وجودك في درس فيديو.",
+  "Lesson in progress": "الدرس جارٍ",
+  "Tap to go back to your lesson.": "اضغط للعودة إلى درسك.",
   "New requests": "طلبات جديدة",
   "Upcoming lessons": "الدروس القادمة",
   "Past lessons": "الدروس السابقة",

@@ -6,9 +6,11 @@ import 'package:livekit_client/livekit_client.dart' hide Session;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../call_service.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import '../whiteboard.dart';
 
 /// Joins a LiveKit room with a pass from our backend. Replaceable in tests.
 typedef RoomConnector = Future<Room> Function(String url, String token);
@@ -93,6 +95,8 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
   EventsListener<RoomEvent>? _events;
   Timer? _closeTimer, _tick;
   final _chat = <_ChatLine>[];
+  final _board = Board();
+  bool _boardOpen = false;
   final _draft = TextEditingController();
   String? _chatNote;
 
@@ -109,9 +113,11 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     _tick?.cancel();
     _closeTimer?.cancel();
     _draft.dispose();
+    _board.dispose();
     unawaited(_events?.dispose());
     unawaited(_room?.disconnect());
     unawaited(_room?.dispose());
+    if (_room != null) unawaited(LessonKeepAlive.stop());
     super.dispose();
   }
 
@@ -120,6 +126,13 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     _room = room;
     _events = room.createListener()
       ..on<DataReceivedEvent>((e) {
+        if (e.topic == boardTopic) {
+          try {
+            _board.receive(jsonDecode(utf8.decode(e.data)) as Map<String, dynamic>, e.participant?.identity ?? e.participantIdentity);
+            if (mounted && !_boardOpen) setState(() {});
+          } catch (_) {/* not a board message */}
+          return;
+        }
         if (e.topic != _chatTopic) return;
         try {
           final text = ((jsonDecode(utf8.decode(e.data)) as Map<String, dynamic>)['text'] as String? ?? '').trim();
@@ -130,6 +143,13 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
             if (_chat.length > 100) _chat.removeAt(0);
           });
         } catch (_) {/* not a chat message */}
+      })
+      ..on<ParticipantConnectedEvent>((e) {
+        // The tutor's board is the one everyone sees: send it to whoever has just joined.
+        if (pass['role'] != 'tutor' || _board.items.isEmpty) return;
+        for (final part in _board.stateParts()) {
+          unawaited(room.localParticipant?.publishData(utf8.encode(jsonEncode(part)), reliable: true, topic: boardTopic, destinationIdentities: [e.participant.identity]));
+        }
       })
       ..on<RoomReconnectingEvent>((_) => _set(_Phase.reconnecting))
       ..on<RoomReconnectedEvent>((_) => _set(_Phase.inRoom))
@@ -144,6 +164,7 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     } catch (_) {
       if (mounted) setState(() => _note = _noDevices());
     }
+    unawaited(LessonKeepAlive.start()); // Android: keep the microphone and camera on when you switch apps
   }
 
   void _set(_Phase p) { if (mounted) setState(() => _phase = p); }
@@ -178,10 +199,13 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     final room = _room;
     _room = null;
     _chat.clear();
+    _board.clearAll();
+    _boardOpen = false;
     await _events?.dispose();
     _events = null;
     await room?.disconnect();
     await room?.dispose();
+    unawaited(LessonKeepAlive.stop());
     _set(why);
   }
 
@@ -199,6 +223,17 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
       setState(() { _chat.add(_ChatLine(lp.name, b['role'] as String? ?? '', text, true)); _draft.clear(); _chatNote = null; });
     } catch (_) {
       setState(() => _chatNote = tr('The message was not sent. Check your connection and try again.'));
+    }
+  }
+
+  Future<void> _sendBoard(Map<String, dynamic> msg) async {
+    final lp = _room?.localParticipant;
+    if (lp == null) return;
+    _board.receive(msg, lp.identity);
+    try {
+      await lp.publishData(utf8.encode(jsonEncode(msg)), reliable: true, topic: boardTopic);
+    } catch (_) {
+      if (mounted) setState(() => _note = tr('The whiteboard could not be sent. Check your connection.'));
     }
   }
 
@@ -284,8 +319,16 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
                 label: Text(room.localParticipant?.isMicrophoneEnabled() == true ? tr('Mute') : tr('Unmute'))),
             OutlinedButton.icon(onPressed: () => _toggle(false), icon: Icon(room.localParticipant?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off),
                 label: Text(room.localParticipant?.isCameraEnabled() == true ? tr('Stop camera') : tr('Start camera'))),
+            Badge(isLabelVisible: !_boardOpen && _board.unseen > 0, backgroundColor: Brand.orange,
+                child: OutlinedButton.icon(onPressed: () => setState(() => _boardOpen = !_boardOpen), icon: const Icon(Icons.draw_outlined), label: Text(tr('Whiteboard')))),
             FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: () => _leave(), icon: const Icon(Icons.call_end), label: Text(tr('Leave'))),
           ]),
+          if (_boardOpen) ...[
+            const SizedBox(height: 14),
+            Box(child: WhiteboardView(board: _board, me: room.localParticipant?.identity ?? '', isTutor: b['role'] == 'tutor', send: _sendBoard,
+                blockText: (text) => b['student_is_minor'] == true && blockedForChild(text)
+                    ? tr('Links, phone numbers and email addresses can\'t be sent in lessons with students under 18.') : null)),
+          ],
           const SizedBox(height: 14),
           Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [const Icon(Icons.chat_outlined, color: Brand.navy, size: 20), const SizedBox(width: 6), H(tr('Chat'), size: 15)]),

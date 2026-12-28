@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc42 — Help Center review, Android lessons in the background, lesson whiteboard (2026-12-28)
+
+- **Help Center review:** a "Help Center" tab in the review Sheet with all 113 parts of the articles (titles, steps, questions, answers) in Amharic and Arabic. `scripts/help-review.mjs` imports corrections by part and rebuilds `lib/help-content-{am,ar}.ts` in the same layout (CI checks the rebuild changes nothing).
+- **Android: lessons keep going in the background.** A "Lesson in progress" notification (foreground service, microphone and camera types, `flutter_foreground_task`) starts after you join and stops when you leave; tap it to go back. No battery-optimisation exemption and no start on boot (that permission is removed). Google Play needs a foreground-service declaration (launch checklist).
+- **Lesson whiteboard** on the website and in the app: pen in four colours, eraser, text, Undo mine, Clear board (tutor only); late joiners get the tutor's board; never saved; contact-detail rule for under-18s. Same message format on both sides, tested (website 7, app 2).
+- Tests: app 39/39; whiteboard 7; backend unchanged.
+
 ## 1.0.0-rc41 — Translation review sheet, screen sharing (2026-12-28)
 
 - **Translation review sheet** for native speakers: the Sheet "Lisan translation review" holds all 1,869 interface texts (website, app and server messages) with Amharic and Arabic, a correction column for each, where each text is used, and reviewer notes; a "How to review" tab explains it. `scripts/review-sheet.mjs` exports the list and imports corrections (from the Sheet's CSV download, or Claude reads the Sheet directly), writing each one to every place that text is translated and refusing corrections that lose or invent a `{value}`. docs/TRANSLATIONS.md.

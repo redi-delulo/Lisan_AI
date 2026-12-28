@@ -9,12 +9,14 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Participant, RemoteTrack, Room, Track } from "livekit-client"
-import { ArrowLeft, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MonitorX, Send, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
+import { ArrowLeft, Loader2, LogOut, MessageSquare, PenLine, Mic, MicOff, MonitorUp, MonitorX, Send, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
 
 import { Card, ErrorState, LoadingState } from "@/components/shell"
+import { LessonWhiteboard } from "@/components/lesson-whiteboard"
 import { useT } from "@/components/i18n-provider"
 import { api, ApiError, Booking, CallInfo } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { BOARD_TOPIC, BoardItem, BoardMessage, apply, readMessage, stateParts } from "@/lib/whiteboard"
 
 type Phase = "ready" | "joining" | "in" | "reconnecting" | "left" | "ended"
 type ChatLine = { id: number; name: string; role: string; text: string; mine: boolean }
@@ -71,6 +73,13 @@ export function LessonScreen() {
   const [info, setInfo] = useState<CallInfo | null>(null)
   const [chat, setChat] = useState<ChatLine[]>([])
   const [sharing, setSharing] = useState(false)
+  const [board, setBoard] = useState<BoardItem[]>([])
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [boardNew, setBoardNew] = useState(false)
+  const boardRef = useRef<BoardItem[]>([])
+  const boardOpenRef = useRef(false)
+  useEffect(() => { boardRef.current = board }, [board])
+  useEffect(() => { boardOpenRef.current = boardOpen; if (boardOpen) setBoardNew(false) }, [boardOpen])
   // Browsers on phones and tablets can't share a screen; parents don't share one (the pass doesn't allow it).
   const canShare = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"
   const [draft, setDraft] = useState("")
@@ -122,6 +131,8 @@ export function LessonScreen() {
     if (audioRef.current) audioRef.current.innerHTML = ""
     setTiles([])
     setChat([])
+    setBoard([])
+    setBoardOpen(false)
     setPhase(why)
   }, [])
 
@@ -149,7 +160,15 @@ export function LessonScreen() {
         refresh()
       })
       .on(lk.RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => { track.detach().forEach((el) => el.remove()); refresh() })
-      .on(lk.RoomEvent.ParticipantConnected, refresh)
+      .on(lk.RoomEvent.ParticipantConnected, (p: Participant) => {
+        refresh()
+        // The tutor's board is the one everyone sees: send it to whoever has just joined.
+        if (pass.role === "tutor" && boardRef.current.length) {
+          for (const part of stateParts(boardRef.current)) {
+            void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(part)), { reliable: true, topic: BOARD_TOPIC, destinationIdentities: [p.identity] }).catch(() => {})
+          }
+        }
+      })
       .on(lk.RoomEvent.ParticipantDisconnected, refresh)
       .on(lk.RoomEvent.TrackMuted, refresh)
       .on(lk.RoomEvent.TrackUnmuted, refresh)
@@ -157,6 +176,13 @@ export function LessonScreen() {
       .on(lk.RoomEvent.LocalTrackUnpublished, refresh)
       .on(lk.RoomEvent.ActiveSpeakersChanged, refresh)
       .on(lk.RoomEvent.DataReceived, (payload: Uint8Array, from?: Participant, _kind?: unknown, topic?: string) => {
+        if (topic === BOARD_TOPIC && from) {
+          try {
+            const msg = readMessage(JSON.parse(new TextDecoder().decode(payload)), from.identity)
+            if (msg) { setBoard((b) => apply(b, msg, from.identity)); if (msg.t === "item" && !boardOpenRef.current) setBoardNew(true) }
+          } catch { /* not a board message */ }
+          return
+        }
         if (topic !== CHAT_TOPIC || !from) return
         try {
           const text = String((JSON.parse(new TextDecoder().decode(payload)) as { text?: unknown }).text ?? "").slice(0, CHAT_MAX).trim()
@@ -211,6 +237,14 @@ export function LessonScreen() {
     setNote(null)
     setError("We couldn't connect to the video lesson. Check your internet connection and try again.")
     setPhase("ready")
+  }
+
+  function sendBoard(msg: BoardMessage) {
+    const room = roomRef.current
+    if (!room) return
+    setBoard((b) => apply(b, msg, room.localParticipant.identity))
+    room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)), { reliable: true, topic: BOARD_TOPIC })
+      .catch(() => setNote("The whiteboard could not be sent. Check your connection."))
   }
 
   async function toggleShare() {
@@ -295,6 +329,10 @@ export function LessonScreen() {
             <button type="button" onClick={() => void toggle("cam")} aria-pressed={!!me?.isCameraEnabled} className="btn-secondary inline-flex items-center gap-2">
               {me?.isCameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />} {t(me?.isCameraEnabled ? "Stop camera" : "Start camera")}
             </button>
+            <button type="button" onClick={() => setBoardOpen((o) => !o)} aria-pressed={boardOpen} aria-expanded={boardOpen} className="btn-secondary relative inline-flex items-center gap-2">
+              <PenLine className="h-5 w-5" /> {t("Whiteboard")}
+              {boardNew && <span className="absolute -end-1 -top-1 h-3 w-3 rounded-full bg-[var(--orange)]" aria-label={t("New on the whiteboard")} />}
+            </button>
             {canShare && booking.role !== "guardian" && (
               <button type="button" onClick={() => void toggleShare()} aria-pressed={sharing} className="btn-secondary inline-flex items-center gap-2">
                 {sharing ? <MonitorX className="h-5 w-5" /> : <MonitorUp className="h-5 w-5" />} {sharing ? t("Stop sharing") : t("Share screen")}
@@ -302,6 +340,13 @@ export function LessonScreen() {
             )}
             <button type="button" onClick={() => void leave()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--error)] px-5 py-2 font-black text-white"><LogOut className="h-5 w-5" /> {t("Leave")}</button>
           </div>
+          {boardOpen && roomRef.current && (
+            <Card className="space-y-3 p-4">
+              <h2 className="flex items-center gap-2 font-black text-[var(--navy)]"><PenLine className="h-5 w-5" /> {t("Whiteboard")}</h2>
+              <LessonWhiteboard items={board} me={roomRef.current.localParticipant.identity} isTutor={booking.role === "tutor"} send={sendBoard}
+                blockText={(text) => booking.student_is_minor && blockedForChild(text) ? "Links, phone numbers and email addresses can't be sent in lessons with students under 18." : null} />
+            </Card>
+          )}
           <Card className="space-y-3 p-4">
             <h2 className="flex items-center gap-2 font-black text-[var(--navy)]"><MessageSquare className="h-5 w-5" /> {t("Chat")}</h2>
             <ol className="max-h-56 space-y-2 overflow-y-auto" aria-live="polite" aria-label={t("Chat messages")}>

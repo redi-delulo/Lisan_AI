@@ -31,6 +31,15 @@ and are **never saved**: they are gone when you leave. In lessons with a student
 numbers or email addresses are not sent ("Links, phone numbers and email addresses can't be sent…"), so contact stays
 inside Lisan. A parent who joins sees the chat too.
 
+## Whiteboard
+
+Press **Whiteboard** in the room (website and app). Everyone draws on the same 4:3 board: pen in four colours,
+eraser, text, and **Undo mine** (each person undoes only their own). Only the tutor can **Clear board**. Someone who
+joins late gets the tutor's board. A dot on the button shows new drawings while it is closed. The board is sent
+through the call server like the chat and **never saved**: it is gone when you leave. Text on the board follows the
+chat's rule in lessons with under-18s (no links, phone numbers or email addresses). Same messages on both sides:
+`lib/whiteboard.ts` and `mobile/lib/whiteboard.dart`, tested in `scripts/test-whiteboard.mjs` and the app tests.
+
 ## Closing rooms
 
 A scheduled job closes each lesson's room on the call server once the room time is over, which also disconnects
@@ -102,10 +111,11 @@ hence the `*`). For testing on your own computer, `ws://localhost:7880` is also 
 
 1. Book a lesson between two test accounts, accept it, and pay with a Chapa **test** key (or use a free lesson).
 2. From 10 minutes before the start, open it on a computer and on a phone, and join from both.
-3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; Share screen on a computer shows the screen on the other side (also in the app); leaving and joining
+3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; the whiteboard shows the same drawing on both sides (also website and app together); Share screen on a computer shows the screen on the other side (also in the app); leaving and joining
    again works; a parent can join their child's lesson; someone else's account can't open the link; after the
    room closes (10 minutes after the end, plus up to 5 minutes for the job) everyone is disconnected.
-   On an iPhone, switch to another app for a minute during the lesson: the sound should keep going.
+   On an iPhone and on an Android phone, switch to another app for a minute during the lesson: the sound should
+   keep going (Android shows "Lesson in progress").
 4. Try a phone on mobile data with the camera off.
 
 ## Not tested here yet
@@ -118,7 +128,9 @@ in-room buttons, still need the check in step 4 on the real call server.**
 ## Limits
 
 - iPhone: the sound keeps going when you switch to another app (background audio); the camera pauses until you come
-  back, as iOS requires. Android: switching to another app can stop the microphone on Android 11 and newer, because the
-  "call in progress" notification (a foreground service) is not added yet. Stay in the app during the lesson.
-- No whiteboard in the room yet; screen sharing only from a computer.
+  back, as iOS requires. Android: while you are in a lesson, a "Lesson in progress" notification (a foreground
+  service, `mobile/lib/call_service.dart`) keeps the microphone and camera working when you switch apps; tap it to go
+  back. It starts after you join and stops when you leave. If Android refuses it, the lesson goes on, only the
+  background is affected.
+- Screen sharing only from a computer. If the tutor isn't in the room, someone joining late sees an empty board.
 - Background audio, chat and room closing were tested against stand-ins here; check them in step 4 on the real server.

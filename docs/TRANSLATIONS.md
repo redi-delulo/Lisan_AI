@@ -104,7 +104,8 @@ server**, so the website and the app get them in the user's language without any
 All interface texts (website, app and server messages: 1,869 at rc41) are in the Sheet **"Lisan translation
 review"** in the owner's Claude artifacts, one row per English text, with columns English · Amharic · Amharic
 correction · Arabic · Arabic correction · Used in · Reviewer notes. Reviewers write a whole corrected text in a
-correction column and leave rows that are right empty. Help Center articles and the legal pages are not in it.
+correction column and leave rows that are right empty. A second tab, **Help Center**, has the Help Center articles
+(113 parts: titles, steps, questions and answers); the legal pages are English only and are not in it.
 
 To bring corrections back:
 
@@ -115,3 +116,8 @@ To bring corrections back:
 3. Run `node scripts/export-i18n-web.mjs && node scripts/export-i18n-dart.mjs`, check, and commit.
 
 `node scripts/review-sheet.mjs export review.json` lists the texts again (for a fresh Sheet after many new texts).
+
+Help Center corrections: download the "Help Center" tab as CSV and run `node scripts/help-review.mjs import <file>.csv`
+(columns Part, Amharic correction, Arabic correction), or ask Claude to apply them from the Sheet. It rebuilds
+`lib/help-content-am.ts` and `lib/help-content-ar.ts` from their data in the same layout, so only corrected lines
+change (`node scripts/help-review.mjs check` proves the rebuild changes nothing). Then run `node scripts/i18n-check.mjs`.

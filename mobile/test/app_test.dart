@@ -13,9 +13,11 @@ import 'package:lisan_ai/main.dart';
 import 'package:lisan_ai/offline.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
+import 'package:lisan_ai/call_service.dart';
 import 'package:lisan_ai/screens/lesson_call.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/tutors.dart';
+import 'package:lisan_ai/whiteboard.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/pronunciation.dart';
@@ -1010,6 +1012,87 @@ void main() {
     for (final t in ['Page 12, question 3', '2 + 3 = 5', 'Read chapter 4 by 2027', 'x = 3.14159', 'ሰላም ነው']) {
       expect(blockedForChild(t), isFalse, reason: t);
     }
+  });
+
+  test('the "Lesson in progress" service is for Android only, and never stops a lesson', () async {
+    expect(LessonKeepAlive.isAndroid(), isFalse); // tests and the web: nothing to start
+    expect(await LessonKeepAlive.start(), isFalse);
+    await LessonKeepAlive.stop();
+    LessonKeepAlive.isAndroid = () => true; // no Android service here: it fails quietly
+    expect(await LessonKeepAlive.start(), isFalse);
+    LessonKeepAlive.isAndroid = () => false;
+  });
+
+  test('whiteboard: the same rules as the website (own undo, tutor clears, state for newcomers)', () {
+    const tutor = 'tutor:u1', student = 'student:u2';
+    Map<String, dynamic> stroke(String id, {String by = ''}) => {'t': 'item', 'item': {'kind': 'stroke', 'id': id, 'by': by, 'color': '#1f2a44', 'width': 3, 'pts': [[0.1, 0.1], [0.5, 0.5]]}};
+    final b = Board();
+    expect(b.receive(stroke('a', by: student), tutor), isTrue);
+    expect(b.items.single.by, tutor); // an item is always the sender's
+    expect(b.receive(stroke('a'), tutor), isTrue);
+    expect(b.items, hasLength(1)); // not added twice
+    b.receive(stroke('b'), student);
+    b.receive({'t': 'undo', 'id': 'a'}, student);
+    expect(b.items, hasLength(2)); // not the student's
+    b.receive({'t': 'undo', 'id': 'b'}, student);
+    expect(b.items.map((x) => x.id), ['a']);
+    expect(b.receive({'t': 'clear'}, student), isFalse);
+    expect(b.items, hasLength(1));
+    // Refused: a colour that isn't on the board, too many points, someone else sending the board.
+    expect(b.receive({'t': 'item', 'item': {...stroke('c')['item'] as Map<String, dynamic>, 'color': '#123456'}}, student), isFalse);
+    expect(b.receive({'t': 'item', 'item': {...stroke('c')['item'] as Map<String, dynamic>, 'pts': List.filled(700, [0, 0])}}, student), isFalse);
+    expect(b.receive({'t': 'state', 'items': [], 'last': true}, 'guardian:u3'), isFalse);
+    // A big board goes in parts that each fit in a data message, and fills in a newcomer's board.
+    for (var i = 0; i < 300; i++) {
+      b.receive({'t': 'item', 'item': {'kind': 'stroke', 'id': 's$i', 'color': '#16a34a', 'width': 3, 'pts': [for (var k = 0; k < 100; k++) [k / 100, 0.5]]}}, tutor);
+    }
+    final parts = b.stateParts();
+    expect(parts.length, greaterThan(1));
+    expect(parts.every((p) => jsonEncode(p).length < 15000), isTrue);
+    expect(parts.last['last'], isTrue);
+    final newcomer = Board();
+    for (final p in parts) {
+      newcomer.receive(jsonDecode(jsonEncode(p)) as Map<String, dynamic>, tutor);
+    }
+    expect(newcomer.items, hasLength(301));
+    expect(b.receive({'t': 'clear'}, tutor), isTrue);
+    expect(b.items, isEmpty);
+    // Strokes are simplified and stay on the board.
+    final s = simplifyStroke([for (var i = 0; i < 100; i++) [i / 1000, 0.2], [1.5, -0.2]]);
+    expect(s.length, lessThan(40));
+    expect(s.last, [1.0, 0.0]);
+  });
+
+  testWidgets('whiteboard: drawing sends a stroke; text is checked; only the tutor can clear', (tester) async {
+    final sent = <Map<String, dynamic>>[];
+    final board = Board();
+    Widget view(bool tutor) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SizedBox(width: 400, child: WhiteboardView(
+        board: board, me: 'student:u2', isTutor: tutor, send: (m) { sent.add(m); board.receive(m, 'student:u2'); },
+        blockText: (t) => t.contains('@') ? 'blocked' : null)))));
+    await tester.pumpWidget(view(false));
+    expect(find.text('Clear board'), findsNothing);
+    await tester.drag(find.byKey(const Key('whiteboard-canvas')), const Offset(120, 60));
+    await tester.pump();
+    expect(sent.single['t'], 'item');
+    final item = sent.single['item'] as Map<String, dynamic>;
+    expect(item['kind'], 'stroke');
+    expect((item['pts'] as List).every((p) => (p as List).every((n) => n >= 0 && n <= 1)), isTrue);
+    await tester.tap(find.text('Text'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'mail me a@b.co');
+    await tester.tapAt(tester.getCenter(find.byKey(const Key('whiteboard-canvas'))));
+    await tester.pump();
+    expect(find.text('blocked'), findsOneWidget);
+    expect(sent, hasLength(1));
+    await tester.enterText(find.byType(TextField), 'x² + 2x');
+    await tester.tapAt(tester.getCenter(find.byKey(const Key('whiteboard-canvas'))));
+    await tester.pump();
+    expect((sent.last['item'] as Map)['text'], 'x² + 2x');
+    await tester.tap(find.text('Undo mine'));
+    await tester.pump();
+    expect(sent.last, {'t': 'undo', 'id': (sent[1]['item'] as Map)['id']});
+    await tester.pumpWidget(view(true));
+    expect(find.text('Clear board'), findsOneWidget);
   });
 }
 

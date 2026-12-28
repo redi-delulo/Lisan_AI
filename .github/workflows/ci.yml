@@ -68,6 +68,10 @@ jobs:
         run: node scripts/export-i18n-dart.mjs --check
       - name: Website dictionaries up to date (scripts/export-i18n-web.mjs)
         run: node scripts/export-i18n-web.mjs --check
+      - name: Help Center files rebuild unchanged from their data (scripts/help-review.mjs)
+        run: node scripts/help-review.mjs check
+      - name: Lesson whiteboard messages (lib/whiteboard.ts)
+        run: node scripts/test-whiteboard.mjs
       - name: Fonts named by app/fonts.css exist (scripts/build_fonts.py)
         run: python3 scripts/build_fonts.py --check
       - run: npm run build
