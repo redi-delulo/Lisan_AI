@@ -6,6 +6,7 @@ import type React from "react"
  * unknown URLs get a real 404 (see app/[page]/page.tsx).
  */
 import dynamic from "next/dynamic"
+import { useEffect } from "react"
 import Link from "next/link"
 import { ArrowRight, Bot, GraduationCap, Languages, ShieldCheck } from "lucide-react"
 
@@ -19,69 +20,96 @@ import {
 } from "@/components/screens/auth"
 
 // Every other screen is its own chunk, so a phone downloads only the code for the page it opens.
-const AdminScreen = dynamic(() => import("@/components/screens/account").then((m) => m.AdminScreen), { loading: () => <LoadingState /> })
-const ProfileScreen = dynamic(() => import("@/components/screens/account").then((m) => m.ProfileScreen), { loading: () => <LoadingState /> })
-const ChatScreen = dynamic(() => import("@/components/screens/chat").then((m) => m.ChatScreen), { loading: () => <LoadingState /> })
-const FamilyInviteScreen = dynamic(() => import("@/components/screens/family").then((m) => m.FamilyInviteScreen), { loading: () => <LoadingState /> })
-const FamilyScreen = dynamic(() => import("@/components/screens/family").then((m) => m.FamilyScreen), { loading: () => <LoadingState /> })
-const HelpScreen = dynamic(() => import("@/components/screens/help").then((m) => m.HelpScreen), { loading: () => <LoadingState /> })
-const PracticeScreen = dynamic(() => import("@/components/screens/practice").then((m) => m.PracticeScreen), { loading: () => <LoadingState /> })
-const ReviewScreen = dynamic(() => import("@/components/screens/review").then((m) => m.ReviewScreen), { loading: () => <LoadingState /> })
-const SiltignaScreen = dynamic(() => import("@/components/screens/siltigna").then((m) => m.SiltignaScreen), { loading: () => <LoadingState /> })
-const ContentScreen = dynamic(() => import("@/components/screens/content").then((m) => m.ContentScreen), { loading: () => <LoadingState /> })
-const ExamsScreen = dynamic(() => import("@/components/screens/exams").then((m) => m.ExamsScreen), { loading: () => <LoadingState /> })
-const AboutScreen = dynamic(() => import("@/components/screens/home").then((m) => m.AboutScreen), { loading: () => <LoadingState /> })
-const HomeScreen = dynamic(() => import("@/components/screens/home").then((m) => m.HomeScreen), { loading: () => <LoadingState /> })
-const LearnScreen = dynamic(() => import("@/components/screens/home").then((m) => m.LearnScreen), { loading: () => <LoadingState /> })
-const PrivacyScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.PrivacyScreen), { loading: () => <LoadingState /> })
-const TermsScreen = dynamic(() => import("@/components/screens/legal").then((m) => m.TermsScreen), { loading: () => <LoadingState /> })
-const PricingScreen = dynamic(() => import("@/components/screens/pricing").then((m) => m.PricingScreen), { loading: () => <LoadingState /> })
-const ClassesScreen = dynamic(() => import("@/components/screens/classes").then((m) => m.ClassesScreen), { loading: () => <LoadingState /> })
-const NoticesScreen = dynamic(() => import("@/components/screens/notices").then((m) => m.NoticesScreen), { loading: () => <LoadingState /> })
-const ProgressScreen = dynamic(() => import("@/components/screens/progress").then((m) => m.ProgressScreen), { loading: () => <LoadingState /> })
-const CompetitionsScreen = dynamic(() => import("@/components/screens/competitions").then((m) => m.CompetitionsScreen), { loading: () => <LoadingState /> })
-const BookingsScreen = dynamic(() => import("@/components/screens/bookings").then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
-const EarningsScreen = dynamic(() => import("@/components/screens/earnings").then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
-const FinanceScreen = dynamic(() => import("@/components/screens/finance").then((m) => m.FinanceScreen), { loading: () => <LoadingState /> })
-const TeachScreen = dynamic(() => import("@/components/screens/teach").then((m) => m.TeachScreen), { loading: () => <LoadingState /> })
-const TutorVerificationScreen = dynamic(() => import("@/components/screens/tutor-verification").then((m) => m.TutorVerificationScreen), { loading: () => <LoadingState /> })
-const TutorsScreen = dynamic(() => import("@/components/screens/tutors").then((m) => m.TutorsScreen), { loading: () => <LoadingState /> })
-const SchoolScreen = dynamic(() => import("@/components/screens/school").then((m) => m.SchoolScreen), { loading: () => <LoadingState /> })
+// Each screen's code, by file. Started as soon as a page opens (see below), at the same time as the sign-in check.
+const LOAD = {
+  account: () => import("@/components/screens/account"),
+  bookings: () => import("@/components/screens/bookings"),
+  chat: () => import("@/components/screens/chat"),
+  classes: () => import("@/components/screens/classes"),
+  competitions: () => import("@/components/screens/competitions"),
+  content: () => import("@/components/screens/content"),
+  earnings: () => import("@/components/screens/earnings"),
+  exams: () => import("@/components/screens/exams"),
+  family: () => import("@/components/screens/family"),
+  finance: () => import("@/components/screens/finance"),
+  help: () => import("@/components/screens/help"),
+  home: () => import("@/components/screens/home"),
+  legal: () => import("@/components/screens/legal"),
+  notices: () => import("@/components/screens/notices"),
+  practice: () => import("@/components/screens/practice"),
+  pricing: () => import("@/components/screens/pricing"),
+  progress: () => import("@/components/screens/progress"),
+  review: () => import("@/components/screens/review"),
+  school: () => import("@/components/screens/school"),
+  siltigna: () => import("@/components/screens/siltigna"),
+  teach: () => import("@/components/screens/teach"),
+  tutor_verification: () => import("@/components/screens/tutor-verification"),
+  tutors: () => import("@/components/screens/tutors"),
+} as const
 
-type ScreenDef = { nav: NavKey; bare?: boolean; auth?: boolean; render: () => React.JSX.Element }
+const AdminScreen = dynamic(() => LOAD.account().then((m) => m.AdminScreen), { loading: () => <LoadingState /> })
+const ProfileScreen = dynamic(() => LOAD.account().then((m) => m.ProfileScreen), { loading: () => <LoadingState /> })
+const ChatScreen = dynamic(() => LOAD.chat().then((m) => m.ChatScreen), { loading: () => <LoadingState /> })
+const FamilyInviteScreen = dynamic(() => LOAD.family().then((m) => m.FamilyInviteScreen), { loading: () => <LoadingState /> })
+const FamilyScreen = dynamic(() => LOAD.family().then((m) => m.FamilyScreen), { loading: () => <LoadingState /> })
+const HelpScreen = dynamic(() => LOAD.help().then((m) => m.HelpScreen), { loading: () => <LoadingState /> })
+const PracticeScreen = dynamic(() => LOAD.practice().then((m) => m.PracticeScreen), { loading: () => <LoadingState /> })
+const ReviewScreen = dynamic(() => LOAD.review().then((m) => m.ReviewScreen), { loading: () => <LoadingState /> })
+const SiltignaScreen = dynamic(() => LOAD.siltigna().then((m) => m.SiltignaScreen), { loading: () => <LoadingState /> })
+const ContentScreen = dynamic(() => LOAD.content().then((m) => m.ContentScreen), { loading: () => <LoadingState /> })
+const ExamsScreen = dynamic(() => LOAD.exams().then((m) => m.ExamsScreen), { loading: () => <LoadingState /> })
+const AboutScreen = dynamic(() => LOAD.home().then((m) => m.AboutScreen), { loading: () => <LoadingState /> })
+const HomeScreen = dynamic(() => LOAD.home().then((m) => m.HomeScreen), { loading: () => <LoadingState /> })
+const LearnScreen = dynamic(() => LOAD.home().then((m) => m.LearnScreen), { loading: () => <LoadingState /> })
+const PrivacyScreen = dynamic(() => LOAD.legal().then((m) => m.PrivacyScreen), { loading: () => <LoadingState /> })
+const TermsScreen = dynamic(() => LOAD.legal().then((m) => m.TermsScreen), { loading: () => <LoadingState /> })
+const PricingScreen = dynamic(() => LOAD.pricing().then((m) => m.PricingScreen), { loading: () => <LoadingState /> })
+const ClassesScreen = dynamic(() => LOAD.classes().then((m) => m.ClassesScreen), { loading: () => <LoadingState /> })
+const NoticesScreen = dynamic(() => LOAD.notices().then((m) => m.NoticesScreen), { loading: () => <LoadingState /> })
+const ProgressScreen = dynamic(() => LOAD.progress().then((m) => m.ProgressScreen), { loading: () => <LoadingState /> })
+const CompetitionsScreen = dynamic(() => LOAD.competitions().then((m) => m.CompetitionsScreen), { loading: () => <LoadingState /> })
+const BookingsScreen = dynamic(() => LOAD.bookings().then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
+const EarningsScreen = dynamic(() => LOAD.earnings().then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
+const FinanceScreen = dynamic(() => LOAD.finance().then((m) => m.FinanceScreen), { loading: () => <LoadingState /> })
+const TeachScreen = dynamic(() => LOAD.teach().then((m) => m.TeachScreen), { loading: () => <LoadingState /> })
+const TutorVerificationScreen = dynamic(() => LOAD.tutor_verification().then((m) => m.TutorVerificationScreen), { loading: () => <LoadingState /> })
+const TutorsScreen = dynamic(() => LOAD.tutors().then((m) => m.TutorsScreen), { loading: () => <LoadingState /> })
+const SchoolScreen = dynamic(() => LOAD.school().then((m) => m.SchoolScreen), { loading: () => <LoadingState /> })
+
+type ScreenDef = { nav: NavKey; bare?: boolean; auth?: boolean; load?: () => Promise<unknown>; render: () => React.JSX.Element }
 
 const SCREENS: Record<string, ScreenDef> = {
   "": { nav: "none", bare: true, render: () => <WelcomeScreen /> },
-  home: { nav: "home", render: () => <HomeScreen /> },
-  dashboard: { nav: "home", render: () => <HomeScreen /> },
-  learn: { nav: "learn", render: () => <LearnScreen /> },
-  school: { nav: "school", render: () => <SchoolScreen /> },
-  exams: { nav: "school", auth: true, render: () => <ExamsScreen /> },
-  bookings: { nav: "tutors", auth: true, render: () => <BookingsScreen /> },
-  teach: { nav: "tutors", auth: true, render: () => <TeachScreen /> },
-  "tutor-verification": { nav: "none", auth: true, render: () => <TutorVerificationScreen /> },
-  earnings: { nav: "tutors", auth: true, render: () => <EarningsScreen /> },
-  progress: { nav: "none", auth: true, render: () => <ProgressScreen /> },
-  notices: { nav: "none", auth: true, render: () => <NoticesScreen /> },
-  classes: { nav: "none", auth: true, render: () => <ClassesScreen /> },
-  competitions: { nav: "learn", auth: true, render: () => <CompetitionsScreen /> },
-  privacy: { nav: "none", render: () => <PrivacyScreen /> },
-  terms: { nav: "none", render: () => <TermsScreen /> },
-  finance: { nav: "none", auth: true, render: () => <FinanceScreen /> },
-  "ai-tutor": { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
-  chat: { nav: "ai-tutor", auth: true, render: () => <ChatScreen /> },
-  tutors: { nav: "tutors", render: () => <TutorsScreen /> },
-  pricing: { nav: "pricing", render: () => <PricingScreen /> },
-  about: { nav: "about", render: () => <AboutScreen /> },
-  profile: { nav: "profile", auth: true, render: () => <ProfileScreen /> },
-  help: { nav: "help", render: () => <HelpScreen /> },
-  practice: { nav: "learn", auth: true, render: () => <PracticeScreen /> },
-  siltigna: { nav: "learn", auth: true, render: () => <SiltignaScreen /> },
-  review: { nav: "none", auth: true, render: () => <ReviewScreen /> },
-  content: { nav: "none", auth: true, render: () => <ContentScreen /> },
-  family: { nav: "profile", auth: true, render: () => <FamilyScreen /> },
-  "family-invite": { nav: "none", render: () => <FamilyInviteScreen /> },
-  admin: { nav: "none", auth: true, render: () => <AdminScreen /> },
+  home: { nav: "home", load: LOAD.home, render: () => <HomeScreen /> },
+  dashboard: { nav: "home", load: LOAD.home, render: () => <HomeScreen /> },
+  learn: { nav: "learn", load: LOAD.home, render: () => <LearnScreen /> },
+  school: { nav: "school", load: LOAD.school, render: () => <SchoolScreen /> },
+  exams: { nav: "school", auth: true, load: LOAD.exams, render: () => <ExamsScreen /> },
+  bookings: { nav: "tutors", auth: true, load: LOAD.bookings, render: () => <BookingsScreen /> },
+  teach: { nav: "tutors", auth: true, load: LOAD.teach, render: () => <TeachScreen /> },
+  "tutor-verification": { nav: "none", auth: true, load: LOAD.tutor_verification, render: () => <TutorVerificationScreen /> },
+  earnings: { nav: "tutors", auth: true, load: LOAD.earnings, render: () => <EarningsScreen /> },
+  progress: { nav: "none", auth: true, load: LOAD.progress, render: () => <ProgressScreen /> },
+  notices: { nav: "none", auth: true, load: LOAD.notices, render: () => <NoticesScreen /> },
+  classes: { nav: "none", auth: true, load: LOAD.classes, render: () => <ClassesScreen /> },
+  competitions: { nav: "learn", auth: true, load: LOAD.competitions, render: () => <CompetitionsScreen /> },
+  privacy: { nav: "none", load: LOAD.legal, render: () => <PrivacyScreen /> },
+  terms: { nav: "none", load: LOAD.legal, render: () => <TermsScreen /> },
+  finance: { nav: "none", auth: true, load: LOAD.finance, render: () => <FinanceScreen /> },
+  "ai-tutor": { nav: "ai-tutor", auth: true, load: LOAD.chat, render: () => <ChatScreen /> },
+  chat: { nav: "ai-tutor", auth: true, load: LOAD.chat, render: () => <ChatScreen /> },
+  tutors: { nav: "tutors", load: LOAD.tutors, render: () => <TutorsScreen /> },
+  pricing: { nav: "pricing", load: LOAD.pricing, render: () => <PricingScreen /> },
+  about: { nav: "about", load: LOAD.home, render: () => <AboutScreen /> },
+  profile: { nav: "profile", auth: true, load: LOAD.account, render: () => <ProfileScreen /> },
+  help: { nav: "help", load: LOAD.help, render: () => <HelpScreen /> },
+  practice: { nav: "learn", auth: true, load: LOAD.practice, render: () => <PracticeScreen /> },
+  siltigna: { nav: "learn", auth: true, load: LOAD.siltigna, render: () => <SiltignaScreen /> },
+  review: { nav: "none", auth: true, load: LOAD.review, render: () => <ReviewScreen /> },
+  content: { nav: "none", auth: true, load: LOAD.content, render: () => <ContentScreen /> },
+  family: { nav: "profile", auth: true, load: LOAD.family, render: () => <FamilyScreen /> },
+  "family-invite": { nav: "none", load: LOAD.family, render: () => <FamilyInviteScreen /> },
+  admin: { nav: "none", auth: true, load: LOAD.account, render: () => <AdminScreen /> },
   signin: { nav: "none", bare: true, render: () => <SignInScreen /> },
   signup: { nav: "none", bare: true, render: () => <SignUpScreen /> },
   "verify-email": { nav: "none", bare: true, render: () => <VerifyEmailScreen /> },
@@ -92,6 +120,8 @@ const SCREENS: Record<string, ScreenDef> = {
 
 export function LanguageTutorComponent({ screen }: { screen: string }) {
   const def = SCREENS[screen] ?? SCREENS[""]
+  // Start this screen's code now; otherwise a signed-in page waits for the sign-in check first (slow networks).
+  useEffect(() => { void def.load?.().catch(() => {}) }, [def])
   const content = def.render()
   return (
     <Shell active={def.nav} bare={def.bare}>
@@ -106,7 +136,7 @@ function WelcomeScreen() {
   return (
     <section className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center gap-6 py-6 text-center">
       <AppLogo centered />
-      <img src="/icons/favicon.png" alt="" className="h-36 w-36 object-contain" />
+      <img src="/icons/logo-mark-320.webp" alt="" width={144} height={144} className="h-36 w-36 object-contain" />
       <h1 className="text-4xl font-black leading-tight tracking-tight text-[var(--navy)] sm:text-5xl">
         {t("Learn Smarter.")} <span className="text-[var(--orange-text)]">{t("Practice More.")}</span> <span className="text-[var(--green-dark)]">{t("Achieve More.")}</span>
       </h1>

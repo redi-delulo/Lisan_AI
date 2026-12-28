@@ -1,14 +1,14 @@
 "use client"
 
 /** Profile card: choose the Amharic/Siltigna font, the Arabic font and the text size, with a live preview. */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Type } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
 import { Card, ErrorState, SuccessState } from "@/components/shell"
 import { api, ApiError } from "@/lib/api"
-import { applyReadingPrefs, ARABIC_FONTS, ETHIOPIC_FONTS, ReadingPrefs, TEXT_SIZES } from "@/lib/reading-prefs"
+import { applyReadingPrefs, ARABIC_FONTS, loadAllReadingFonts, ETHIOPIC_FONTS, ReadingPrefs, TEXT_SIZES } from "@/lib/reading-prefs"
 import { cn } from "@/lib/utils"
 
 const ETHIOPIC_SAMPLE = "ሰላም! ዛሬ አዲስ ቃል እንማራለን። ሀ ሁ ሂ ሃ ሄ ህ ሆ"
@@ -17,6 +17,7 @@ const ARABIC_SAMPLE = "مرحبًا! أنا أتعلم اللغة العربية
 export function ReadingPrefsCard() {
   const { user, setUser } = useAuth()
   const t = useT()
+  useEffect(() => { loadAllReadingFonts() }, []) // each choice shows a preview in its own font
   const [prefs, setPrefs] = useState<ReadingPrefs>({
     ethiopic_font: user?.profile.ethiopic_font ?? "sans",
     arabic_font: user?.profile.arabic_font ?? "sans",

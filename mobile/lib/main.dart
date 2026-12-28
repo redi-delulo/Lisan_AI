@@ -96,8 +96,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   late int _tab = widget.initialTab;
+  // Tabs are built the first time they are opened (then kept), so start-up only loads the open tab's data.
+  late final Set<int> _opened = {widget.initialTab};
   void _go(int i) {
-    setState(() => _tab = i);
+    setState(() {
+      _tab = i;
+      _opened.add(i);
+    });
     widget.onTab?.call(i);
   }
 
@@ -114,7 +119,9 @@ class _ShellState extends State<Shell> {
       body: Column(
         children: [
           Expanded(
-            child: IndexedStack(index: _tab, children: pages),
+            child: IndexedStack(index: _tab, children: [
+              for (var i = 0; i < pages.length; i++) _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
+            ]),
           ),
         ],
       ),

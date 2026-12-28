@@ -35,7 +35,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   return (
     <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_1fr]">
       <div className="hidden rounded-[var(--radius-xl)] bg-gradient-to-br from-[var(--navy)] to-[var(--deep-navy)] p-10 text-white lg:block">
-        <img src="/icons/favicon.png" alt="" className="h-24 w-24 object-contain" />
+        <img src="/icons/logo-mark-192.webp" alt="" width={96} height={96} className="h-24 w-24 object-contain" />
         <p className="mt-6 text-4xl font-black leading-tight">{t("Learn Smarter.")}<br /><span className="text-[var(--orange-light)]">{t("Practice More.")}</span><br />{t("Achieve More.")}</p>
         <p className="mt-4 font-medium text-white/80">{t("AI practice for English, Arabic and Amharic, plus Ethiopian school learning for Grades 1–12.")}</p>
       </div>

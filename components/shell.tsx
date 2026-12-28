@@ -23,24 +23,24 @@ import { cn } from "@/lib/utils"
  */
 export const assets = {
   // The full logo lockup (logo/lisan-ai-logo.png) has broken Ethiopic glyphs, so the icon mark is used.
-  logoMark: "/icons/favicon.png",
+  logoMark: "/icons/logo-mark-96.webp",
   logo: "/logo/lisan-ai-logo.png",
-  hero: "/images/lisan-saas-hero.png",
-  aiChat: "/illustrations/ai-chat-graphic.png",
-  robot: "/illustrations/ai-robot-tutor.png",
-  speaking: "/illustrations/speaking-coach.png",
-  grammar: "/illustrations/grammar-coach.png",
-  vocabulary: "/illustrations/vocabulary-builder.png",
-  listening: "/illustrations/listening-lab.png",
-  conversation: "/illustrations/english-conversation.png",
-  progress: "/illustrations/progress-achievement.png",
-  analytics: "/illustrations/dashboard-analytics.png",
-  empty: "/illustrations/empty-state.png",
-  premium: "/illustrations/premium-upgrade.png",
-  badgeGrammar: "/icons/badge-grammar.png",
-  badgeSpeaking: "/icons/badge-speaking.png",
-  badgeStreak: "/icons/badge-streak.png",
-  badgePremium: "/icons/badge-premium.png",
+  hero: "/images/lisan-saas-hero.webp",
+  aiChat: "/illustrations/ai-chat-graphic.webp",
+  robot: "/illustrations/ai-robot-tutor.webp",
+  speaking: "/illustrations/speaking-coach.webp",
+  grammar: "/illustrations/grammar-coach.webp",
+  vocabulary: "/illustrations/vocabulary-builder.webp",
+  listening: "/illustrations/listening-lab.webp",
+  conversation: "/illustrations/english-conversation.webp",
+  progress: "/illustrations/progress-achievement.webp",
+  analytics: "/illustrations/dashboard-analytics.webp",
+  empty: "/illustrations/empty-state.webp",
+  premium: "/illustrations/premium-upgrade.webp",
+  badgeGrammar: "/icons/badge-grammar.webp",
+  badgeSpeaking: "/icons/badge-speaking.webp",
+  badgeStreak: "/icons/badge-streak.webp",
+  badgePremium: "/icons/badge-premium.webp",
 }
 
 export type NavKey = "home" | "learn" | "ai-tutor" | "school" | "tutors" | "pricing" | "about" | "profile" | "help" | "none"
@@ -161,14 +161,25 @@ function DesktopNavbar({ active }: { active: NavKey }) {
   )
 }
 
+/** One unread-count request shared by both bells (phone and desktop headers), at most one every few seconds.
+ * Asks for a single notice: the answer carries the unread count, which is all the bell needs. */
+let unreadCheck: { at: number; promise: Promise<number> } | null = null
+function checkUnread(): Promise<number> {
+  if (unreadCheck && Date.now() - unreadCheck.at < 5000) return unreadCheck.promise
+  const promise = api.notices(1).then((r) => r.unread)
+  unreadCheck = { at: Date.now(), promise }
+  promise.catch(() => { unreadCheck = null })
+  return promise
+}
+
 /** The bell: unread notices. Checks on each page and every two minutes while the tab is open. */
 function NoticeBell({ light = false }: { light?: boolean }) {
   const t = useT()
   const [unread, setUnread] = useState(0)
   useEffect(() => {
     let alive = true
-    const check = () => { if (document.visibilityState === "visible") api.notices().then((r) => alive && setUnread(r.unread)).catch(() => {}) }
-    const read = () => setUnread(0)
+    const check = () => { if (document.visibilityState === "visible") checkUnread().then((n) => alive && setUnread(n)).catch(() => {}) }
+    const read = () => { unreadCheck = null; setUnread(0) }
     check()
     const id = window.setInterval(check, 120_000)
     window.addEventListener("lisan:notices-read", read)

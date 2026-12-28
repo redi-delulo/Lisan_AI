@@ -32,9 +32,27 @@ export const TEXT_SIZES: Array<{ value: TextSize; label: string }> = [
   { value: "xlarge", label: "Extra large" },
 ]
 
+/** The optional font styles are not in the page's main styles (smaller first download on slow networks): their
+ * font rules load only when someone picks one, or opens Reading settings to compare them. */
+const FONT_CSS: Record<string, () => Promise<unknown>> = {
+  serif: () => import("@fontsource-variable/noto-serif-ethiopic"),
+  abyssinica: () => import("@fontsource/abyssinica-sil"),
+  menbere: () => Promise.all([import("@fontsource/menbere/300.css"), import("@fontsource/menbere/400.css"), import("@fontsource/menbere/500.css"), import("@fontsource/menbere/700.css")]),
+  naskh: () => import("@fontsource-variable/noto-naskh-arabic"),
+}
+const loaded = new Set<string>()
+export function loadReadingFont(name: string): void {
+  if (loaded.has(name) || !FONT_CSS[name]) return
+  loaded.add(name)
+  FONT_CSS[name]().catch(() => loaded.delete(name))
+}
+export const loadAllReadingFonts = () => Object.keys(FONT_CSS).forEach(loadReadingFont)
+
 export function applyReadingPrefs(p: Partial<ReadingPrefs>): void {
   if (typeof document === "undefined") return
   const prefs = { ...DEFAULT_PREFS, ...p }
+  loadReadingFont(prefs.ethiopic_font)
+  loadReadingFont(prefs.arabic_font)
   const root = document.documentElement
   root.dataset.ethiopicFont = prefs.ethiopic_font
   root.dataset.arabicFont = prefs.arabic_font

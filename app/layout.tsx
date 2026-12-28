@@ -1,21 +1,9 @@
 import type { Metadata, Viewport } from "next"
 
-// Self-hosted fonts (no third-party font requests). Browsers download a font file
-// only when text actually uses it, so offering several styles costs nothing extra.
-// Latin: Inter (variable). Ethiopic (Amharic, Siltigna): Noto Sans Ethiopic and
-// Noto Serif Ethiopic (variable, all weights 100–900), Abyssinica SIL (traditional
-// book style, by SIL) and Menbere (modern, 100–700). Arabic: Noto Sans Arabic and
-// Noto Naskh Arabic (traditional naskh), both variable.
-import "@fontsource-variable/inter"
-import "@fontsource-variable/noto-sans-ethiopic"
-import "@fontsource-variable/noto-serif-ethiopic"
-import "@fontsource/abyssinica-sil"
-import "@fontsource/menbere/300.css"
-import "@fontsource/menbere/400.css"
-import "@fontsource/menbere/500.css"
-import "@fontsource/menbere/700.css"
-import "@fontsource-variable/noto-sans-arabic"
-import "@fontsource-variable/noto-naskh-arabic"
+// Self-hosted fonts (no third-party font requests). Browsers download a font file only when text uses it.
+// Inter, Noto Sans Ethiopic and Noto Sans Arabic: smaller builds (weights 400-900, split into core and extended
+// letters), made by scripts/build_fonts.py. The optional reading styles load only when chosen (lib/reading-prefs.ts).
+import "./fonts.css"
 import "./globals.css"
 
 import { cookies } from "next/headers"
@@ -28,7 +16,7 @@ import { dictFor } from "@/lib/i18n-dicts"
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
   description: "Learn Smarter. Practice More. Achieve More. AI tutoring for English, Arabic, Amharic and Ethiopian school subjects.",
-  icons: { icon: "/icons/favicon.png" },
+  icons: { icon: [{ url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/icons/favicon-64.png", sizes: "64x64", type: "image/png" }], apple: "/icons/favicon.png" },
 }
 
 export const viewport: Viewport = {

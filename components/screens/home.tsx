@@ -71,7 +71,7 @@ export function HomeScreen() {
           </div>
           <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[var(--orange)]/25 blur-2xl" />
           <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 h-56 w-56 rounded-full bg-[var(--green)]/20 blur-2xl" />
-          <img src="/icons/favicon.png" alt="" className="pointer-events-none absolute bottom-4 right-6 hidden h-40 w-40 object-contain md:block" />
+          <img src="/icons/logo-mark-320.webp" alt="" width={160} height={160} loading="lazy" className="pointer-events-none absolute bottom-4 right-6 hidden h-40 w-40 object-contain md:block" />
         </section>
 
         <Card className="lg:hidden">
@@ -286,7 +286,7 @@ export function LearnScreen() {
 export function AboutScreen() {
   return (
     <Card className="mx-auto max-w-3xl">
-      <img src="/icons/favicon.png" alt="" className="h-20 w-20 object-contain" />
+      <img src="/icons/logo-mark-192.webp" alt="" width={80} height={80} loading="lazy" className="h-20 w-20 object-contain" />
       <h1 className="mt-5 text-3xl font-black text-[var(--navy)]">About Lisan AI Tutor</h1>
       <p className="mt-2 text-lg font-bold text-[var(--orange-text)]">Learn Smarter. Practice More. Achieve More.</p>
       <p className="mt-4 font-semibold leading-7 text-[var(--text-secondary)]">

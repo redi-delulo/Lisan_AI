@@ -618,7 +618,7 @@ export const api = {
   familyWeek: () => request<{ children: FamilyWeekChild[] }>("GET", "/family/weekly"),
   guardianClassRequests: () => request<GuardianClassRequest[]>("GET", "/classes/guardian-requests"),
   decideClassRequest: (membershipId: string, decision: "allow" | "decline") => request<{ status: string }>("POST", `/classes/memberships/${encodeURIComponent(membershipId)}/guardian`, { decision }),
-  notices: () => request<{ items: Notice[]; unread: number }>("GET", "/notices"),
+  notices: (limit?: number) => request<{ items: Notice[]; unread: number }>("GET", limit ? `/notices?limit=${limit}` : "/notices"),
   readNotices: (ids?: string[]) => request<{ unread: number }>("POST", "/notices/read", ids ? { ids } : {}),
   childAchievements: (childId: string) => request<Achievements>("GET", `/family/children/${encodeURIComponent(childId)}/achievements`),
   myReport: (days: 7 | 30) => request<LearnerReport>("GET", `/reports/me?days=${days}`),

@@ -520,6 +520,7 @@ void main() {
       await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Home').last); // earlier tests may leave another tab open
+      await tester.pump(const Duration(seconds: 1)); // a tab loads its data when first opened
       await tester.pump(const Duration(seconds: 1));
       expect(find.byTooltip('Notices, 1 new'), findsOneWidget);
       await tester.tap(find.byKey(const Key('notice-bell')));
@@ -720,6 +721,26 @@ void main() {
     expect(find.text('Phone notifications are not available yet.'), findsOneWidget);
     expect(tester.widget<SwitchListTile>(find.byKey(const Key('push-switch'))).onChanged, isNull);
     pushAvailable = true;
+  });
+
+  testWidgets('only the open tab loads at start; other tabs load when first opened', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.start();
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Home').last);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpWidget(const SizedBox.shrink());
+    seen.clear();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const LisanApp()));
+    await tester.pump(const Duration(seconds: 2));
+    expect(seen.where((r) => r.url.path == '/api/v1/tutors'), isEmpty);
+    expect(seen.where((r) => r.url.path == '/api/v1/membership/me').length, 1);
+    await tester.tap(find.text('Tutors').last);
+    await tester.pump(const Duration(seconds: 2));
+    expect(seen.where((r) => r.url.path == '/api/v1/tutors'), isNotEmpty);
   });
 }
 

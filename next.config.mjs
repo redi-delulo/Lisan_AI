@@ -21,7 +21,13 @@ const nextConfig = {
     return [{ source: '/api/v1/:path*', destination: `${backendUrl}/api/v1/:path*` }]
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Pictures change rarely: keep them a week, then check again in the background.
+      ...['icons', 'illustrations', 'images', 'logo'].map((dir) => ({
+        source: `/${dir}/:file*`, headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
+      })),
+    ]
   },
 }
 

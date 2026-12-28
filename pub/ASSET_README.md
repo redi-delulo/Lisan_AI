@@ -27,3 +27,9 @@ Generated PNG assets for GitHub repo.
 
 ## public/logo
 - lisan-ai-logo.png
+
+## Smaller copies used by the website (rc33)
+
+Made from the PNGs above by `python scripts/build_images.py`: `icons/logo-mark-96|192|320.webp`,
+`icons/favicon-32|64.png`, `icons/badge-*.webp`, `illustrations/*.webp`, `images/lisan-saas-hero.webp`.
+Run it again after changing an original. See docs/PERFORMANCE.md.

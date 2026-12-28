@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc33 — Faster on slow mobile networks (2026-12-27)
+
+- Measured on a slow 3G-like connection with a slower phone CPU (`scripts/measure_slow_network.py`; method and full numbers in docs/PERFORMANCE.md).
+- Amharic pages download about 130 kB less (468 → 340 kB on the welcome page) and fully load in about 7.5 s instead of 10 s. English pages about 40 kB less; first paint about 0.15 s sooner; Family, AI Tutor and Progress ready about 0.8–1 s sooner.
+- Smaller fonts (weights 400–900, everyday and extended letters split; `scripts/build_fonts.py`, checked in CI); optional reading fonts load only when chosen; right-sized logo and WebP pictures (same look); pictures cached for a week; page code starts with the page instead of after the sign-in check; one shared small request for the notice bells.
+- App: tabs load the first time they are opened. Sign-in to Home: 7 → 3 requests, 1.7 → 1.0 s.
+- Tests: all website browser tests pass (including a new check that a chosen reading font loads on another page); app 30/30 (new: unopened tabs load nothing); app browser tests pass.
+
 ## 1.0.0-rc32 — Admin system status page (2026-12-27)
 
 - Admin → System (new tab, permission `system:read` for platform admins and super admins): the pre-launch check on the live server, problems first, each marked with an icon and a word (To fix / Warning / Fine), the database and code versions, and a table of background jobs (state, last run, last success, how many were sent). "Check again" re-runs it. In English, Amharic and Arabic.
