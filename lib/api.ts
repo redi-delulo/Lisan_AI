@@ -224,6 +224,12 @@ export interface MyClasses {
   classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[] }>
   waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
 }
+export interface ClassReport {
+  class_id: string; name: string; generated_at: string; period_days: number; low_score: number
+  summary: { students: number; homework_set: number; completion_percent: number | null; average_percent: number | null; needs_help: number; active_this_week: number; sharing_week: number }
+  students: Array<{ student_id: string; name: string; needs_help: Array<"missing" | "low" | "inactive">; homework_done: number; homework_missing: number; homework_late: number; homework_average_percent: number | null; shares_week: boolean; days_active_7: number | null; last_active: string | null; subject_practice_7: number | null; subject_average_7: number | null }>
+  homework: Array<{ id: string; title: string; due_at: string | null; done: number; missing: number; late: number; average_percent: number | null }>
+}
 export interface SystemCheck { level: "FAIL" | "WARN" | "PASS"; name: string; text: string; params: Record<string, string> }
 export interface SystemStatus {
   stage: "staging" | "production"; checked_at: string; database_version: string | null; code_version: string
@@ -611,6 +617,7 @@ export const api = {
   teachingClasses: () => request<ClassCard[]>("GET", "/classes/teaching"),
   classGradeSubjects: () => request<Array<{ id: string; grade: number; subject: string }>>("GET", "/classes/grade-subjects"),
   createClass: (body: { name: string; grade_subject_id: string | null }) => request<ClassCard>("POST", "/classes", body),
+  classReport: (id: string) => request<ClassReport>("GET", `/classes/${encodeURIComponent(id)}/report`),
   classDetail: (id: string) => request<ClassDetail>("GET", `/classes/${encodeURIComponent(id)}`),
   updateClass: (id: string, body: { name?: string; status?: "active" | "archived" }) => request<ClassCard>("PATCH", `/classes/${encodeURIComponent(id)}`, body),
   newClassCode: (id: string) => request<ClassCard>("POST", `/classes/${encodeURIComponent(id)}/new-code`),

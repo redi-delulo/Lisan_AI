@@ -8,6 +8,7 @@ import { CheckCircle2, ClipboardList, Copy, Loader2, Plus, RefreshCw, School, Tr
 import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { ClassReportView } from "@/components/screens/class-report"
 import { api, ApiError, ClassCard, ClassDetail, GuardianClassRequest, HomeworkItem, MyClasses } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -79,6 +80,7 @@ function StudentClasses({ quiet = false }: { quiet?: boolean }) {
           </label>
           <button type="submit" disabled={busy || code.trim().length < 4} className="btn-primary px-6">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Join")}</button>
         </form>
+        <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">{t("By joining, your teacher sees your name, your results on this class's homework, your practice in this class's subject and how many days you studied. Never what you asked the AI.")}</p>
         {msg && <div className="mt-3"><SuccessState message={msg} /></div>}
         {error && <div className="mt-3"><ErrorState message={error} /></div>}
       </Card>
@@ -197,6 +199,7 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [c, setC] = useState<ClassDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [tick, setTick] = useState(0)
   const load = () => api.classDetail(id).then(setC).catch((e) => setError(errorText(e, t)))
   useEffect(() => { void load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <ErrorState message={error} />
@@ -204,7 +207,7 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
   const active = c.students_list.filter((s) => s.status === "active")
   async function run(f: () => Promise<unknown>) {
     setError(null)
-    try { await f(); await load(); onChanged() } catch (e) { setError(errorText(e, t)) }
+    try { await f(); await load(); setTick((n) => n + 1); onChanged() } catch (e) { setError(errorText(e, t)) }
   }
   return (
     <section aria-label={c.name}><Card className="space-y-5">
@@ -216,6 +219,8 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
       </div>
 
       {c.status === "active" && <HomeworkForm classId={c.id} onSaved={() => void run(async () => {})} />}
+
+      {active.length > 0 && <ClassReportView classId={c.id} reload={tick} />}
 
       <div>
         <h4 className="mb-2 flex items-center gap-2 font-black text-[var(--navy)]"><Users className="h-5 w-5" /> {t("Students and results")}</h4>
@@ -246,7 +251,7 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
             </table>
           </div>
         )}
-        {active.length > 0 && <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">{t("You see students' names and their results on this class's homework only.")}</p>}
+        {active.length > 0 && <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">{t("You see students' names, their results on this class's homework, their practice in this class's subject and how many days they studied. Never what they asked the AI, or anything from other classes.")}</p>}
       </div>
 
       {c.homework_list.length > 0 && (
@@ -336,7 +341,7 @@ export function ClassRequests({ onChange }: { onChange?: () => void } = {}) {
   return (
     <section aria-label={t("Class requests")}><Card className="space-y-3">
       <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><School className="h-5 w-5 text-[var(--orange)]" /> {t("Class requests")}</h2>
-      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("If you allow it, the teacher sees your child's name and results on the class homework. Nothing else.")}</p>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("If you allow it, the teacher sees your child's name, results on the class homework, practice in the class's subject and how many days they studied. Never what they asked the AI.")}</p>
       {rows.map((r) => (
         <div key={r.membership_id} className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3">
           <p className="flex-1 font-semibold text-[var(--navy)]">{t("{child} wants to join “{class_name}” by {teacher}.", { child: r.child, class_name: r.class_name, teacher: r.teacher })}</p>

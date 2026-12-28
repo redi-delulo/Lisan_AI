@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc36 — Teacher reports (2026-12-28)
+
+- Class teachers get "This week" on each class (website): students, how many studied this week, homework done and average score; "Needs help" with the reasons in words (missed homework, low homework scores, not studied this week), most reasons first; each homework's done / missed / late / average; and a spreadsheet download.
+- Privacy kept as promised: the week numbers (days studied, last studied, practice in the class's subject) are shown only when the student (adults, by joining) or the guardian (children, by allowing) agreed. The join form and the guardian's allow message now say exactly what the teacher sees; memberships from before show homework only (`class_members.shares_week`, migration 0028). Never what was asked of the AI, never other classes or subjects.
+- Built in batches: the report takes the same number of database queries for 2 or 200 students (tested).
+- The spreadsheet makes names that look like formulas harmless and reads Amharic and Arabic correctly.
+- Fixed: "Quiz or mock exam" in the homework form had no Amharic or Arabic.
+- Tests: backend 219 (SQLite) / 223 (PostgreSQL + Redis); new browser test 10/10 (report, reasons, order, accessibility, spreadsheet, Amharic, phone width).
+
 ## 1.0.0-rc35 — The website without internet (2026-12-28)
 
 - Pages opened before (Home, School, Learn, Siltigna, Progress) and their learning data open offline from copies saved on the device; a banner says so. Other pages show a short offline page in English, Amharic and Arabic.

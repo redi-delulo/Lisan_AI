@@ -4,6 +4,8 @@ Teachers (classes:teach)
 - POST   /classes                               create a class (gets a join code)
 - GET    /classes/teaching                      my classes
 - GET    /classes/{id}                          students, homework and each student's result
+- GET    /classes/{id}/report                   who needs help and why, homework and this week (app/reports/classroom.py)
+- GET    /classes/{id}/report.csv               the same as a spreadsheet file
 - PATCH  /classes/{id}                          rename, archive or reopen
 - POST   /classes/{id}/new-code                 replace the join code (the old one stops working)
 - DELETE /classes/{id}/students/{student_id}    remove a student
@@ -19,7 +21,8 @@ Guardians (family:manage)
 - GET    /classes/guardian-requests             children waiting to join a class
 - POST   /classes/memberships/{id}/guardian     {decision: allow | decline}
 
-A teacher sees students' names and results on this class's homework only.
+A teacher sees students' names and results on this class's homework; and, when the student (adults) or guardian
+(children) agreed on joining, how many days they studied and their practice in this class's subject. Never chats.
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -175,6 +178,28 @@ def guardian_requests(ctx: AuthContext = Depends(require_permission("family:mana
             out.append({"membership_id": m.id, "child": _name(db, m.student_id), "class_name": c.name, "teacher": _name(db, c.teacher_id),
                         "grade_subject": _gs_label(db, c.grade_subject_id), "asked_at": as_utc(m.joined_at).isoformat()})
     return out
+
+
+@router.get("/{class_id}/report")
+def class_report_view(class_id: str, ctx: AuthContext = Depends(require_permission("classes:teach")), db: Session = Depends(get_db)) -> dict:
+    from app.reports.classroom import class_report
+
+    if not limiter.hit(f"class-report:{ctx.user.id}", 120, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Please try again later.")
+    return class_report(db, _own_class(db, ctx, class_id))
+
+
+@router.get("/{class_id}/report.csv")
+def class_report_csv(class_id: str, ctx: AuthContext = Depends(require_permission("classes:teach")), db: Session = Depends(get_db)) -> Response:
+    from app.reports.classroom import class_report, report_csv
+    from app.school.uploads import content_disposition
+
+    if not limiter.hit(f"class-report:{ctx.user.id}", 120, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Please try again later.")
+    c = _own_class(db, ctx, class_id)
+    body = "\ufeff" + report_csv(class_report(db, c))  # the mark lets spreadsheet programs read Amharic and Arabic names
+    return Response(body, media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": content_disposition("attachment", f"{c.name} report {utcnow().date().isoformat()}.csv"), "Cache-Control": "no-store"})
 
 
 @router.get("/{class_id}")
@@ -335,6 +360,8 @@ def join_class(body: JoinIn, ctx: AuthContext = Depends(require_permission("exam
         db.add(m)
     else:  # left or declined before: ask again
         m.status, m.joined_at, m.decided_by = new_status, utcnow(), None
+    # Adults agree by joining (the join form says what the teacher sees); for children, their guardian decides.
+    m.shares_week = not minor
     db.flush()
     teacher = _name(db, c.teacher_id)
     if minor:
@@ -376,6 +403,7 @@ def guardian_decision(membership_id: str, body: GuardianDecisionIn, ctx: AuthCon
     c = db.get(Classroom, m.class_id)
     m.status = "active" if body.decision == "allow" else "declined"
     m.decided_by = ctx.user.id
+    m.shares_week = m.status == "active"  # the allow message says what the teacher sees
     child = db.get(User, m.student_id)
     assert c is not None
     if m.status == "active":

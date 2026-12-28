@@ -156,3 +156,145 @@ def test_chapter_practice_homework_counts_practice_on_that_chapter():
     s.post(f"/api/v1/exams/attempts/{att['id']}/submit", headers=csrf(s))
     got = s.get("/api/v1/classes/me").json()["classes"][0]["homework"][0]
     assert got["status"] == "done" and got["best_percent"] == 0
+
+
+def _do_quiz(s, aid, qs, right=True):
+    att = s.post(f"/api/v1/exams/assessments/{aid}/attempts", headers=csrf(s)).json()
+    url = f"/api/v1/exams/attempts/{att['id']}/answers"
+    if right:
+        s.put(f"{url}/{qs[0]['id']}", json={"index": 1}, headers=csrf(s))
+        s.put(f"{url}/{qs[2]['id']}", json={"text": "7"}, headers=csrf(s))
+    return s.post(f"/api/v1/exams/attempts/{att['id']}/submit", headers=csrf(s)).json()
+
+
+def test_teacher_report_shows_who_needs_help_and_why():
+    from sqlalchemy import update
+
+    from app.core.db import SessionLocal
+    from app.models.ai import AIConversation, AIMessage
+    from app.models.classroom import Homework
+    from app.models.user import Profile, User
+
+    admin, author, reviewer, gs = team()
+    aid, qs = published_exam(admin, author, reviewer, gs)
+    t = teacher()
+    c = make_class(t, grade_subject_id=gs)
+    kids = {}
+    for e in ("good@example.com", "absent@example.com", "busy@example.com", "struggling@example.com"):
+        kids[e] = user(e)
+        kids[e].post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(kids[e]))
+    due = (utcnow() + timedelta(days=3)).isoformat()
+    hw = t.post(f"/api/v1/classes/{c['id']}/homework", json={"kind": "assessment", "target_id": aid, "due_at": due}, headers=csrf(t)).json()
+    _do_quiz(kids["good@example.com"], aid, qs)                    # 75%
+    _do_quiz(kids["struggling@example.com"], aid, qs, right=False)  # 0%
+    with SessionLocal() as db:
+        busy = db.scalar(select_user("busy@example.com"))
+        conv = AIConversation(user_id=busy, title="x")
+        db.add(conv)
+        db.flush()
+        db.add(AIMessage(conversation_id=conv.id, role="user", content="help with fractions"))
+        db.execute(update(Homework).where(Homework.id == hw["id"]).values(due_at=utcnow() - timedelta(hours=1)))  # now past due
+        db.execute(update(Profile).where(Profile.user_id == db.scalar(select_user("absent@example.com"))).values(full_name="=HYPERLINK(1)"))
+        db.commit()
+
+    r = t.get(f"/api/v1/classes/{c['id']}/report")
+    assert r.status_code == 200, r.text
+    rep = r.json()
+    by = {s["student_id"]: s for s in rep["students"]}
+    with SessionLocal() as db:
+        ids = {e: db.scalar(select_user(e)) for e in kids}
+    assert by[ids["good@example.com"]]["needs_help"] == []
+    assert (by[ids["good@example.com"]]["homework_average_percent"], by[ids["good@example.com"]]["days_active_7"], by[ids["good@example.com"]]["subject_practice_7"]) == (75, 1, 1)
+    assert by[ids["absent@example.com"]]["needs_help"] == ["missing", "inactive"]
+    assert by[ids["busy@example.com"]]["needs_help"] == ["missing"]  # studied this week, but not the homework
+    assert by[ids["struggling@example.com"]]["needs_help"] == ["low"]
+    # Most reasons first; students who are fine last.
+    assert [s["student_id"] for s in rep["students"]][0] == ids["absent@example.com"] and rep["students"][-1]["student_id"] == ids["good@example.com"]
+    assert rep["summary"] == {"students": 4, "homework_set": 1, "completion_percent": 50, "average_percent": 38, "needs_help": 3, "active_this_week": 3, "sharing_week": 4}
+    # Both did it after the (moved) due time, so both count as late.
+    assert {k: rep["homework"][0][k] for k in ("done", "missing", "late", "average_percent")} == {"done": 2, "missing": 2, "late": 2, "average_percent": 38}
+    # Only learning numbers: no email, no AI chat text.
+    flat = str(rep)
+    assert "@example.com" not in flat and "fractions" not in flat
+
+    # Spreadsheet: names that look like formulas are made harmless; Amharic/Arabic-safe file name.
+    csv = t.get(f"/api/v1/classes/{c['id']}/report.csv")
+    assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv") and "attachment" in csv.headers["content-disposition"]
+    assert "'=HYPERLINK(1)" in csv.text and "\n=HYPERLINK" not in csv.text
+    assert csv.text.splitlines()[0].lstrip("\ufeff").startswith("Student,Needs help,")
+
+    # Other teachers and students can't see it.
+    assert teacher("other@example.com").get(f"/api/v1/classes/{c['id']}/report").status_code == 404
+    assert kids["good@example.com"].get(f"/api/v1/classes/{c['id']}/report").status_code == 403
+
+
+def select_user(email):
+    from sqlalchemy import select
+
+    from app.models.user import User
+
+    return select(User.id).where(User.email == email)
+
+
+def test_teacher_report_takes_the_same_number_of_queries_for_any_class_size():
+    from sqlalchemy import event
+
+    from app.core.db import SessionLocal
+    from app.models.classroom import Classroom
+    from app.reports.classroom import class_report
+
+    admin, author, reviewer, gs = team()
+    aid, qs = published_exam(admin, author, reviewer, gs)
+    t = teacher()
+
+    def count(n):
+        c = make_class(t, name=f"Class {n}", grade_subject_id=gs)
+        t.post(f"/api/v1/classes/{c['id']}/homework", json={"kind": "assessment", "target_id": aid}, headers=csrf(t))
+        for i in range(n):
+            s = user(f"q{n}-{i}@example.com")
+            s.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(s))
+            _do_quiz(s, aid, qs)
+        statements = []
+        with SessionLocal() as db:
+            listen = lambda *a, **k: statements.append(1)  # noqa: E731
+            event.listen(db.get_bind(), "before_cursor_execute", listen)
+            try:
+                class_report(db, db.get(Classroom, c["id"]))
+            finally:
+                event.remove(db.get_bind(), "before_cursor_execute", listen)
+        return len(statements)
+
+    assert count(2) == count(6)
+
+
+def test_week_numbers_only_with_agreement_older_members_show_homework_only():
+    from sqlalchemy import update
+
+    from app.core.db import SessionLocal
+    from app.models.classroom import ClassMember
+
+    t = teacher()
+    c = make_class(t)
+    adult = user("adult@example.com")
+    adult.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(adult))
+    mum = parent_client()
+    create_child(mum)
+    kid = child_login()
+    kid.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(kid))
+    with SessionLocal() as db:
+        rows = {m.student_id: m.shares_week for m in db.query(ClassMember).filter(ClassMember.class_id == c["id"])}
+    adult_id = adult.get("/api/v1/auth/me").json()["user"]["id"]
+    kid_id = kid.get("/api/v1/auth/me").json()["user"]["id"]
+    assert rows == {adult_id: True, kid_id: False}  # adults agree by joining; a child waits for the guardian
+    req = mum.get("/api/v1/classes/guardian-requests").json()[0]
+    mum.post(f"/api/v1/classes/memberships/{req['membership_id']}/guardian", json={"decision": "allow"}, headers=csrf(mum))
+    with SessionLocal() as db:
+        assert db.query(ClassMember).filter(ClassMember.student_id == kid_id).one().shares_week is True
+        # A membership from before this was asked:
+        db.execute(update(ClassMember).where(ClassMember.student_id == adult_id).values(shares_week=False))
+        db.commit()
+    rep = {s["student_id"]: s for s in t.get(f"/api/v1/classes/{c['id']}/report").json()["students"]}
+    old = rep[adult_id]
+    assert (old["shares_week"], old["days_active_7"], old["last_active"], old["subject_practice_7"]) == (False, None, None, None)
+    assert "inactive" not in old["needs_help"]
+    assert rep[kid_id]["shares_week"] is True and rep[kid_id]["days_active_7"] == 0 and rep[kid_id]["needs_help"] == ["inactive"]

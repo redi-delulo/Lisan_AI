@@ -53,7 +53,7 @@ class _FamilyWeekState extends State<FamilyWeek> {
                         style: const TextStyle(fontWeight: FontWeight.w700))),
                   ]),
                   const SizedBox(height: 4),
-                  const Muted("If you allow it, the teacher sees your child's name and results on the class homework. Nothing else.", size: 12),
+                  const Muted("If you allow it, the teacher sees your child's name, results on the class homework, practice in the class's subject and how many days they studied. Never what they asked the AI.", size: 12),
                   const SizedBox(height: 6),
                   Row(children: [
                     FilledButton(key: Key('allow-${r['membership_id']}'), onPressed: () => _decide(r['membership_id'] as String, 'allow'), child: Text(tr('Allow'))),

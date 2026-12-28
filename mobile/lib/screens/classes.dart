@@ -64,6 +64,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
           const SizedBox(width: 8),
           FilledButton(key: const Key('class-join'), onPressed: _busy ? null : _join, child: Text(tr('Join'))),
         ]),
+        const SizedBox(height: 6),
+        const Muted("By joining, your teacher sees your name, your results on this class's homework, your practice in this class's subject and how many days you studied. Never what you asked the AI.", size: 12),
         const SizedBox(height: 16),
         Loader<dynamic>(
           key: ValueKey(_reload),
