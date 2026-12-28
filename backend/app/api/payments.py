@@ -32,10 +32,11 @@ from app.rbac.deps import AuthContext, current_auth, require_permission, require
 from app.services import audit, family
 from app.services.notices import iso, notify
 from app.services.mfa import decrypt_secret, encrypt_secret
+from app.i18n import tx
 
 router = APIRouter(tags=["payments"])
 
-NOT_SET_UP = "Online payment is not set up yet. Please try again later."
+NOT_SET_UP = tx("Online payment is not set up yet. Please try again later.")
 
 
 def provider_dep() -> PaymentProvider | None:
@@ -324,9 +325,9 @@ def request_payout(body: PayoutIn, request: Request, ctx: AuthContext = Depends(
     e = earnings(db, t.id)
     min_c = get_settings().min_payout_birr * 100
     if body.amount_cents < min_c:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The smallest payout is {_birr(min_c)}.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("The smallest payout is {amount} Birr.", amount=f"{min_c / 100:,.2f}"))
     if body.amount_cents > e.available_cents:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"You can request up to {_birr(e.available_cents)}.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("You can request up to {amount} Birr.", amount=f"{e.available_cents / 100:,.2f}"))
     p = Payout(tutor_profile_id=t.id, amount_cents=body.amount_cents, currency=t.currency, method=acc.method, bank_name=acc.bank_name,
                account_name=acc.account_name, account_last4=acc.account_last4, account_number_enc=acc.account_number_enc)
     db.add(p)

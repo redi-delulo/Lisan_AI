@@ -10,6 +10,7 @@ import zipfile
 from dataclasses import dataclass
 
 from app.core.config import get_settings
+from app.i18n import tx
 
 
 class UploadRejected(Exception):
@@ -114,7 +115,7 @@ def validate_upload(data: bytes, *, allow_images: bool = False, allow_text: bool
         raise UploadRejected("The file is empty.")
     limit = max_mb or settings.max_upload_mb
     if len(data) > limit * 1024 * 1024:
-        raise UploadRejected(f"The file is larger than {limit} MB.")
+        raise UploadRejected(tx("The file is larger than {n} MB.", n=limit))
     checked = detect(data, allow_images=allow_images, allow_text=allow_text)
     if checked.kind == "pdf":
         check_pdf_active_content(data)

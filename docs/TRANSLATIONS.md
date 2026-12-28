@@ -34,7 +34,7 @@ text without both translations fails the build.
 | Welcome, Home, Learn | Done |
 | Sign in, sign up, verify email, forgot password | Done (form labels on other pages are translated where the same wording is used) |
 | AI tutor chat (setup, messages, feedback, safety tips), Practice (vocabulary, grammar quiz, listening), microphone and read-aloud | Done (stage 2) |
-| Shared error / success / empty messages | Translated when the same text is in the dictionary; messages from the server are still English |
+| Shared error / success / empty messages | Translated; messages from the server are translated by the server (see below) |
 | Ethio School (grades, textbooks, chapters, "Ask the AI") and Exams (list, timer warning, taking, results) | Done (stage 3). Subject names follow the curriculum table's Amharic names |
 | Reset / change password pages | Done (stage 3) |
 | Find tutors, tutor profiles, My lessons (requests, approval, payment), report button | Done (stage 4) |
@@ -79,3 +79,22 @@ The offline banner, "Save for offline" button, saved list and toasts are in `lib
 ## Notices (rc21)
 
 Notice texts come from the server as English templates (`app/services/notices.py`). They are listed in `components/screens/notices.tsx` (`NOTICE_TEXTS`) and `mobile/lib/screens/notices.dart` (`i18nServerTexts`) and translated in `lib/i18n-stage8.ts`. `backend/tests/test_notices.py` fails if a template is added without listing it in both places. Amounts and plan names inside a notice stay as the server wrote them.
+
+## Server messages (rc40)
+
+Error and status messages from the API ("Please sign in.", "That time was just taken…") are translated **on the
+server**, so the website and the app get them in the user's language without any work on their side.
+
+- The language comes from the `X-Lisan-Lang` header (the app sends its language on every request), then the
+  `lisan_lang` cookie (the website), then the browser's Accept-Language. Anything else is English. The answer has a
+  `Content-Language` header.
+- Translations are in `backend/app/i18n/server_texts.json` (`{"am": {...}, "ar": {...}}`, English text as the key).
+- Write messages in English as before. A message with a value must be a template:
+  `tx("You can request up to {amount} Birr.", amount=...)`, never an f-string, so the translation can put the value
+  where its language needs it. For answers that are not errors, use `say("...")`. Use `message_of(error)` instead
+  of `str(error)` when passing an exception's message on.
+- `python -m app.i18n.extract` lists every message; `--problems` lists messages built so they can't be translated.
+  `backend/tests/test_server_texts.py` fails if a message is missing a translation, if a translation's `{values}`
+  don't match the English, if an entry is no longer used, or if a message is built with an f-string.
+- Text people type themselves (a tutor's reason for declining, notes) is shown as written.
+- These translations also need the native-speaker review below.

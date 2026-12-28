@@ -37,6 +37,7 @@ from app.services import photos
 from app.models.user import AuthToken, User, UserSession
 from app.payments.service import earnings
 from app.services.storage import get_storage
+from app.i18n import join_texts, tx
 
 DELETED_NAME = "Deleted user"
 
@@ -101,20 +102,20 @@ def deletion_blockers(db: Session, user: User) -> list[str]:
     problems = []
     kids = db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id, ParentChildLink.status == "active")).all()
     if kids:
-        problems.append("You are the parent or guardian of a child account. Delete each child's account in Family first.")
+        problems.append(tx("You are the parent or guardian of a child account. Delete each child's account in Family first."))
     upcoming_paid = db.scalar(select(Booking.id).where(Booking.student_user_id == user.id, Booking.status == "accepted",
                                                        Booking.payment_status == "paid", Booking.start_at > utcnow()).limit(1))
     if upcoming_paid:
-        problems.append("You have a paid lesson coming up. Cancel it first (it is refunded if you cancel at least 24 hours before).")
+        problems.append(tx("You have a paid lesson coming up. Cancel it first (it is refunded if you cancel at least 24 hours before)."))
     tutor = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user.id))
     if tutor is not None:
         if db.scalar(select(Booking.id).where(Booking.tutor_profile_id == tutor.id, Booking.status.in_(("requested", "accepted")), Booking.start_at > utcnow()).limit(1)):
-            problems.append("You have lessons with students coming up. Decline or cancel them first.")
+            problems.append(tx("You have lessons with students coming up. Decline or cancel them first."))
         e = earnings(db, tutor.id)
         if e.pending_cents or e.available_cents or e.requested_cents:
-            problems.append("You still have tutor earnings. Request your payout and wait until it is paid, or contact support.")
+            problems.append(tx("You still have tutor earnings. Request your payout and wait until it is paid, or contact support."))
     if db.scalar(select(Payment.id).where(Payment.payer_user_id == user.id, Payment.status == "refund_pending").limit(1)):
-        problems.append("A refund to you is still being sent. Please wait until you receive it.")
+        problems.append(tx("A refund to you is still being sent. Please wait until you receive it."))
     return problems
 
 
@@ -185,4 +186,4 @@ def delete_account(db: Session, user: User) -> None:
 def require_no_blockers(db: Session, user: User) -> None:
     problems = deletion_blockers(db, user)
     if problems:
-        raise HTTPException(status.HTTP_409_CONFLICT, " ".join(problems))
+        raise HTTPException(status.HTTP_409_CONFLICT, join_texts(problems))

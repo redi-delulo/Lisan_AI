@@ -26,6 +26,7 @@ from app.siltigna.prompts import BY_KEY as PROMPT_BY_KEY, PROMPTS, TOPICS
 from app.services.storage import get_storage
 from app.siltigna import audio
 from app.siltigna.service import build_search_text, normalize, published, search
+from app.i18n import message_of, say, tx
 
 router = APIRouter(prefix="/siltigna", tags=["siltigna"])
 
@@ -225,7 +226,7 @@ def suggest(body: SuggestionIn, ctx: AuthContext = Depends(require_permission("c
                            prompt_key=prompt.key if prompt else None, topic=prompt.topic if prompt else None)
     db.add(s)
     db.commit()
-    return {"id": s.id, "message": "Thank you! A reviewer will check your suggestion."}
+    return {"id": s.id, "message": say("Thank you! A reviewer will check your suggestion.")}
 
 
 # --- Reviewers ------------------------------------------------------------------------------
@@ -320,7 +321,7 @@ _NEXT = {"approve": "approved", "reject": "rejected", "needs_changes": "needs_ch
 def apply_review(db: Session, e: SiltignaEntry, reviewer_id: str, action: str, edits: dict[str, str | None], comment: str) -> None:
     bad = set(edits) - set(EDITABLE)
     if bad:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"These fields cannot be edited: {', '.join(sorted(bad))}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("These fields cannot be edited: {fields}", fields=", ".join(sorted(bad))))
     if edits.get("topic") and edits["topic"] not in TOPICS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown topic.")
     changes: dict[str, list] = {}
@@ -521,7 +522,7 @@ async def record_audio(entry_id: str, file: UploadFile = File(...), ctx: AuthCon
     try:
         mp3 = audio.to_mp3(data)
     except audio.AudioError as err:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(err)) from None
     storage = get_storage()
     old = e.audio_key
     e.audio_key, e.audio_by, e.audio_at = storage.save(mp3, ".mp3"), ctx.user.id, utcnow()

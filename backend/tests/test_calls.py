@@ -79,7 +79,7 @@ def test_student_and_tutor_get_their_own_pass(call_server):
     claims = calls.read_token(out["token"], SECRET)
     assert claims["iss"] == "APIlisan" and claims["sub"].startswith("student:")
     assert claims["video"] == {"room": f"lisan-lesson-{bid}", "roomJoin": True, "canPublish": True, "canSubscribe": True,
-                               "canPublishData": False, "canUpdateOwnMetadata": False}
+                               "canPublishData": True, "canUpdateOwnMetadata": False}
     assert "roomAdmin" not in claims["video"] and "roomRecord" not in claims["video"]  # never recorded, no admin rights
     assert json.loads(claims["metadata"]) == {"role": "student"}
     assert claims["name"] == "Selam"  # first name only inside the room
@@ -198,3 +198,74 @@ def test_settings_are_checked():
     assert any("32" in p for p in calls.config_problems(Settings(calls_url="wss://x", calls_api_key="k", calls_api_secret=SecretStr("short"))))
     assert any("main call server" in p for p in calls.config_problems(
         Settings(calls_backup_url="wss://b", calls_backup_api_key="k", calls_backup_api_secret=SecretStr(SECRET))))
+
+
+class FakeRoomApi:
+    """Stands in for the call server's room API: records each DeleteRoom call."""
+
+    def __init__(self, answer=200):
+        self.calls, self.answer = [], answer
+
+    def __call__(self, url, json, timeout, headers):
+        self.calls.append((url, json["room"], headers["Authorization"].removeprefix("Bearer ")))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        code = self.answer
+        return type("R", (), {"status_code": code, "json": lambda self: {"code": "not_found"} if code == 404 else {"code": "internal"}})()
+
+
+def test_rooms_close_on_the_call_server_after_the_lesson(call_server, monkeypatch):
+    from app.ops.close_rooms import close_finished
+    from app.ops.jobs import expected
+
+    assert "lesson_rooms" in expected()
+    with_backup(monkeypatch)
+    admin, tc, tid = live_tutor()
+    s = user("student@example.com")
+    done = confirmed_lesson(s, tid)
+    nobody = confirmed_lesson(s, tid, starts_in=timedelta(minutes=5) + timedelta(hours=2))
+    assert join(s, done).status_code == 200 and join(tc, done, backup=True).status_code == 200
+    api = FakeRoomApi()
+    with SessionLocal() as db:
+        assert close_finished(db, post=api) == 0  # still on: nothing closed
+    with SessionLocal() as db:
+        for bid in (done, nobody):
+            b = db.get(Booking, bid)
+            b.start_at, b.end_at = utcnow() - timedelta(minutes=80), utcnow() - timedelta(minutes=20)
+        db.commit()
+    with SessionLocal() as db:
+        assert close_finished(db, post=api) == 1  # only the lesson someone joined
+    urls = sorted(c[0] for c in api.calls)
+    assert urls == ["https://call.example.com/twirp/livekit.RoomService/DeleteRoom", "https://lisan.livekit.cloud/twirp/livekit.RoomService/DeleteRoom"]
+    assert {c[1] for c in api.calls} == {f"lisan-lesson-{done}"}
+    claims = calls.read_token(next(c[2] for c in api.calls if "call.example.com" in c[0]), SECRET)
+    assert claims["video"] == {"room": f"lisan-lesson-{done}", "roomCreate": True, "roomAdmin": True} and claims["exp"] - claims["nbf"] <= 320
+    with SessionLocal() as db:
+        assert db.get(Booking, done).call_room_closed_at is not None and db.get(Booking, nobody).call_room_closed_at is None
+        assert close_finished(db, post=api) == 0 and len(api.calls) == 2  # once only
+
+
+def test_room_closing_tries_again_when_the_server_does_not_answer(call_server):
+    from app.ops.close_rooms import close_finished
+
+    admin, tc, tid = live_tutor()
+    s = user("student@example.com")
+    bid = confirmed_lesson(s, tid)
+    join(s, bid)
+    with SessionLocal() as db:
+        b = db.get(Booking, bid)
+        b.start_at, b.end_at = utcnow() - timedelta(minutes=80), utcnow() - timedelta(minutes=20)
+        db.commit()
+    with SessionLocal() as db:
+        assert close_finished(db, post=FakeRoomApi(ConnectionError("down"))) == 0
+        assert close_finished(db, post=FakeRoomApi(500)) == 0
+        assert close_finished(db, post=FakeRoomApi(404)) == 1  # already gone counts as closed
+
+
+def test_room_closing_job_is_not_expected_when_calls_are_off():
+    from app.ops.close_rooms import close_finished
+    from app.ops.jobs import expected
+
+    assert "lesson_rooms" not in expected()
+    with SessionLocal() as db:
+        assert close_finished(db, post=FakeRoomApi()) == 0

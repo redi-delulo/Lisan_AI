@@ -23,6 +23,7 @@ from app.models.user import User
 from app.payments.providers import Payer, PaymentProvider, PaymentUnavailable
 from app.rbac.deps import AuthContext, current_auth, require_permission
 from app.services import audit, family
+from app.i18n import tx
 
 router = APIRouter(tags=["membership"])
 
@@ -115,8 +116,8 @@ def buy(body: BuyIn, request: Request, ctx: AuthContext = Depends(current_auth),
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email first.")
     current = active_subscription(db, beneficiary.id)
     if current is not None and current.plan_key != plan.key:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"The {current.plan_name} plan is active until {as_utc(current.ends_at):%Y-%m-%d}. "
-                            "You can renew it now, or choose a different plan after it ends.")  # type: ignore[arg-type]
+        raise HTTPException(status.HTTP_409_CONFLICT, tx("The {plan} plan is active until {date}. You can renew it now, or choose a different plan after it ends.",
+                               plan=current.plan_name, date=f"{as_utc(current.ends_at):%Y-%m-%d}"))  # type: ignore[arg-type]
     if provider is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Online payment is not set up yet. Please try again later.")
     if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):

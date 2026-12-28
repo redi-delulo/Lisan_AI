@@ -26,6 +26,7 @@ from app.models.school import Chapter, DocumentChunk, Grade, GradeSubject, Subje
 from app.rbac.deps import AuthContext, current_auth, require_permission
 from app.school.service import label_for, licence_ok, page_label
 from app.services import audit
+from app.i18n import message_of
 
 router = APIRouter(prefix="/content", tags=["exam-content"])
 
@@ -125,7 +126,7 @@ def create_question(body: QuestionIn, ctx: AuthContext = Depends(require_permiss
     try:
         options, answer = validate_question(body.kind, body.options, body.answer)
     except InvalidQuestion as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(e)) from None
     q = Question(grade_subject_id=body.grade_subject_id, chapter_id=body.chapter_id, kind=body.kind, language=body.language, stem=body.stem,
                  options=options, answer=answer, explanation=body.explanation, difficulty=body.difficulty, created_by=ctx.user.id)
     db.add(q)
@@ -156,7 +157,7 @@ def edit_question(question_id: str, body: QuestionIn, ctx: AuthContext = Depends
     try:
         options, answer = validate_question(body.kind, body.options, body.answer)
     except InvalidQuestion as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(e)) from None
     q.grade_subject_id, q.chapter_id, q.kind, q.language, q.stem = body.grade_subject_id, body.chapter_id, body.kind, body.language, body.stem
     q.options, q.answer, q.explanation, q.difficulty = options, answer, body.explanation, body.difficulty
     q.review_status, q.reviewed_by = "draft", None  # any change needs a fresh review

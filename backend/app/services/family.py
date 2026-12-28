@@ -18,6 +18,7 @@ from app.models.base import utcnow
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.user import User
 from app.services.ai_quota import ai_uses_since
+from app.i18n import tx
 
 
 def age_on(dob: date, today: date) -> int:
@@ -99,7 +100,7 @@ def child_ai_access(db: Session, user: User, *, sending: bool) -> ChildAccess:
         return ChildAccess(False, "Your parent or guardian has turned off the AI tutor for now.")
     local = _local_now(user)
     if not within_hours(local.strftime("%H:%M"), controls.allowed_start, controls.allowed_end):
-        return ChildAccess(False, f"The AI tutor is open from {controls.allowed_start} to {controls.allowed_end}. Please come back then.")
+        return ChildAccess(False, tx("The AI tutor is open from {start} to {end}. Please come back then.", start=controls.allowed_start, end=controls.allowed_end))
     if sending:
         # Midnight in the child's time zone, converted to UTC for the query.
         day_start_local = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)

@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.models.base import as_utc, utcnow
 from app.models.membership import Plan, Subscription
 from app.services.ai_quota import ai_uses_since
+from app.i18n import tx
 
 FALLBACK_FREE_LIMIT = 20  # used only if the plans table is empty
 
@@ -45,7 +46,7 @@ def enforce_plan_quota(db: Session, user_id: str) -> None:
     limit, name = daily_limit(db, user_id)
     if used_today(db, user_id) >= limit:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
-                            f"You have used today's {limit} AI messages on the {name} plan. Come back tomorrow, or see Pricing for a plan with more.")
+                            tx("You have used today's {n} AI messages on the {plan} plan. Come back tomorrow, or see Pricing for a plan with more.", n=limit, plan=name))
 
 
 def activate(db: Session, sub: Subscription) -> None:

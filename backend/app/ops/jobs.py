@@ -24,6 +24,13 @@ KEEP = 200
 EXPECTED = {"reminders": timedelta(hours=2), "weekly": timedelta(days=8)}
 
 
+def expected() -> dict[str, timedelta]:
+    """The jobs that should be running. Closing lesson rooms only matters when video lessons are on."""
+    from app.services import calls
+
+    return EXPECTED | ({"lesson_rooms": timedelta(minutes=30)} if calls.available() else {})
+
+
 @contextmanager
 def track(name: str, session_factory=SessionLocal) -> Iterator[JobRun]:
     with session_factory() as db:
@@ -50,7 +57,7 @@ def job_status(db: Session, now=None) -> list[dict]:
     """For each job: last run, last success, and whether it is late or failing."""
     now = now or utcnow()
     out = []
-    for name, every in EXPECTED.items():
+    for name, every in expected().items():
         last = db.scalar(select(JobRun).where(JobRun.name == name).order_by(JobRun.started_at.desc()).limit(1))
         good = db.scalar(select(JobRun).where(JobRun.name == name, JobRun.ok.is_(True)).order_by(JobRun.started_at.desc()).limit(1))
         last_ok = as_utc(good.finished_at or good.started_at) if good else None

@@ -10,6 +10,7 @@ import '../ui.dart';
 import 'notices.dart';
 import 'family_week.dart';
 import 'progress.dart';
+import 'teaching.dart';
 import 'tutors.dart';
 
 /// Public website, used for things the app leaves to the web (plans checkout, teaching, admin).
@@ -64,6 +65,7 @@ class ProfileScreen extends StatelessWidget {
         link(Icons.notifications_none, tr('Notices'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()))),
         if (s.can('bookings:create')) link(Icons.event, tr('My lessons'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen()))),
         if (s.can('family:manage')) link(Icons.family_restroom, tr('Family'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()))),
+        if (s.can('tutor:teach')) link(Icons.co_present, tr('Teaching'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeachingScreen()))),
         if (s.can('tutor:apply') || s.can('tutor:teach')) link(Icons.school, tr('Teach on Lisan (website)'), () => web('/teach')),
         link(Icons.help_outline, tr('Help Center (website)'), () => web('/help')),
         link(Icons.privacy_tip_outlined, tr('Privacy policy'), () => web('/privacy')),

@@ -29,6 +29,7 @@ from app.models.rbac import Role, UserRole
 from app.models.user import Profile, User, UserSession
 from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
 from app.services import audit, family, photos
+from app.i18n import say
 
 router = APIRouter(prefix="/family", tags=["family"])
 
@@ -337,7 +338,7 @@ def resend_guardian_invite(body: GuardianInviteIn, request: Request, ctx: AuthCo
     send_guardian_invite(db, user, body.guardian_email)
     audit.record(db, "family.guardian_invite_sent", actor_user_id=user.id, target_type="user", target_id=user.id, request=request)
     db.commit()
-    return {"message": "We sent the invitation. Ask your parent or guardian to check their email."}
+    return {"message": say("We sent the invitation. Ask your parent or guardian to check their email.")}
 
 
 # --- This week (parents' weekly report in the app) ---------------------------------------------------

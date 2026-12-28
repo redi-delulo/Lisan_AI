@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Participant, RemoteTrack, Room, Track } from "livekit-client"
-import { ArrowLeft, Loader2, LogOut, Mic, MicOff, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
+import { ArrowLeft, Loader2, LogOut, MessageSquare, Mic, MicOff, Send, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
 
 import { Card, ErrorState, LoadingState } from "@/components/shell"
 import { useT } from "@/components/i18n-provider"
@@ -17,6 +17,13 @@ import { api, ApiError, Booking, CallInfo } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 type Phase = "ready" | "joining" | "in" | "reconnecting" | "left" | "ended"
+type ChatLine = { id: number; name: string; role: string; text: string; mine: boolean }
+
+const CHAT_TOPIC = "lisan-chat"
+const CHAT_MAX = 500
+// In lessons with a student under 18, contact details stay inside Lisan: no links, emails or phone numbers.
+const CONTACT = /(https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+|\b)\d[\d\s().-]{6,}\d)/i
+export function blockedForChild(text: string): boolean { return CONTACT.test(text) }
 type Tile = { id: string; name: string; role: string; local: boolean; video: Track | null; micOn: boolean; camOn: boolean; speaking: boolean }
 
 const ROLE_LABEL: Record<string, string> = { tutor: "Tutor", student: "Student", guardian: "Parent" }
@@ -62,6 +69,10 @@ export function LessonScreen() {
   const [micWanted, setMicWanted] = useState(true)
   const [tiles, setTiles] = useState<Tile[]>([])
   const [info, setInfo] = useState<CallInfo | null>(null)
+  const [chat, setChat] = useState<ChatLine[]>([])
+  const [draft, setDraft] = useState("")
+  const [chatNote, setChatNote] = useState<string | null>(null)
+  const chatId = useRef(0)
   const roomRef = useRef<Room | null>(null)
   const audioRef = useRef<HTMLDivElement>(null)
 
@@ -101,6 +112,7 @@ export function LessonScreen() {
     if (room) await room.disconnect().catch(() => {})
     if (audioRef.current) audioRef.current.innerHTML = ""
     setTiles([])
+    setChat([])
     setPhase(why)
   }, [])
 
@@ -135,6 +147,13 @@ export function LessonScreen() {
       .on(lk.RoomEvent.LocalTrackPublished, refresh)
       .on(lk.RoomEvent.LocalTrackUnpublished, refresh)
       .on(lk.RoomEvent.ActiveSpeakersChanged, refresh)
+      .on(lk.RoomEvent.DataReceived, (payload: Uint8Array, from?: Participant, _kind?: unknown, topic?: string) => {
+        if (topic !== CHAT_TOPIC || !from) return
+        try {
+          const text = String((JSON.parse(new TextDecoder().decode(payload)) as { text?: unknown }).text ?? "").slice(0, CHAT_MAX).trim()
+          if (text) setChat((c) => [...c.slice(-99), { id: ++chatId.current, name: from.name || "", role: from.identity.split(":")[0], text, mine: false }])
+        } catch { /* not a chat message */ }
+      })
       .on(lk.RoomEvent.Reconnecting, () => setPhase("reconnecting"))
       .on(lk.RoomEvent.Reconnected, () => { setPhase("in"); refresh() })
       .on(lk.RoomEvent.Disconnected, () => { if (roomRef.current === room) { roomRef.current = null; setTiles([]); setPhase("left") } })
@@ -183,6 +202,24 @@ export function LessonScreen() {
     setNote(null)
     setError("We couldn't connect to the video lesson. Check your internet connection and try again.")
     setPhase("ready")
+  }
+
+  async function sendChat() {
+    const room = roomRef.current
+    const text = draft.trim().slice(0, CHAT_MAX)
+    if (!room || !text) return
+    if (booking?.student_is_minor && blockedForChild(text)) {
+      setChatNote("Links, phone numbers and email addresses can't be sent in lessons with students under 18.")
+      return
+    }
+    try {
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ text })), { reliable: true, topic: CHAT_TOPIC })
+      setChat((c) => [...c.slice(-99), { id: ++chatId.current, name: room.localParticipant.name || "", role: booking?.role || "", text, mine: true }])
+      setDraft("")
+      setChatNote(null)
+    } catch {
+      setChatNote("The message was not sent. Check your connection and try again.")
+    }
   }
 
   async function toggle(kind: "mic" | "cam") {
@@ -238,6 +275,23 @@ export function LessonScreen() {
             </button>
             <button type="button" onClick={() => void leave()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--error)] px-5 py-2 font-black text-white"><LogOut className="h-5 w-5" /> {t("Leave")}</button>
           </div>
+          <Card className="space-y-3 p-4">
+            <h2 className="flex items-center gap-2 font-black text-[var(--navy)]"><MessageSquare className="h-5 w-5" /> {t("Chat")}</h2>
+            <ol className="max-h-56 space-y-2 overflow-y-auto" aria-live="polite" aria-label={t("Chat messages")}>
+              {chat.length === 0 && <li className="text-sm font-semibold text-[var(--text-secondary)]">{t("Messages are seen by everyone in the room and are not saved.")}</li>}
+              {chat.map((m) => (
+                <li key={m.id} className={cn("max-w-[85%] rounded-xl px-3 py-2 text-sm", m.mine ? "ms-auto bg-[var(--soft-blue)]" : "bg-gray-100")}>
+                  <span className="block text-xs font-black text-[var(--navy)]" dir="auto">{m.mine ? t("you") : m.name}{ROLE_LABEL[m.role] ? ` · ${t(ROLE_LABEL[m.role])}` : ""}</span>
+                  <span className="whitespace-pre-wrap break-words" dir="auto">{m.text}</span>
+                </li>
+              ))}
+            </ol>
+            {chatNote && <p className="text-sm font-bold text-[var(--error)]" role="alert">{t(chatNote)}</p>}
+            <form method="post" onSubmit={(e) => { e.preventDefault(); void sendChat() }} className="flex gap-2">
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={CHAT_MAX} dir="auto" aria-label={t("Write a message")} placeholder={t("Write a message")} className="h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] px-3 text-sm" />
+              <button type="submit" disabled={!draft.trim()} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-2 text-sm"><Send className="h-4 w-4 rtl:-scale-x-100" /> {t("Send")}</button>
+            </form>
+          </Card>
         </>
       ) : (
         <Card className="space-y-4 p-5">

@@ -226,8 +226,14 @@ class LessonsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('My lessons'))),
       body: Loader<List<dynamic>>(
-        // Lessons I take first, then lessons I teach (tutors), each soonest first.
-        load: () async => (await api.get('/bookings') as List<dynamic>)..sort((a, b) => a['role'] == b['role'] ? (a['start_at'] as String).compareTo(b['start_at'] as String) : (a['role'] == 'student' ? -1 : 1)),
+        // Lessons I take. Tutors see the lessons they teach in Profile → Teaching.
+        load: () async {
+          // Open lessons first, soonest first; then past ones, newest first (as on the website).
+          bool open(dynamic b) => ['pending_guardian', 'requested', 'accepted'].contains(b['status']);
+          return (await api.get('/bookings') as List<dynamic>).where((b) => b['role'] == 'student').toList()
+            ..sort((a, b) => open(a) != open(b) ? (open(a) ? -1 : 1)
+                : (open(a) ? (a['start_at'] as String).compareTo(b['start_at'] as String) : (b['start_at'] as String).compareTo(a['start_at'] as String)));
+        },
         builder: (context, list, reload) => RefreshIndicator(
           onRefresh: () async => reload(),
           child: list.isEmpty

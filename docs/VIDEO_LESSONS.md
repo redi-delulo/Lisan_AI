@@ -16,6 +16,26 @@ can still use a meeting link from the tutor (Zoom, Meet, Jitsi), as before.
 - **Nothing is recorded.** The pass gives no recording or admin rights, and the backend stores only who joined
   and when (`lesson_joins`), for the lesson record and payout questions.
 
+## Chat
+
+The room has a text chat (website and app). Messages go only to the people in the room, through the call server,
+and are **never saved**: they are gone when you leave. In lessons with a student under 18, messages with links, phone
+numbers or email addresses are not sent ("Links, phone numbers and email addresses can't be sent…"), so contact stays
+inside Lisan. A parent who joins sees the chat too.
+
+## Closing rooms
+
+A scheduled job closes each lesson's room on the call server once the room time is over, which also disconnects
+anyone still in it (for example an old copy of the page):
+
+```
+python -m app.ops.close_rooms      # every 5 minutes: */5 * * * *
+```
+
+It only touches lessons someone joined, closes each once (`bookings.call_room_closed_at`), and tries again on the next
+run if the call server doesn't answer. It uses a 5-minute admin pass made on the backend. When video lessons are on,
+Admin → System and the pre-launch check warn if the job hasn't succeeded in 30 minutes.
+
 ## How it works
 
 1. The website or app asks the backend `POST /api/v1/bookings/{id}/call`.
@@ -74,8 +94,10 @@ hence the `*`). For testing on your own computer, `ws://localhost:7880` is also 
 
 1. Book a lesson between two test accounts, accept it, and pay with a Chapa **test** key (or use a free lesson).
 2. From 10 minutes before the start, open it on a computer and on a phone, and join from both.
-3. Check: both see and hear each other; mute and camera buttons work; leaving and joining again works;
-   a parent can join their child's lesson; someone else's account can't open the link.
+3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; leaving and joining
+   again works; a parent can join their child's lesson; someone else's account can't open the link; after the
+   room closes (10 minutes after the end, plus up to 5 minutes for the job) everyone is disconnected.
+   On an iPhone, switch to another app for a minute during the lesson: the sound should keep going.
 4. Try a phone on mobile data with the camera off.
 
 ## Not tested here yet
@@ -87,7 +109,8 @@ in-room buttons, still need the check in step 4 on the real call server.**
 
 ## Limits
 
-- When the room closes, the website and app leave it, but the call server doesn't push out someone using an old,
-  still-open copy of the page. The pass can't be used to join again after the room closes.
-- The app has no background mode for calls yet: switching to another app on iPhone may pause your camera.
-- No chat, screen sharing or whiteboard in the room yet.
+- iPhone: the sound keeps going when you switch to another app (background audio); the camera pauses until you come
+  back, as iOS requires. Android: switching to another app can stop the microphone on Android 11 and newer, because the
+  "call in progress" notification (a foreground service) is not added yet. Stay in the app during the lesson.
+- No screen sharing or whiteboard in the room yet.
+- Background audio, chat and room closing were tested against stand-ins here; check them in step 4 on the real server.

@@ -88,6 +88,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     cancelled_by: Mapped[str | None] = mapped_column(String(16))  # student | tutor | guardian
     # not_required (free) | awaiting_payment | paid | refund_pending | refunded | not_refunded (late cancel)
     payment_status: Mapped[str] = mapped_column(String(20), default="not_required", server_default="not_required", nullable=False)
+    # When the video room was closed on the call server after the lesson (app/ops/close_rooms.py).
+    call_room_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LessonJoin(IdMixin, Base):

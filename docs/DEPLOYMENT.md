@@ -64,6 +64,8 @@ Chapa webhook URL: `https://<api-domain>/api/v1/payments/chapa/webhook`. See PAY
 
 Add a Railway Cron service using the backend image and variables. Schedule `0 6 * * 1`; command `python -m app.reports.weekly`. Safe to re-run (once per parent per week).
 
+Video lessons (only if they are on): a third Cron service, schedule `*/5 * * * *`, command `python -m app.ops.close_rooms`. It closes each lesson's video room on the call server when the room time is over (docs/VIDEO_LESSONS.md). Safe to re-run.
+
 Daily study reminders: a second Cron service, schedule `5 * * * *` (every hour), command `python -m app.reports.reminders`. Each learner who turned reminders on gets at most one per day, at their chosen hour in their own time zone, only on days they have not learned yet. Safe to re-run.
 
 ## ffmpeg (Siltigna pronunciation)

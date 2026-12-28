@@ -71,7 +71,7 @@ def join_token(server: CallServer, *, identity: str, name: str, room: str, expir
         "iss": server.api_key, "sub": identity, "nbf": now - 10, "exp": expires_at, "jti": uuid.uuid4().hex,
         "name": name, "metadata": json.dumps(metadata, separators=(",", ":")),
         "video": {"room": room, "roomJoin": True, "canPublish": True, "canSubscribe": True,
-                  "canPublishData": False, "canUpdateOwnMetadata": False},
+                  "canPublishData": True, "canUpdateOwnMetadata": False},  # data: the room's text chat (never stored)
     }
     header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     body = _b64(json.dumps(claims, separators=(",", ":")).encode())
@@ -101,3 +101,37 @@ def read_token(token: str, secret: str) -> dict[str, Any]:
 
 def room_name(booking_id: str) -> str:
     return f"lisan-lesson-{booking_id}"
+
+
+def admin_token(server: CallServer, room: str, now: int | None = None) -> str:
+    """A 5-minute pass for the call server's room API (to close a room). Never given to a browser or app."""
+    now = int(time.time()) if now is None else now
+    claims = {"iss": server.api_key, "sub": "lisan-server", "nbf": now - 10, "exp": now + 300, "jti": uuid.uuid4().hex,
+              "video": {"room": room, "roomCreate": True, "roomAdmin": True}}
+    header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    body = _b64(json.dumps(claims, separators=(",", ":")).encode())
+    sig = hmac.new(server.api_secret.encode(), f"{header}.{body}".encode(), hashlib.sha256).digest()
+    return f"{header}.{body}.{_b64(sig)}"
+
+
+def api_base(server: CallServer) -> str:
+    """https:// address of the server's room API, from its wss:// (or local ws://) address."""
+    return "https://" + server.url[len("wss://"):] if server.url.startswith("wss://") else "http://" + server.url.removeprefix("ws://")
+
+
+def close_room(server: CallServer, room: str, post=None) -> bool:
+    """End a room on the call server: everyone still in it is disconnected. True when the room is gone."""
+    import httpx
+
+    post = post or httpx.post
+    try:
+        r = post(f"{api_base(server)}/twirp/livekit.RoomService/DeleteRoom", json={"room": room}, timeout=10,
+                 headers={"Authorization": f"Bearer {admin_token(server, room)}"})
+    except Exception:  # noqa: BLE001  (try again on the next run)
+        return False
+    if r.status_code == 200:
+        return True
+    try:
+        return r.json().get("code") == "not_found"  # already gone (nobody left, or closed before)
+    except Exception:  # noqa: BLE001
+        return False

@@ -5,6 +5,15 @@
  */
 
 export const amM: Record<string, string> = {
+  "New requests": "አዲስ ጥያቄዎች",
+  "Upcoming lessons": "የሚመጡ ትምህርቶች",
+  "Past lessons": "ያለፉ ትምህርቶች",
+  "Back": "ተመለስ",
+  "Meeting link (optional: video lessons work without one)": "የስብሰባ ሊንክ (አማራጭ፤ የቪዲዮ ትምህርቶች ያለ ሊንክ ይሰራሉ)",
+  "Cancel this confirmed lesson? Tell the student why.": "ይህን የተረጋገጠ ትምህርት ይሰርዛሉ? ለተማሪው ምክንያቱን ይንገሩ።",
+  "Add your payout account on the website, under Lessons and then Earnings. For your safety it asks for your password again.": "የክፍያ መቀበያ ሂሳብዎን በድረ-ገጹ ላይ በ«ትምህርቶች» ከዚያም በ«ገቢ» ውስጥ ያክሉ። ለደህንነትዎ የይለፍ ቃልዎን እንደገና ይጠይቃል።",
+  "Not sent": "አልተላከም",
+  "Please enter an amount.": "እባክዎ መጠን ያስገቡ።",
   "Lisan can't use your camera or microphone. Allow them in your phone's settings, or join with them off.": "ሊሳን ካሜራዎን ወይም ማይክሮፎንዎን መጠቀም አልቻለም። በስልክዎ ቅንብሮች ውስጥ ይፍቀዱ፣ ወይም አጥፍተዋቸው ይቀላቀሉ።",
   "Lisan AI Tutor": "Lisan AI Tutor",
   "App language": "የመተግበሪያው ቋንቋ",
@@ -165,6 +174,15 @@ export const amM: Record<string, string> = {
 }
 
 export const arM: Record<string, string> = {
+  "New requests": "طلبات جديدة",
+  "Upcoming lessons": "الدروس القادمة",
+  "Past lessons": "الدروس السابقة",
+  "Back": "رجوع",
+  "Meeting link (optional: video lessons work without one)": "رابط الاجتماع (اختياري: دروس الفيديو تعمل بدونه)",
+  "Cancel this confirmed lesson? Tell the student why.": "هل تريد إلغاء هذا الدرس المؤكد؟ أخبر الطالب بالسبب.",
+  "Add your payout account on the website, under Lessons and then Earnings. For your safety it asks for your password again.": "أضف حساب استلام المدفوعات على الموقع، من «الدروس» ثم «الأرباح». لسلامتك يطلب كلمة المرور مرة أخرى.",
+  "Not sent": "لم يُرسل",
+  "Please enter an amount.": "يرجى إدخال مبلغ.",
   "Lisan can't use your camera or microphone. Allow them in your phone's settings, or join with them off.": "لا يستطيع لسان استخدام الكاميرا أو الميكروفون. اسمح بهما في إعدادات هاتفك، أو انضم وهما مغلقان.",
   "Lisan AI Tutor": "Lisan AI Tutor",
   "App language": "لغة التطبيق",

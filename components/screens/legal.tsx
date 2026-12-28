@@ -42,7 +42,7 @@ export function PrivacyScreen() {
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
         <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>
         <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
-        <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video or anything said.</li>
+        <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video, chat messages or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
 
@@ -115,6 +115,7 @@ export function TermsScreen() {
       <h2>Tutors</h2>
       <ul>
         <li>Video lessons may not be recorded, filmed or screenshotted by anyone without the agreement of everyone in the lesson (for a child, the parent or guardian). A parent or guardian may join their child’s lessons at any time.</li>
+        <li>Tutors may not share or ask for phone numbers, emails, social media or links with students under 18; in their lessons the chat does not send them. Arrange everything through Lisan.</li>
         <li>Tutors must be 18+, pass identity checks, and — to teach under-18s — provide a police clearance. Tutors are independent and responsible for their lessons.</li>
         <li>Keep all communication and payment on Lisan. Do not ask students for phone numbers, social media or payment outside Lisan. Breaking this can lead to suspension.</li>
       </ul>

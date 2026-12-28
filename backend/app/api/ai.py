@@ -19,6 +19,7 @@ from app.rbac.deps import AuthContext, optional_auth, require_permission
 from app.membership.service import enforce_plan_quota
 from app.siltigna.service import mentions_siltigna, published_count, retrieve
 from app.services.family import enforce_child_ai_access, is_minor
+from app.i18n import tx
 
 router = APIRouter(prefix="/ai", tags=["ai-tutor"])
 HISTORY_TURNS = 20
@@ -29,7 +30,7 @@ def get_selector() -> ProviderSelector:
     return DbProviderSelector()
 
 
-MINOR_NO_PROVIDER = "The AI tutor is not available yet for students under 18. We are making sure our AI services are approved for young learners."
+MINOR_NO_PROVIDER = tx("The AI tutor is not available yet for students under 18. We are making sure our AI services are approved for young learners.")
 
 
 def _verified_chat_user(ctx: AuthContext = Depends(require_permission("ai:chat"))) -> AuthContext:
@@ -122,7 +123,7 @@ def send_message(
     enforce_child_ai_access(db, ctx.user, sending=True)
     content = body.content.strip()
     if len(content) > settings.ai_max_input_chars:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Please keep messages under {settings.ai_max_input_chars} characters.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("Please keep messages under {n} characters.", n=settings.ai_max_input_chars))
 
     if not limiter.hit(f"ai:min:{ctx.user.id}", settings.ai_messages_per_minute, 60):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You are sending messages very fast. Please wait a moment.")

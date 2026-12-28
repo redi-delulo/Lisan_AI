@@ -1,6 +1,11 @@
 // Stage 11: live video lessons (lesson room, join button, Admin → System). Waiting for native-speaker review.
 
 export const am11: Record<string, string> = {
+  "Chat messages": "የውይይት መልእክቶች",
+  "Messages are seen by everyone in the room and are not saved.": "መልእክቶቹን በክፍሉ ውስጥ ያሉ ሁሉም ያዩታል፤ አይቀመጡም።",
+  "Write a message": "መልእክት ይጻፉ",
+  "Links, phone numbers and email addresses can't be sent in lessons with students under 18.": "ዕድሜያቸው ከ18 በታች ከሆኑ ተማሪዎች ጋር በሚደረጉ ትምህርቶች ሊንኮች፣ ስልክ ቁጥሮች እና ኢሜይል አድራሻዎች ሊላኩ አይችሉም።",
+  "The message was not sent. Check your connection and try again.": "መልእክቱ አልተላከም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
   "Video lessons": "የቪዲዮ ትምህርቶች",
   "Call server and backup set": "የጥሪ አገልጋይ እና ምትኬ አገልጋይ ተዘጋጅተዋል",
   "Call server set, no backup": "የጥሪ አገልጋይ ተዘጋጅቷል፤ ምትኬ አገልጋይ የለም",
@@ -45,6 +50,11 @@ export const am11: Record<string, string> = {
 }
 
 export const ar11: Record<string, string> = {
+  "Chat messages": "رسائل الدردشة",
+  "Messages are seen by everyone in the room and are not saved.": "يرى الرسائلَ كلُّ من في الغرفة، ولا تُحفظ.",
+  "Write a message": "اكتب رسالة",
+  "Links, phone numbers and email addresses can't be sent in lessons with students under 18.": "لا يمكن إرسال الروابط وأرقام الهواتف وعناوين البريد الإلكتروني في الدروس مع طلاب دون 18 عامًا.",
+  "The message was not sent. Check your connection and try again.": "لم تُرسل الرسالة. تحقّق من اتصالك وحاول مرة أخرى.",
   "Video lessons": "دروس الفيديو",
   "Call server and backup set": "تم إعداد خادم المكالمات والخادم الاحتياطي",
   "Call server set, no backup": "تم إعداد خادم المكالمات، بلا خادم احتياطي",

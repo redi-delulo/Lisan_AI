@@ -14,6 +14,7 @@ import 'package:lisan_ai/offline.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/screens/lesson_call.dart';
+import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/tutors.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
@@ -44,6 +45,7 @@ List<Map<String, dynamic>> teachHomework = [];
 bool asTeacher = false;
 /// Video lessons: which call servers the fake backend has ('none', 'main' or 'both'); a lesson opening in [lessonIn].
 String callServers = 'main';
+bool asTutor = false;
 Duration lessonIn = const Duration(minutes: 5);
 Map<String, dynamic> lesson() {
   final start = DateTime.now().toUtc().add(lessonIn);
@@ -213,7 +215,22 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           user['profile'] = <String, dynamic>{...(user['profile'] as Map), ...b};
           return json(user);
         case '/api/v1/bookings':
+          if (asTutor) {
+            return json([
+              {...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'requested', 'payment_status': 'not_required', 'student_name': 'Hana', 'subject': 'Physics', 'calls_available': false},
+              {...lesson(), 'id': 'B1', 'role': 'tutor', 'student_name': 'Sara'},
+            ]);
+          }
           return json([lesson()]);
+        case '/api/v1/bookings/R1/accept':
+          return json({...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'accepted'});
+        case '/api/v1/payments/earnings':
+          return json({'currency': 'ETB', 'platform_fee_percent': 25, 'pending_cents': 30000, 'available_cents': 120000, 'requested_cents': 0, 'paid_out_cents': 0,
+                       'min_payout_cents': 10000, 'account': {'method': 'telebirr', 'bank_name': '', 'account_name': 'Selam Ahmed', 'account_last4': '4417'},
+                       'lines': [{'booking_id': 'B0', 'subject': 'Mathematics', 'start_at': '2026-12-20T09:00:00Z', 'booking_status': 'completed', 'amount_cents': 40000, 'platform_fee_cents': 10000, 'tutor_amount_cents': 30000}],
+                       'payouts': []});
+        case '/api/v1/payments/payouts':
+          return json({'id': 'P1', 'amount_cents': (jsonDecode(req.body) as Map)['amount_cents'], 'status': 'requested'}, 201);
         case '/api/v1/bookings/B1/call':
           if (callServers == 'none') return json({'detail': 'Video lessons are not available yet. Use the meeting link from your tutor, if there is one.'}, 503);
           final backup = (jsonDecode(req.body) as Map)['backup'] == true;
@@ -941,6 +958,59 @@ void main() {
     Lang.instance.reset();
   });
 
+
+  test('every request says the app language, so server messages come back in it', () async {
+    final seen = <http.Request>[];
+    final api = Api(client: fakeBackend(seen));
+    await api.login('sara@example.com', 'right-password');
+    expect(seen.last.headers['X-Lisan-Lang'], 'en');
+    Lang.instance.code = 'am';
+    await api.get('/auth/me').catchError((_) => null);
+    expect(seen.last.headers['X-Lisan-Lang'], 'am');
+    Lang.instance.reset();
+  });
+
+  testWidgets('tutors: accept a request, see earnings and ask for a payout in the app', (tester) async {
+    final seen = <http.Request>[];
+    asTutor = true;
+    callServers = 'main';
+    lessonIn = const Duration(hours: 5);
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates, home: const TeachingScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('New requests'), findsOneWidget);
+    expect(find.text('Upcoming lessons'), findsOneWidget);
+    expect(find.textContaining('Student: Hana'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(seen.where((r) => r.url.path == '/api/v1/bookings/R1/accept'), hasLength(1));
+    // The confirmed lesson: video room button, meeting link marked optional, cancel.
+    expect(find.text('Meeting link (optional: video lessons work without one)'), findsOneWidget);
+    expect(find.text('Join video lesson'), findsOneWidget);
+
+    await tester.tap(find.text('Earnings'));
+    await tester.pumpAndSettle();
+    expect(find.text('1200 Birr'), findsOneWidget); // available
+    expect(find.text('300 Birr'), findsWidgets);    // after lessons finish, and the lesson's share
+    expect(find.textContaining('ending in 4417'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (Birr)'), '500');
+    await tester.tap(find.widgetWithText(FilledButton, 'Request payout'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/payments/payouts').body), {'amount_cents': 50000});
+    asTutor = false;
+    lessonIn = const Duration(minutes: 5);
+  });
+
+  test('lesson chat: contact details are held back in lessons with children (same rule as the website)', () {
+    for (final t in ['call me on +251 911 234 567', '0911234567', 'see https://x.com', 'www.example.org', 'mail a.b@gmail.com']) {
+      expect(blockedForChild(t), isTrue, reason: t);
+    }
+    for (final t in ['Page 12, question 3', '2 + 3 = 5', 'Read chapter 4 by 2027', 'x = 3.14159', 'ሰላም ነው']) {
+      expect(blockedForChild(t), isFalse, reason: t);
+    }
+  });
 }
 
 class FakePush implements PushClient {

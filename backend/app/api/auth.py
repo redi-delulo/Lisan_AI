@@ -42,12 +42,13 @@ from app.rbac.deps import AuthContext, current_auth, role_keys_for, session_auth
 from app.rbac.permissions import ROLES, SELF_SERVICE_ROLES, permissions_for_roles
 from app.services import audit, family, mfa, photos
 from app.services.mailer import send_email
+from app.i18n import say, tx
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 VERIFY_TTL = timedelta(hours=48)
 RESET_TTL = timedelta(hours=1)
-GENERIC_LOGIN_ERROR = "Email or password is not correct."
+GENERIC_LOGIN_ERROR = tx("Email or password is not correct.")
 
 
 def _too_many() -> HTTPException:
@@ -210,7 +211,7 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
     if minor and age < settings.min_self_signup_age:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"Children under {settings.min_self_signup_age} need a parent to create their account. Ask your parent to sign up as a parent and add you.",
+            tx("Children under {age} need a parent to create their account. Ask your parent to sign up as a parent and add you.", age=settings.min_self_signup_age),
         )
     if minor and not body.guardian_email:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Students under 18 must give a parent or guardian's email address.")
@@ -320,7 +321,7 @@ def resend_verification(ctx: AuthContext = Depends(current_auth), db: Session = 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 def forgot_password(body: EmailIn, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
     # Same answer whether or not the account exists (no account enumeration).
-    message = {"message": "If an account exists for this email, we have sent a reset link."}
+    message = {"message": say("If an account exists for this email, we have sent a reset link.")}
     email = body.email.lower()
     if not limiter.hit(f"forgot:{email}", 3, 3600) or not limiter.hit(f"forgot:ip:{audit.client_ip(request)}", 20, 3600):
         return message

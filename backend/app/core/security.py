@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+from app.i18n import tx
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -40,11 +41,11 @@ def password_needs_rehash(password_hash: str) -> bool:
 def validate_password_strength(password: str) -> str | None:
     """Return a simple, user-facing problem description, or None if acceptable."""
     if len(password) < PASSWORD_MIN_LENGTH:
-        return f"Password must be at least {PASSWORD_MIN_LENGTH} characters."
+        return tx("Password must be at least {n} characters.", n=PASSWORD_MIN_LENGTH)
     if len(password) > PASSWORD_MAX_LENGTH:
-        return f"Password must be at most {PASSWORD_MAX_LENGTH} characters."
+        return tx("Password must be at most {n} characters.", n=PASSWORD_MAX_LENGTH)
     if password.isdigit() or password.isalpha():
-        return "Use a mix of letters and numbers."
+        return tx("Use a mix of letters and numbers.")
     return None
 
 

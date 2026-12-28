@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc40 — Server messages translated, tutor tools in the app, stronger lesson rooms (2026-12-28)
+
+- **Server messages in Amharic and Arabic.** All 334 error and status messages from the server ("Please sign in.", "That time was just taken…") now arrive in the user's language, on the website and in the app. The language comes from the app's `X-Lisan-Lang` header, then the website's `lisan_lang` cookie, then the browser. Messages with values are templates (`tx("You can request up to {amount} Birr.", amount=...)`) so each language puts the value where it belongs. Translations: `backend/app/i18n/server_texts.json`. A scanner (`python -m app.i18n.extract`) and `tests/test_server_texts.py` fail if a message has no translation, a translation's values don't match, or a message is built with an f-string. Text people type stays as written. Waiting for native-speaker review, like the rest.
+- **Tutor tools in the app.** Profile → Teaching (for verified tutors): new requests with Accept and Decline (with a reason), upcoming lessons with the video room, a meeting link (optional when video lessons are on) and Cancel lesson, Mark as completed after the end; Earnings with the four balances, each paid lesson's share, payout history and Request payout. The payout account itself is still set on the website, which asks for the password again. My lessons now shows only the lessons you take.
+- **Stronger lesson rooms.**
+  - The call server closes each room when the room time is over, which also disconnects anyone still in it: new job `python -m app.ops.close_rooms`, every 5 minutes (`bookings.call_room_closed_at`, migration 0030). Admin → System warns if it stops running while video lessons are on.
+  - Text chat in the room (website and app), never saved. In lessons with a student under 18, links, phone numbers and email addresses are not sent. Terms: tutors may not share contact details with under-18s.
+  - iPhone: the sound keeps going when you switch apps during a lesson (background audio).
+- Also: CORS for the app in a browser allows PUT and the language header.
+- Tests: backend 240 (SQLite) / 242 (PostgreSQL + Redis), new: server texts (6), room closing (3); app 36/36 (new: Teaching, language header, chat filter); app in a browser 5/5 (Arabic server message, tutor accepts a request, Earnings).
+
 ## 1.0.0-rc39 — Video lessons (2026-12-28)
 
 - "Join video lesson" on confirmed, paid lessons (website: Lessons and My Family; app: My lessons and Family). Built on LiveKit: the MeliQ call server, with LiveKit Cloud as an optional backup that the website and app switch to if the main server can't be reached. Hidden until the call settings are set (docs/VIDEO_LESSONS.md).

@@ -34,7 +34,7 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 ## 3. Staging ☐
 
 1. Create the Railway project with a `staging` environment: Postgres, Redis (optional), backend (with a volume at
-   `/data`), web, and two cron services (reminders hourly, weekly report Mondays). Details: DEPLOYMENT.md.
+   `/data`), web, and cron services: reminders hourly, weekly report Mondays, and (with video lessons) closing lesson rooms every 5 minutes. Details: DEPLOYMENT.md.
 2. Set the variables, using the Chapa **test** key and a staging domain.
 3. Deploy. Create the first super admin (`python -m app.cli create-superadmin ...`) and turn on 2-step verification.
 4. Run `python -m app.ops.preflight --stage staging` until there are no FAIL lines. Decide each WARN.

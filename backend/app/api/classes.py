@@ -51,6 +51,7 @@ from app.rbac.deps import AuthContext, current_auth, require_permission
 from app.school.service import published_chapter
 from app.services import family
 from app.services.notices import iso, notify
+from app.i18n import tx
 
 router = APIRouter(prefix="/classes", tags=["classes"])
 
@@ -132,7 +133,7 @@ def create_class(body: ClassIn, ctx: AuthContext = Depends(require_permission("c
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown grade and subject.")
     count = len(db.scalars(select(Classroom.id).where(Classroom.teacher_id == ctx.user.id, Classroom.status == "active")).all())
     if count >= MAX_CLASSES:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"You can have up to {MAX_CLASSES} open classes. Please archive one first.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("You can have up to {n} open classes. Please archive one first.", n=MAX_CLASSES))
     c = Classroom(teacher_id=ctx.user.id, name=body.name.strip(), grade_subject_id=body.grade_subject_id, join_code=_new_code(db))
     db.add(c)
     db.commit()

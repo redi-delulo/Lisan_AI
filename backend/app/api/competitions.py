@@ -36,6 +36,7 @@ from app.models.family import StudentProfile
 from app.models.user import Profile
 from app.rbac.deps import AuthContext, require_permission
 from app.services import audit, family
+from app.i18n import tx
 
 router = APIRouter(tags=["competitions"])
 Category = Literal["math", "science", "english", "coding", "other"]
@@ -151,7 +152,7 @@ def _check_eligible(db: Session, ctx: AuthContext, c: Competition) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Your parent or guardian needs to approve your account first.")
     grade = db.scalar(select(StudentProfile.grade_level).where(StudentProfile.user_id == ctx.user.id))
     if grade is not None and not (c.grade_min <= grade <= c.grade_max):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"This competition is for Grades {c.grade_min}–{c.grade_max}.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tx("This competition is for Grades {low}–{high}.", low=c.grade_min, high=c.grade_max))
 
 
 # --- Learners --------------------------------------------------------------------------------

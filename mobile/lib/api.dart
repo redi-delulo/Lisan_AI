@@ -58,7 +58,8 @@ class Api {
 
   Future<dynamic> request(String method, String path, [Object? body]) async {
     if (!serverSetUp) throw ApiError(0, tr('This version of the app is not set up correctly. Please update it from the app store.'));
-    final headers = <String, String>{'Accept': 'application/json'};
+    // The server answers messages in this language (app/i18n on the server).
+    final headers = <String, String>{'Accept': 'application/json', 'X-Lisan-Lang': Lang.instance.code};
     if (body != null) headers['Content-Type'] = 'application/json';
     if (_token != null) headers['Authorization'] = 'Bearer $_token';
     final req = http.Request(method, _uri(path))..headers.addAll(headers);
@@ -102,6 +103,7 @@ class Api {
   Future<dynamic> putFile(String path, List<int> bytes, String filename) async {
     final req = http.MultipartRequest('PUT', _uri(path))
       ..headers['Accept'] = 'application/json'
+      ..headers['X-Lisan-Lang'] = Lang.instance.code
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     if (_token != null) req.headers['Authorization'] = 'Bearer $_token';
     late http.Response res;

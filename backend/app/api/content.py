@@ -25,6 +25,7 @@ from app.school.service import assign_chunks, process_version
 from app.school.uploads import UploadRejected, safe_display_name, validate_upload
 from app.services import audit
 from app.services.storage import get_storage
+from app.i18n import message_of, tx
 
 router = APIRouter(prefix="/content", tags=["content"])
 
@@ -239,7 +240,7 @@ async def upload_version(textbook_id: str, request: Request, background: Backgro
     except UploadRejected as exc:
         audit.record(db, "content.upload_rejected", actor_user_id=ctx.user.id, target_type="textbook", target_id=tb.id, request=request, details={"reason": str(exc)})
         db.commit()
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(exc)) from None
     key = get_storage().save(data, checked.suffix)
     stored = StoredFile(storage_key=key, original_name=safe_display_name(file.filename or ""), content_type=checked.content_type,
                         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), scan_status=checked.scan_status, uploaded_by=ctx.user.id)
@@ -314,7 +315,7 @@ def update_chapter(chapter_id: str, body: ChapterIn, ctx: AuthContext = Depends(
     if ch.start_page and ch.end_page and ch.end_page < ch.start_page:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The end page must be after the start page.")
     if v and v.page_count and ((ch.start_page or 0) > v.page_count or (ch.end_page or 0) > v.page_count):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"This book has {v.page_count} pages.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("This book has {n} pages.", n=v.page_count))
     if body.review_status:
         ch.reviewed_by = ctx.user.id
     db.flush()

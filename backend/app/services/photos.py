@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.models.family import ParentChildLink
 from app.models.user import User
 from app.services.storage import get_storage
+from app.i18n import message_of
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # about 7,000 × 5,700; larger is refused before decoding
@@ -61,7 +62,7 @@ def set_photo(db: Session, user: User, data: bytes) -> None:
     try:
         jpeg = process(data)
     except PhotoRejected as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(e)) from None
     storage = get_storage()
     old = user.profile.photo_key
     user.profile.photo_key = storage.save(jpeg, ".jpg")

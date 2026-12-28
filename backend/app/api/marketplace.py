@@ -38,6 +38,7 @@ from app.school.uploads import content_disposition, UploadRejected, safe_display
 from app.services import audit, calls, family
 from app.services.notices import iso, notify
 from app.services.storage import get_storage
+from app.i18n import message_of, translate, tx
 
 router = APIRouter(tags=["marketplace"])
 
@@ -187,7 +188,7 @@ async def upload_document(request: Request, kind: Literal["id_document", "qualif
     try:
         checked = validate_upload(data, allow_images=True, allow_text=False, max_mb=10)
     except UploadRejected as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message_of(e)) from None
     key = get_storage().save(data, checked.suffix)
     stored = StoredFile(storage_key=key, original_name=safe_display_name(file.filename or "document"), content_type=checked.content_type,
                         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), scan_status=checked.scan_status, uploaded_by=ctx.user.id)
@@ -387,7 +388,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     # Tutors see the student's first name only; students and guardians see the tutor's full name.
     student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
     return BookingOut(
-        id=b.id, role=role, status=b.status, status_reason=b.status_reason, start_at=as_utc(b.start_at), end_at=as_utc(b.end_at),
+        id=b.id, role=role, status=b.status, status_reason=translate(b.status_reason), start_at=as_utc(b.start_at), end_at=as_utc(b.end_at),
         duration_minutes=b.duration_minutes, subject=b.subject, note=b.note, price_amount=b.price_amount, currency=b.currency,
         payment_status=b.payment_status, can_pay=can_pay, meeting_url=b.meeting_url if lesson_on else None, tutor_id=b.tutor_profile_id,
         tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=minor,
@@ -520,7 +521,7 @@ def decline_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(
         raise HTTPException(status.HTTP_409_CONFLICT, "The lesson has already started.")
     b.status, b.status_reason, b.cancelled_by = ("declined" if b.status == "requested" else "cancelled"), body.reason, "tutor"
     if start_refund(db, b, "Cancelled by the tutor."):
-        b.status_reason = (body.reason + " A full refund is on its way.").strip()
+        b.status_reason = (body.reason + " " + tx("A full refund is on its way.")).strip()  # just the note is translated when shown
     elif b.payment_status == "awaiting_payment":
         b.payment_status = "not_required"
     db.commit()
@@ -620,8 +621,8 @@ def join_call(booking_id: str, body: CallIn, request: Request, ctx: AuthContext 
     opens, closes = call_window(b)
     now = utcnow()
     if now < opens:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The video room opens {minutes} minutes before the lesson starts.".format(
-            minutes=get_settings().calls_join_early_minutes))
+        raise HTTPException(status.HTTP_409_CONFLICT, tx("The video room opens {minutes} minutes before the lesson starts.",
+                                                                minutes=get_settings().calls_join_early_minutes))
     if now >= closes:
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson has ended, so the video room is closed.")
     if not limiter.hit(f"call:{ctx.user.id}:{b.id}", 30, 3600):
@@ -718,7 +719,7 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
     if approve and (t is None or t.status != "approved" or not t.minors_cleared):
         raise HTTPException(status.HTTP_409_CONFLICT, "This tutor can't take the lesson any more.")
     b.status = "requested" if approve else "declined"
-    b.status_reason = "" if approve else (reason or "Declined by parent or guardian.")
+    b.status_reason = "" if approve else (reason or tx("Declined by parent or guardian."))
     b.guardian_user_id, b.guardian_decided_at = parent.id, utcnow()
     if not approve:
         b.cancelled_by = "guardian"

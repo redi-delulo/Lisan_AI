@@ -28,6 +28,18 @@ Future<Room> liveKitConnect(String url, String token) async {
   return room;
 }
 
+const _chatTopic = 'lisan-chat';
+const _chatMax = 500;
+// In lessons with a student under 18, contact details stay inside Lisan: no links, emails or phone numbers.
+final _contact = RegExp(r'(https?://|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+|\b)\d[\d\s().-]{6,}\d)', caseSensitive: false);
+bool blockedForChild(String text) => _contact.hasMatch(text);
+
+class _ChatLine {
+  _ChatLine(this.name, this.role, this.text, this.mine);
+  final String name, role, text;
+  final bool mine;
+}
+
 String _noDevices() => tr('Lisan can\'t use your camera or microphone. Allow them in your phone\'s settings, or join with them off.');
 
 /// A time like "3:50 PM", in the app language (the same style as lesson times).
@@ -80,6 +92,9 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
   Room? _room;
   EventsListener<RoomEvent>? _events;
   Timer? _closeTimer, _tick;
+  final _chat = <_ChatLine>[];
+  final _draft = TextEditingController();
+  String? _chatNote;
 
   Map<String, dynamic> get b => widget.b;
 
@@ -93,6 +108,7 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
   void dispose() {
     _tick?.cancel();
     _closeTimer?.cancel();
+    _draft.dispose();
     unawaited(_events?.dispose());
     unawaited(_room?.disconnect());
     unawaited(_room?.dispose());
@@ -103,6 +119,18 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     final room = await (widget.connect ?? liveKitConnect)(pass['url'] as String, pass['token'] as String);
     _room = room;
     _events = room.createListener()
+      ..on<DataReceivedEvent>((e) {
+        if (e.topic != _chatTopic) return;
+        try {
+          final text = ((jsonDecode(utf8.decode(e.data)) as Map<String, dynamic>)['text'] as String? ?? '').trim();
+          final who = e.participant;
+          if (text.isEmpty || !mounted) return;
+          setState(() {
+            _chat.add(_ChatLine(who?.name ?? '', (who?.identity ?? e.participantIdentity).split(':').first, text.length > _chatMax ? text.substring(0, _chatMax) : text, false));
+            if (_chat.length > 100) _chat.removeAt(0);
+          });
+        } catch (_) {/* not a chat message */}
+      })
       ..on<RoomReconnectingEvent>((_) => _set(_Phase.reconnecting))
       ..on<RoomReconnectedEvent>((_) => _set(_Phase.inRoom))
       ..on<RoomDisconnectedEvent>((_) { if (_room == room && _phase != _Phase.ended) _leave(_Phase.left); })
@@ -149,11 +177,29 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     _closeTimer?.cancel();
     final room = _room;
     _room = null;
+    _chat.clear();
     await _events?.dispose();
     _events = null;
     await room?.disconnect();
     await room?.dispose();
     _set(why);
+  }
+
+  Future<void> _sendChat() async {
+    final lp = _room?.localParticipant;
+    var text = _draft.text.trim();
+    if (lp == null || text.isEmpty) return;
+    if (text.length > _chatMax) text = text.substring(0, _chatMax);
+    if (b['student_is_minor'] == true && blockedForChild(text)) {
+      setState(() => _chatNote = tr('Links, phone numbers and email addresses can\'t be sent in lessons with students under 18.'));
+      return;
+    }
+    try {
+      await lp.publishData(utf8.encode(jsonEncode({'text': text})), reliable: true, topic: _chatTopic);
+      setState(() { _chat.add(_ChatLine(lp.name, b['role'] as String? ?? '', text, true)); _draft.clear(); _chatNote = null; });
+    } catch (_) {
+      setState(() => _chatNote = tr('The message was not sent. Check your connection and try again.'));
+    }
   }
 
   Future<void> _toggle(bool mic) async {
@@ -231,6 +277,34 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
                 label: Text(room.localParticipant?.isCameraEnabled() == true ? tr('Stop camera') : tr('Start camera'))),
             FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: () => _leave(), icon: const Icon(Icons.call_end), label: Text(tr('Leave'))),
           ]),
+          const SizedBox(height: 14),
+          Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const Icon(Icons.chat_outlined, color: Brand.navy, size: 20), const SizedBox(width: 6), H(tr('Chat'), size: 15)]),
+            const SizedBox(height: 6),
+            if (_chat.isEmpty) Muted(tr('Messages are seen by everyone in the room and are not saved.'), size: 12),
+            for (final m in _chat)
+              Align(
+                alignment: m.mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  decoration: BoxDecoration(color: m.mine ? Brand.softBlue : const Color(0xFFF1F3F6), borderRadius: BorderRadius.circular(10)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${m.mine ? tr('you') : m.name}${{'tutor': ' · ${tr('Tutor')}', 'student': ' · ${tr('Student')}', 'guardian': ' · ${tr('Parent')}'}[m.role] ?? ''}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Brand.navy)),
+                    Text(m.text),
+                  ]),
+                ),
+              ),
+            if (_chatNote != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_chatNote!, style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700, fontSize: 12))),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: TextField(controller: _draft, maxLength: _chatMax, minLines: 1, maxLines: 3, onSubmitted: (_) => _sendChat(),
+                  decoration: InputDecoration(hintText: tr('Write a message'), counterText: '', border: const OutlineInputBorder(), isDense: true))),
+              const SizedBox(width: 6),
+              IconButton.filled(onPressed: _sendChat, tooltip: tr('Send'), icon: const Icon(Icons.send)),
+            ]),
+          ])),
         ] else Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (_phase == _Phase.ended) Padding(padding: const EdgeInsets.only(bottom: 8), child: H(tr('The lesson time is over. The video room is closed.'), size: 14)),
           if (_phase == _Phase.left) Padding(padding: const EdgeInsets.only(bottom: 8), child: H(tr('You left the lesson. You can join again until the lesson ends.'), size: 14)),
