@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     # --- General -----------------------------------------------------------
     environment: Literal["development", "test", "production"] = "development"
+    # Which deployment this is, for the pre-launch check and Admin → System (staging must use Chapa test keys).
+    deployment_stage: Literal["staging", "production"] = "production"
     app_name: str = "Lisan AI Tutor API"
     # Public URL of the web app, used to build links in emails.
     web_base_url: str = "http://localhost:3000"

@@ -41,6 +41,7 @@ PERMISSIONS: dict[str, str] = {
     "roles:assign": "Grant or revoke non-administrative roles",
     "roles:assign_admin": "Grant or revoke administrative roles",
     "audit:read": "Read audit logs",
+    "system:read": "See system status: settings checks and background jobs (no secrets)",
     "reports:read": "See platform statistics (overview dashboard)",
     "moderation:manage": "Review user reports and hide unsafe content",
     # AI administration
@@ -101,7 +102,7 @@ ROLES: dict[str, RoleDef] = {
     "platform_admin": RoleDef(
         "Platform Administrator", "Operates the platform",
         _BASE_ACCOUNT | {
-            "users:read", "users:update", "roles:assign", "audit:read",
+            "users:read", "users:update", "roles:assign", "audit:read", "system:read",
             "ai_providers:read", "ai_providers:manage",
             "content:create", "content:review", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage", "competitions:manage",
         },
@@ -115,7 +116,7 @@ SELF_SERVICE_ROLES: frozenset[str] = frozenset({"student", "parent"})
 
 # Permissions that need 2-step verification when REQUIRE_STAFF_MFA is on (master prompt §5.10).
 STAFF_PERMISSIONS: frozenset[str] = frozenset({
-    "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read",
+    "users:read", "users:update", "roles:assign", "roles:assign_admin", "audit:read", "system:read",
     "ai_providers:read", "ai_providers:manage", "content:publish", "content:license", "curriculum:manage", "tutors:verify", "plans:manage", "reports:read", "moderation:manage",
     "competitions:manage", "finance:read", "finance:manage", "support:read_accounts",
 })

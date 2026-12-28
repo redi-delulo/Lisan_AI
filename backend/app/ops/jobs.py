@@ -63,5 +63,6 @@ def job_status(db: Session, now=None) -> list[dict]:
         else:
             state = "ok"
         out.append({"name": name, "state": state, "last_run": as_utc(last.started_at).isoformat() if last else None,
-                    "last_success": last_ok.isoformat() if last_ok else None, "sent": good.count if good else None})
+                    "last_success": last_ok.isoformat() if last_ok else None, "sent": good.count if good else None,
+                    "error": last.error if last else None})
     return out

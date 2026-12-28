@@ -40,6 +40,7 @@ Only a Super Administrator (`roles:assign_admin`) can grant or remove administra
 | `roles:assign` 🔐 — Grant or revoke non-administrative roles |  |  |  |  |  |  |  |  |  |  | ✅ | ✅ |
 | `roles:assign_admin` 🔐 — Grant or revoke administrative roles |  |  |  |  |  |  |  |  |  |  |  | ✅ |
 | `audit:read` 🔐 — Read audit logs |  |  |  |  |  |  |  |  |  |  | ✅ | ✅ |
+| `system:read` 🔐 — See system status: settings checks and background jobs (no secrets) |  |  |  |  |  |  |  |  |  |  | ✅ | ✅ |
 | `ai_providers:read` 🔐 — View AI provider configuration and usage |  |  |  |  |  |  |  |  |  |  | ✅ | ✅ |
 | `ai_providers:manage` 🔐 — Change AI provider configuration |  |  |  |  |  |  |  |  |  |  | ✅ | ✅ |
 | `content:create` — Create educational content |  |  |  |  |  | ✅ |  |  |  |  | ✅ | ✅ |

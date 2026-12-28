@@ -179,3 +179,44 @@ def test_backup_and_restore_drill(tmp_path):
         with admin.connect() as conn:
             conn.execute(text("DROP DATABASE IF EXISTS lisan_restore_test"))
         admin.dispose()
+
+
+def test_admin_system_shows_the_checks_and_jobs_to_platform_admins_only():
+    from tests.test_school import user
+    from tests.test_siltigna import staff
+
+    student = user("nosystem@example.com")
+    assert student.get("/api/v1/admin/system").status_code == 403
+    finance = staff("money@example.com", "finance_admin")
+    assert finance.get("/api/v1/admin/system").status_code == 403
+    with jobs.track("reminders") as run:
+        run.count = 2
+    admin = staff("ops@example.com", "platform_admin")
+    r = admin.get("/api/v1/admin/system")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["stage"] == "production" and body["database_version"] == body["code_version"]
+    levels_in_order = [c["level"] for c in body["checks"]]
+    assert levels_in_order == sorted(levels_in_order, key=["FAIL", "WARN", "PASS"].index)  # problems first
+    env = next(c for c in body["checks"] if c["name"] == "Environment")
+    assert env == {"level": "FAIL", "name": "Environment", "text": "ENVIRONMENT is {value}; staging and production must use ENVIRONMENT=production", "params": {"value": "test"}}
+    assert {j["name"]: j["state"] for j in body["jobs"]} == {"reminders": "ok", "weekly": "never ran"}
+    assert sum(body["summary"].values()) == len(body["checks"])
+    from app.core.config import get_settings
+
+    assert get_settings().secret_key.get_secret_value() not in r.text
+
+
+def test_website_translates_every_system_check_text():
+    """Every name and text template in preflight.py is listed in components/screens/admin-system.tsx (SYSTEM_TEXTS)."""
+    import re
+
+    src = (BACKEND / "app/ops/preflight.py").read_text()
+    templates = set(re.findall(r'_c\((?:PASS|WARN|FAIL), (?:"[^"]*"|name), "([^"]+)"', src))
+    templates |= set(re.findall(r'_c\((?:PASS|WARN|FAIL), "([^"]+)"', src))
+    templates |= set(re.findall(r'"(Chapa (?:test|live) key set)"', src))
+    templates |= set(preflight.JOB_NAMES.values())
+    web = (BACKEND.parent / "components/screens/admin-system.tsx").read_text()
+    block = web[web.index("SYSTEM_TEXTS"):web.index("]", web.index("SYSTEM_TEXTS"))]
+    listed = {json_str for json_str in re.findall(r'"((?:[^"\\]|\\.)*)"', block)}
+    assert templates - listed == set(), f"add to SYSTEM_TEXTS: {sorted(templates - listed)}"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc32 — Admin system status page (2026-12-27)
+
+- Admin → System (new tab, permission `system:read` for platform admins and super admins): the pre-launch check on the live server, problems first, each marked with an icon and a word (To fix / Warning / Fine), the database and code versions, and a table of background jobs (state, last run, last success, how many were sent). "Check again" re-runs it. In English, Amharic and Arabic.
+- The pre-launch check's names and texts are now fixed templates with values (like notices), so they can be translated; a test checks the website lists every one. `DEPLOYMENT_STAGE` (staging | production) sets which rules apply; `--stage` still overrides on the command line.
+- When the database is behind the code, the check stops after saying so instead of failing on missing tables.
+- Migration 0027 adds the permission. Tests: backend 218 (SQLite) / 220 (PostgreSQL + Redis); browser test 9/9 (no accessibility problems, Amharic, refused for other users).
+
 ## 1.0.0-rc31 — Parent week on the website (2026-12-27)
 
 - The website's My Family page now opens with "This week", like the app: per child, a chart of things done each day (with a table view and keyboard read-out), streak, days active, AI tutor messages, practice sets and quizzes finished with the change from last week (read out in words for screen readers), average quiz score, a subject that needs practice, class homework and lesson approvals waiting. Allowing a class request updates it at once.

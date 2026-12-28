@@ -224,6 +224,12 @@ export interface MyClasses {
   classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[] }>
   waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
 }
+export interface SystemCheck { level: "FAIL" | "WARN" | "PASS"; name: string; text: string; params: Record<string, string> }
+export interface SystemStatus {
+  stage: "staging" | "production"; checked_at: string; database_version: string | null; code_version: string
+  summary: Record<"FAIL" | "WARN" | "PASS", number>; checks: SystemCheck[]
+  jobs: { name: string; state: string; last_run: string | null; last_success: string | null; sent: number | null; error: string | null }[]
+}
 export interface WeekNumbers { days_active: number; ai_messages: number; practice_sets: number; exams_finished: number; exam_average_percent: number | null; lessons_completed: number }
 export interface FamilyWeekChild {
   id: string; name: string; period_start: string; period_end: string
@@ -620,6 +626,7 @@ export const api = {
   reportContent: (body: { target_type: ModReport["target_type"]; target_id: string; reason: ReportReason; details: string }) => request<{ id: string; status: string }>("POST", "/moderation/reports", body),
   moderationReports: (status: "open" | "resolved" | "dismissed") => request<ModReport[]>("GET", `/admin/moderation/reports?status=${status}`),
   resolveReport: (id: string, body: { decision: "resolved" | "dismissed"; note: string; hide_review: boolean }) => request<ModReport>("POST", `/admin/moderation/reports/${encodeURIComponent(id)}/resolve`, body),
+  adminSystem: () => request<SystemStatus>("GET", "/admin/system"),
   adminOverview: (days: 7 | 30 | 90) => request<Overview>("GET", `/admin/overview?days=${days}`),
 
   // Your data

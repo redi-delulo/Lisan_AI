@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
 import { ModerationPanel, OverviewPanel } from "@/components/screens/admin-console"
+import { SystemPanel } from "@/components/screens/admin-system"
 import { CompetitionsAdminPanel } from "@/components/screens/competitions"
 import { DELETE_EXPLAIN, DeleteAccountDialog } from "@/components/delete-account"
 import { useAuth } from "@/components/auth-provider"
@@ -133,7 +134,7 @@ export function ProfileScreen() {
         <Link href="/help" className="btn-secondary flex items-center justify-center gap-2"><CircleHelp className="h-5 w-5" /> {t("Student Help Center")}</Link>
         <Link href="/change-password" className="btn-secondary flex items-center justify-center gap-2"><KeyRound className="h-5 w-5" /> {t("Change password")}</Link>
         <Link href="/progress" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("My progress report")}</Link>
-        {["users:read", "moderation:manage", "reports:read"].some((p) => user.permissions.includes(p)) && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Admin portal")}</Link>}
+        {["users:read", "moderation:manage", "reports:read", "system:read"].some((p) => user.permissions.includes(p)) && <Link href="/admin" className="btn-secondary flex items-center justify-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Admin portal")}</Link>}
         <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 text-[var(--error)]"><LogOut className="h-5 w-5" /> {t("Sign out")}</button>
       </Card>
     </div>
@@ -145,8 +146,8 @@ const ASSIGNABLE_ROLES = ["student", "parent", "teacher", "school_teacher", "con
 export function AdminScreen() {
   const t = useT()
   const { can } = useAuth()
-  const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage" | "competitions">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : can("competitions:manage") ? "competitions" : "audit")
-  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read") && !can("competitions:manage")) {
+  const [tab, setTab] = useState<"overview" | "moderation" | "users" | "audit" | "ai" | "usage" | "competitions" | "system">(can("reports:read") ? "overview" : can("moderation:manage") ? "moderation" : can("users:read") ? "users" : can("ai_providers:read") ? "ai" : can("competitions:manage") ? "competitions" : can("system:read") ? "system" : "audit")
+  if (!can("users:read") && !can("audit:read") && !can("ai_providers:read") && !can("moderation:manage") && !can("reports:read") && !can("competitions:manage") && !can("system:read")) {
     return <EmptyState title={t("No access")} text="You do not have permission to open the admin portal." />
   }
   return (
@@ -159,6 +160,7 @@ export function AdminScreen() {
         {can("ai_providers:read") && <TabButton on={tab === "ai"} onClick={() => setTab("ai")}>{t("AI providers")}</TabButton>}
         {can("ai_providers:read") && <TabButton on={tab === "usage"} onClick={() => setTab("usage")}>{t("AI usage")}</TabButton>}
         {can("competitions:manage") && <TabButton on={tab === "competitions"} onClick={() => setTab("competitions")}>{t("Competitions")}</TabButton>}
+        {can("system:read") && <TabButton on={tab === "system"} onClick={() => setTab("system")}>{t("System")}</TabButton>}
         {can("audit:read") && <TabButton on={tab === "audit"} onClick={() => setTab("audit")}>{t("Audit log")}</TabButton>}
       </div>
       {tab === "overview" && can("reports:read") && <OverviewPanel />}
@@ -168,6 +170,7 @@ export function AdminScreen() {
       {tab === "usage" && <AIUsagePanel />}
       {tab === "audit" && can("audit:read") && <AuditPanel />}
       {tab === "competitions" && can("competitions:manage") && <CompetitionsAdminPanel />}
+      {tab === "system" && can("system:read") && <SystemPanel />}
     </div>
   )
 }

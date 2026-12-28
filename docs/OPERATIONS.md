@@ -33,6 +33,10 @@ version, a super admin with 2-step verification, AI providers (adults and under-
 FAIL lines must be fixed; WARN lines are decisions or features not set up yet. It changes nothing and prints no secrets.
 Run it before launch, after changing variables, and after any big release.
 
+The same list is in the website at **Admin → System** for platform admins and super admins (permission
+`system:read`), in English, Amharic and Arabic, with the background jobs' last runs. Set `DEPLOYMENT_STAGE=staging`
+on staging so the page checks the staging rules (the default is `production`).
+
 ## 3. Monitoring
 
 **Health checks**
@@ -64,7 +68,7 @@ Set Railway alerts or log alerts on the first two if your plan has them.
 (`job_runs` table). The pre-launch check shows "late" or "last run failed" when a job stopped. A failing job also
 exits with an error, so the cron service shows it red.
 
-**Weekly look (10 minutes):** Admin dashboard (sign-ups, AI use and cost, payments), Finance (payouts to send,
+**Weekly look (10 minutes):** Admin → System, Admin dashboard (sign-ups, AI use and cost, payments), Finance (payouts to send,
 refunds to send), Siltigna review queue, the pre-launch check.
 
 ## 4. Backups
