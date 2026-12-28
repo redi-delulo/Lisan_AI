@@ -2,6 +2,8 @@
     <!-- Needed in release builds to reach the Lisan API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Android 13+: needed to show study reminders and notices (asked only when the user turns them on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Lisan AI Tutor"
         android:name="${applicationName}"

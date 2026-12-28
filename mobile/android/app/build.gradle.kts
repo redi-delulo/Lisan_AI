@@ -49,6 +49,10 @@ android {
     buildTypes {
         release {
             // Codemagic writes android/key.properties + upload.jks. Without them (local runs) the debug key is used.
+            if (!keystorePropertiesFile.exists() && System.getenv("CI") != null) {
+                // On Codemagic a missing key would make a debug-signed file that Google Play rejects. Stop instead.
+                throw GradleException("android/key.properties is missing: add the lisan_android_signing group in Codemagic.")
+            }
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
