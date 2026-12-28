@@ -94,6 +94,15 @@ class _ClassesScreenState extends State<ClassesScreen> {
                     const SizedBox(height: 8),
                     if ((c['homework'] as List).isEmpty) const Muted('No homework yet.', size: 13),
                     for (final h in (c['homework'] as List).cast<Map>()) _HomeworkRow(h),
+                    const SizedBox(height: 8),
+                    ShareWeekTile(
+                      membershipId: c['membership_id'] as String,
+                      on: c['shares_week'] == true,
+                      canStart: c['can_share'] == true,
+                      teacher: c['teacher'] as String,
+                      help: c['can_share'] == true ? null : 'Your parent or guardian can turn this on.',
+                      onChanged: reload,
+                    ),
                   ])),
                 ),
             ]);
@@ -135,6 +144,68 @@ class _HomeworkRow extends StatelessWidget {
         else
           Text(tr('Not yet'), style: const TextStyle(color: Brand.textSecondary, fontWeight: FontWeight.w700)),
       ]),
+    );
+  }
+}
+
+/// Share this week's numbers (days studied, practice in the class's subject) with the teacher, or stop.
+/// Students (a child can only stop) and guardians (Family → This week).
+class ShareWeekTile extends StatefulWidget {
+  const ShareWeekTile({super.key, required this.membershipId, required this.on, required this.canStart, this.canStop = true, required this.teacher, this.child, this.help, required this.onChanged});
+  final String membershipId;
+  final bool on;
+  final bool canStart; // a child can stop sharing, but only a guardian can start it
+  final bool canStop;
+  final String teacher;
+  final String? child;
+  final String? help;
+  final VoidCallback onChanged;
+  @override
+  State<ShareWeekTile> createState() => _ShareWeekTileState();
+}
+
+class _ShareWeekTileState extends State<ShareWeekTile> {
+  bool _busy = false;
+  late bool _on = widget.on;
+
+  @override
+  void didUpdateWidget(ShareWeekTile old) {
+    super.didUpdateWidget(old);
+    if (old.on != widget.on) _on = widget.on;
+  }
+
+  Future<void> _set(bool v) async {
+    setState(() => _busy = true);
+    try {
+      final r = await context.read<Session>().api.put('/classes/memberships/${widget.membershipId}/sharing', {'share': v});
+      if (mounted) setState(() => _on = r['shares_week'] == true); // the server's answer
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFEAF1FB),
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: Key('share-${widget.membershipId}'),
+        value: _on,
+        onChanged: _busy || !(_on ? widget.canStop : widget.canStart) ? null : _set,
+        title: Text(
+          widget.child != null ? tr("Share {child}'s week with {teacher}", {'child': widget.child, 'teacher': widget.teacher}) : tr('Share my week with {teacher}', {'teacher': widget.teacher}),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+        subtitle: Text(
+          [tr("How many days studied and practice in this class's subject. Never what was asked of the AI."), if (widget.help != null && !_on) tr(widget.help!)].join('\n'),
+          style: const TextStyle(fontSize: 12),
+        ),
+      ),
     );
   }
 }

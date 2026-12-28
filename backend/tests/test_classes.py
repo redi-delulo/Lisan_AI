@@ -298,3 +298,39 @@ def test_week_numbers_only_with_agreement_older_members_show_homework_only():
     assert (old["shares_week"], old["days_active_7"], old["last_active"], old["subject_practice_7"]) == (False, None, None, None)
     assert "inactive" not in old["needs_help"]
     assert rep[kid_id]["shares_week"] is True and rep[kid_id]["days_active_7"] == 0 and rep[kid_id]["needs_help"] == ["inactive"]
+
+
+def test_students_and_guardians_turn_sharing_off_and_on():
+    t = teacher()
+    c = make_class(t)
+    adult = user("sharer@example.com")
+    adult.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(adult))
+    mine = adult.get("/api/v1/classes/me").json()["classes"][0]
+    assert (mine["shares_week"], mine["can_share"], mine["can_stop"]) == (True, True, True)
+    put = lambda who, mid, share: who.put(f"/api/v1/classes/memberships/{mid}/sharing", json={"share": share}, headers=csrf(who))  # noqa: E731
+    assert put(adult, mine["membership_id"], False).json() == {"shares_week": False}
+    rep = t.get(f"/api/v1/classes/{c['id']}/report").json()["students"][0]
+    assert rep["shares_week"] is False and rep["days_active_7"] is None
+    assert put(adult, mine["membership_id"], True).json() == {"shares_week": True}
+    # Nobody else can change it: not the teacher, not another student.
+    assert put(t, mine["membership_id"], False).status_code == 404
+    assert put(user("nosy@example.com"), mine["membership_id"], False).status_code == 404
+
+    # A child can stop sharing, but only a guardian can turn it on.
+    mum = parent_client()
+    create_child(mum)
+    kid = child_login()
+    kid.post("/api/v1/classes/join", json={"code": c["join_code"]}, headers=csrf(kid))
+    req = mum.get("/api/v1/classes/guardian-requests").json()[0]
+    mum.post(f"/api/v1/classes/memberships/{req['membership_id']}/guardian", json={"decision": "allow"}, headers=csrf(mum))
+    kc = kid.get("/api/v1/classes/me").json()["classes"][0]
+    assert (kc["shares_week"], kc["can_share"], kc["can_stop"]) == (True, False, True)
+    assert put(kid, kc["membership_id"], False).json() == {"shares_week": False}
+    r = put(kid, kc["membership_id"], True)
+    assert r.status_code == 403 and r.json()["detail"] == "Ask your parent or guardian to turn this on."
+    assert mum.get("/api/v1/classes/guardian-classes").json() == [{"membership_id": kc["membership_id"], "child": "Abel K", "class_name": "Grade 7 A", "teacher": "Selam Ahmed",
+                                                                   "grade_subject": None, "shares_week": False}]
+    assert put(mum, kc["membership_id"], True).json() == {"shares_week": True}
+    # Another parent can't.
+    dad = parent_client("dad2@example.com")
+    assert put(dad, kc["membership_id"], False).status_code == 404 and dad.get("/api/v1/classes/guardian-classes").json() == []

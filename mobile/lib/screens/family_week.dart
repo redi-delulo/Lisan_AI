@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'classes.dart';
 
 /// Parents: each child's last 7 days next to the week before, streak, class homework, and what is waiting.
 class FamilyWeek extends StatefulWidget {
@@ -32,11 +33,13 @@ class _FamilyWeekState extends State<FamilyWeek> {
       load: () async {
         final week = await api.get('/family/weekly');
         final requests = await api.get('/classes/guardian-requests');
-        return [week, requests];
+        final classes = await api.get('/classes/guardian-classes');
+        return [week, requests, classes];
       },
       builder: (context, d, reload) {
         final kids = ((d[0] as Map)['children'] as List).cast<Map>();
         final requests = (d[1] as List).cast<Map>();
+        final classes = (d[2] as List).cast<Map>();
         if (kids.isEmpty) return const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const H('This week', size: 18),
@@ -64,6 +67,20 @@ class _FamilyWeekState extends State<FamilyWeek> {
               ),
             ),
           for (final k in kids) Padding(padding: const EdgeInsets.only(bottom: 12), child: _ChildWeek(k)),
+          if (classes.isNotEmpty) ...[
+            const H("Your children's classes", size: 18),
+            const SizedBox(height: 8),
+            for (final m in classes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('${m['child']} · ${m['class_name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(tr('Teacher: {name}', {'name': m['teacher']}), style: const TextStyle(color: Brand.textSecondary)),
+                  const SizedBox(height: 8),
+                  ShareWeekTile(membershipId: m['membership_id'] as String, on: m['shares_week'] == true, canStart: true, teacher: m['teacher'] as String, child: m['child'] as String, onChanged: reload),
+                ])),
+              ),
+          ],
         ]);
       },
     );

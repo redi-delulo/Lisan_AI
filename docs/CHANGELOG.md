@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc37 — Students and guardians control sharing (2026-12-28)
+
+- Each class has a "Share my week with {teacher}" switch (website and app): days studied and practice in the class's subject; never what was asked of the AI. Students turn it on or off; a child can turn it off, and only their parent or guardian can turn it on.
+- Guardians see their children's classes on My Family (website) and Family → This week (app), each with the switch. Older memberships that never agreed show the switch off, so they can agree here.
+- The teacher's report follows the switch straight away.
+- New: `PUT /classes/memberships/{id}/sharing`, `GET /classes/guardian-classes`.
+- Tests: backend 222 (SQLite) / 224 (PostgreSQL + Redis); app 31/31; new browser test 10/10 (student and guardian switches, teacher's report follows, child can't turn it on, accessible, phone width).
+
 ## 1.0.0-rc36 — Teacher reports (2026-12-28)
 
 - Class teachers get "This week" on each class (website): students, how many studied this week, homework done and average score; "Needs help" with the reasons in words (missed homework, low homework scores, not studied this week), most reasons first; each homework's done / missed / late / average; and a spreadsheet download.

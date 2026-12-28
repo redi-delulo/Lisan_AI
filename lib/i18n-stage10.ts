@@ -122,6 +122,11 @@ export const am10: Record<string, string> = {
   "Week not shared": "ሳምንቱ አልተጋራም",
   "By joining, your teacher sees your name, your results on this class's homework, your practice in this class's subject and how many days you studied. Never what you asked the AI.": "በመቀላቀልዎ አስተማሪዎ ስምዎን፣ በዚህ ክፍል የቤት ስራ ላይ ያገኙትን ውጤት፣ በዚህ ክፍል የትምህርት አይነት ያደረጉትን ልምምድ እና ስንት ቀን እንዳጠኑ ያያል። AIን ምን እንደጠየቁ በፍጹም አያይም።",
   "If you allow it, the teacher sees your child's name, results on the class homework, practice in the class's subject and how many days they studied. Never what they asked the AI.": "ከፈቀዱ፣ አስተማሪው የልጅዎን ስም፣ በክፍሉ የቤት ስራ ላይ ያገኘውን ውጤት፣ በክፍሉ የትምህርት አይነት ያደረገውን ልምምድ እና ስንት ቀን እንዳጠና ያያል። AIን ምን እንደጠየቀ በፍጹም አያይም።",
+  "Your parent or guardian can turn this on.": "ወላጅዎ ወይም አሳዳጊዎ ሊያበሩት ይችላሉ።",
+  "Share {child}'s week with {teacher}": "የ{child}ን ሳምንት ለ{teacher} አጋራ",
+  "Share my week with {teacher}": "ሳምንቴን ለ{teacher} አጋራ",
+  "How many days studied and practice in this class's subject. Never what was asked of the AI.": "ስንት ቀን እንደተጠና እና በዚህ ክፍል የትምህርት አይነት የተደረገ ልምምድ። AI ምን እንደተጠየቀ በፍጹም አይጋራም።",
+  "Your children's classes": "የልጆችዎ ክፍሎች",
 }
 
 export const ar10: Record<string, string> = {
@@ -246,4 +251,9 @@ export const ar10: Record<string, string> = {
   "Week not shared": "الأسبوع غير مُشارك",
   "By joining, your teacher sees your name, your results on this class's homework, your practice in this class's subject and how many days you studied. Never what you asked the AI.": "بانضمامك، يرى معلمك اسمك ونتائجك في واجبات هذا الصف وتدرّبك في مادة هذا الصف وعدد الأيام التي درست فيها. ولا يرى أبدًا ما سألت عنه الذكاء الاصطناعي.",
   "If you allow it, the teacher sees your child's name, results on the class homework, practice in the class's subject and how many days they studied. Never what they asked the AI.": "إذا سمحت، يرى المعلم اسم طفلك ونتائجه في واجبات الصف وتدرّبه في مادة الصف وعدد الأيام التي درس فيها. ولا يرى أبدًا ما سأل عنه الذكاء الاصطناعي.",
+  "Your parent or guardian can turn this on.": "يمكن لوالدك أو وليّ أمرك تشغيل هذا.",
+  "Share {child}'s week with {teacher}": "شارك أسبوع {child} مع {teacher}",
+  "Share my week with {teacher}": "شارك أسبوعي مع {teacher}",
+  "How many days studied and practice in this class's subject. Never what was asked of the AI.": "عدد أيام الدراسة والتدرّب في مادة هذا الصف. ولا يُشارك أبدًا ما سُئل عنه الذكاء الاصطناعي.",
+  "Your children's classes": "صفوف أطفالك",
 }

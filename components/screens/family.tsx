@@ -22,7 +22,7 @@ import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { ClassRequests } from "@/components/screens/classes"
+import { ClassRequests, GuardianClasses } from "@/components/screens/classes"
 import { FamilyWeek } from "@/components/screens/family-week"
 
 function errorText(e: unknown) {
@@ -129,6 +129,7 @@ export function FamilyScreen() {
 
       <ClassRequests onChange={() => setWeekTick((n) => n + 1)} />
       <FamilyWeek reload={weekTick} onOpenChild={setSelected} />
+      <GuardianClasses key={weekTick} />
       {adding && <AddChild onCreated={(c) => { setChildren((list) => [...(list ?? []), c]); setAdding(false) }} onCancel={() => setAdding(false)} />}
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {children === null && !error && <LoadingState />}

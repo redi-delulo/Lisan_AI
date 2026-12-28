@@ -4,6 +4,9 @@ Teachers (classes:teach)
 - POST   /classes                               create a class (gets a join code)
 - GET    /classes/teaching                      my classes
 - GET    /classes/{id}                          students, homework and each student's result
+- PUT    /classes/memberships/{id}/sharing      {share}: share this week's numbers with the teacher, or stop
+                                               (adult students and guardians; a child can only stop)
+- GET    /classes/guardian-classes              a guardian's children's classes, with sharing on or off
 - GET    /classes/{id}/report                   who needs help and why, homework and this week (app/reports/classroom.py)
 - GET    /classes/{id}/report.csv               the same as a spreadsheet file
 - PATCH  /classes/{id}                          rename, archive or reopen
@@ -44,7 +47,7 @@ from app.models.exams import Assessment, Attempt, Question
 from app.models.family import ParentChildLink
 from app.models.school import Chapter, Grade, GradeSubject, Subject, Textbook, TextbookVersion
 from app.models.user import User
-from app.rbac.deps import AuthContext, require_permission
+from app.rbac.deps import AuthContext, current_auth, require_permission
 from app.school.service import published_chapter
 from app.services import family
 from app.services.notices import iso, notify
@@ -153,6 +156,7 @@ def grade_subjects(ctx: AuthContext = Depends(require_permission("classes:teach"
 @router.get("/me")
 def my_classes(ctx: AuthContext = Depends(require_permission("exams:take")), db: Session = Depends(get_db)) -> dict:
     out, waiting = [], []
+    minor = family.is_minor(db, ctx.user.id)
     for m in db.scalars(select(ClassMember).where(ClassMember.student_id == ctx.user.id, ClassMember.status.in_(("active", "pending_guardian")))):
         c = db.get(Classroom, m.class_id)
         if c is None or c.status != "active":
@@ -162,6 +166,8 @@ def my_classes(ctx: AuthContext = Depends(require_permission("exams:take")), db:
             waiting.append(card)
             continue
         card["homework"] = [{**_hw_out(h), **_result(db, h, ctx.user.id)} for h in _homework(db, c.id)]
+        # Children can stop sharing themselves; turning it on is their guardian's choice.
+        card |= {"membership_id": m.id, "shares_week": m.shares_week, "can_share": not minor, "can_stop": m.shares_week}
         out.append(card)
     return {"classes": out, "waiting_for_guardian": waiting}
 
@@ -178,6 +184,43 @@ def guardian_requests(ctx: AuthContext = Depends(require_permission("family:mana
             out.append({"membership_id": m.id, "child": _name(db, m.student_id), "class_name": c.name, "teacher": _name(db, c.teacher_id),
                         "grade_subject": _gs_label(db, c.grade_subject_id), "asked_at": as_utc(m.joined_at).isoformat()})
     return out
+
+
+@router.get("/guardian-classes")
+def guardian_classes(ctx: AuthContext = Depends(require_permission("family:manage")), db: Session = Depends(get_db)) -> list[dict]:
+    children = set(db.scalars(select(ParentChildLink.child_user_id).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.status == "active")))
+    if not children:
+        return []
+    out = []
+    for m in db.scalars(select(ClassMember).where(ClassMember.status == "active", ClassMember.student_id.in_(children))):
+        c = db.get(Classroom, m.class_id)
+        if c and c.status == "active":
+            out.append({"membership_id": m.id, "child": _name(db, m.student_id), "class_name": c.name, "teacher": _name(db, c.teacher_id),
+                        "grade_subject": _gs_label(db, c.grade_subject_id), "shares_week": m.shares_week})
+    return sorted(out, key=lambda x: (x["child"], x["class_name"]))
+
+
+class SharingIn(StrictModel):
+    share: bool
+
+
+@router.put("/memberships/{membership_id}/sharing")
+def set_sharing(membership_id: str, body: SharingIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    """Share this week's numbers (days studied, practice in the class's subject) with the teacher, or stop."""
+    m = db.scalar(select(ClassMember).where(ClassMember.id == membership_id, ClassMember.status == "active").with_for_update())
+    if m is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Class not found.")
+    if m.student_id == ctx.user.id:
+        if body.share and family.is_minor(db, ctx.user.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Ask your parent or guardian to turn this on.")
+    else:
+        try:
+            family.active_link(db, ctx.user.id, m.student_id)  # a guardian of this student
+        except HTTPException:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Class not found.") from None
+    m.shares_week = body.share
+    db.commit()
+    return {"shares_week": m.shares_week}
 
 
 @router.get("/{class_id}/report")

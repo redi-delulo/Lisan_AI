@@ -2,7 +2,7 @@
 
 /** Classes: students join with a code and see homework; teachers run classes; guardians allow children to join. */
 import Link from "next/link"
-import { FormEvent, useEffect, useState } from "react"
+import { FormEvent, useCallback, useEffect, useState } from "react"
 import { CheckCircle2, ClipboardList, Copy, Loader2, Plus, RefreshCw, School, Trash2, Users, XCircle } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
@@ -103,6 +103,58 @@ function StudentClasses({ quiet = false }: { quiet?: boolean }) {
               {c.homework.map((h) => <StudentHomework key={h.id} h={h} date={date} />)}
             </ul>
           )}
+          <ShareWeek membershipId={c.membership_id} on={c.shares_week} canChange={c.shares_week ? c.can_stop : c.can_share} teacher={c.teacher}
+            help={c.can_share ? undefined : t("Your parent or guardian can turn this on.")} onChanged={() => void load()} />
+        </Card>
+      ))}
+    </section>
+  )
+}
+
+/** Share this week's numbers (days studied, practice in the class's subject) with the teacher, or stop. */
+function ShareWeek({ membershipId, on, canChange, teacher, help, child, onChanged }: { membershipId: string; on: boolean; canChange: boolean; teacher: string; help?: string; child?: string; onChanged: () => void }) {
+  const t = useT()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const id = `share-${membershipId}`
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try { await api.setClassSharing(membershipId, !on); onChanged() } catch (e) { setError(errorText(e, t)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="rounded-xl bg-[var(--soft-blue)] p-3">
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="min-w-0 flex-1 text-sm font-bold text-[var(--navy)]">
+          {child ? t("Share {child}'s week with {teacher}", { child, teacher }) : t("Share my week with {teacher}", { teacher })}
+          <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t("How many days studied and practice in this class's subject. Never what was asked of the AI.")}</span>
+        </label>
+        <button id={id} type="button" role="switch" aria-checked={on} disabled={busy || !canChange} onClick={() => void toggle()}
+          className={cn("relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-[var(--green-dark)]" : "bg-[#9aa5b4]")}>
+          <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", on ? "start-6" : "start-1")} aria-hidden />
+        </button>
+      </div>
+      {help && !on && <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">{help}</p>}
+      {error && <p role="alert" className="mt-1 text-sm font-bold text-[var(--error)]">{error}</p>}
+    </div>
+  )
+}
+
+/** Guardians: their children's classes, with sharing on or off (My Family). */
+export function GuardianClasses() {
+  const t = useT()
+  const [items, setItems] = useState<Awaited<ReturnType<typeof api.guardianClasses>> | null>(null)
+  const load = useCallback(() => { api.guardianClasses().then(setItems).catch(() => setItems([])) }, [])
+  useEffect(() => { load() }, [load])
+  if (!items || items.length === 0) return null
+  return (
+    <section aria-labelledby="child-classes" className="space-y-3">
+      <h2 id="child-classes" className="text-xl font-black text-[var(--navy)]">{t("Your children's classes")}</h2>
+      {items.map((m) => (
+        <Card key={m.membership_id} className="space-y-2">
+          <p className="font-black text-[var(--navy)]">{m.child} · {m.class_name}</p>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Teacher: {name}", { name: m.teacher })}{m.grade_subject ? ` · ${gsLabel(m.grade_subject, t)}` : ""}</p>
+          <ShareWeek membershipId={m.membership_id} on={m.shares_week} canChange teacher={m.teacher} child={m.child} onChanged={load} />
         </Card>
       ))}
     </section>

@@ -221,7 +221,7 @@ export interface ClassDetail extends ClassCard {
   homework_list: HomeworkBase[]
 }
 export interface MyClasses {
-  classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[] }>
+  classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[]; membership_id: string; shares_week: boolean; can_share: boolean; can_stop: boolean }>
   waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
 }
 export interface ClassReport {
@@ -612,6 +612,8 @@ export const api = {
   competitionAction: (id: string, action: "publish" | "cancel" | "publish-results") => request<Competition>("POST", `/admin/competitions/${encodeURIComponent(id)}/${action}`),
   myAchievements: () => request<Achievements>("GET", "/achievements/me"),
   myClasses: () => request<MyClasses>("GET", "/classes/me"),
+  setClassSharing: (membershipId: string, share: boolean) => request<{ shares_week: boolean }>("PUT", `/classes/memberships/${encodeURIComponent(membershipId)}/sharing`, { share }),
+  guardianClasses: () => request<Array<{ membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; shares_week: boolean }>>("GET", "/classes/guardian-classes"),
   joinClass: (code: string) => request<{ status: "active" | "pending_guardian"; class_name: string }>("POST", "/classes/join", { code }),
   leaveClass: (id: string) => request<{ status: string }>("POST", `/classes/${encodeURIComponent(id)}/leave`),
   teachingClasses: () => request<ClassCard[]>("GET", "/classes/teaching"),

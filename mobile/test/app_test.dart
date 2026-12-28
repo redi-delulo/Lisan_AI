@@ -35,6 +35,8 @@ bool classAllowed = false;
 
 /// A tiny fake Lisan backend. Records every request.
 bool pushAvailable = true;
+bool studentShares = true;
+bool childShares = false;
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -103,9 +105,17 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           if (code != 'ABC234') return json({'detail': 'No open class has this code. Please check it with your teacher.'}, 404);
           joinedClass = true;
           return json({'status': 'active', 'class_name': 'Grade 7 A'});
+        case '/api/v1/classes/guardian-classes':
+          return json(classAllowed ? [{'membership_id': 'M1', 'child': 'Abel K', 'class_name': 'Grade 3', 'teacher': 'Ato Kebede', 'grade_subject': null, 'shares_week': childShares}] : []);
+        case '/api/v1/classes/memberships/M1/sharing':
+          childShares = (jsonDecode(req.body) as Map)['share'] == true;
+          return json({'shares_week': childShares});
+        case '/api/v1/classes/memberships/MS1/sharing':
+          studentShares = (jsonDecode(req.body) as Map)['share'] == true;
+          return json({'shares_week': studentShares});
         case '/api/v1/classes/me':
           return json({'waiting_for_guardian': [], 'classes': joinedClass ? [
-            {'id': 'C1', 'name': 'Grade 7 A', 'teacher': 'Ato Kebede', 'grade_subject': null, 'homework': [
+            {'id': 'C1', 'name': 'Grade 7 A', 'teacher': 'Ato Kebede', 'grade_subject': null, 'membership_id': 'MS1', 'shares_week': studentShares, 'can_share': true, 'can_stop': studentShares, 'homework': [
               {'id': 'H1', 'title': 'Grade 7 Maths quiz', 'kind': 'assessment', 'instructions': 'Do all questions.', 'due_at': '2026-12-22T09:00:00+00:00',
                'status': 'done', 'best_percent': 75, 'late': false},
               {'id': 'H2', 'title': 'Practice: Fractions', 'kind': 'chapter_practice', 'instructions': '', 'due_at': null, 'status': 'not_started', 'best_percent': null, 'late': false},
@@ -741,6 +751,38 @@ void main() {
     await tester.tap(find.text('Tutors').last);
     await tester.pump(const Duration(seconds: 2));
     expect(seen.where((r) => r.url.path == '/api/v1/tutors'), isNotEmpty);
+  });
+
+  testWidgets('students and guardians can stop or start sharing their week with a class teacher', (tester) async {
+    final seen = <http.Request>[];
+    joinedClass = true;
+    studentShares = true;
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: ClassesScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Share my week with Ato Kebede'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('share-MS1'))).value, isTrue);
+    await tester.ensureVisible(find.byKey(const Key('share-MS1')));
+    await tester.tap(find.byKey(const Key('share-MS1')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500)); // the class list loads again
+    await tester.pump(const Duration(seconds: 2));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/classes/memberships/MS1/sharing').body), {'share': false});
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('share-MS1'))).value, isFalse);
+
+    // A guardian, on Family: their child's class, sharing off until they turn it on.
+    classAllowed = true;
+    childShares = false;
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FamilyWeek())))));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Share Abel K's week with Ato Kebede"), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('share-M1')));
+    await tester.tap(find.byKey(const Key('share-M1')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(childShares, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('share-M1'))).value, isTrue);
   });
 }
 
