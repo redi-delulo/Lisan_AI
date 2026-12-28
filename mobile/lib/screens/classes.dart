@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'exams.dart';
+import 'teach.dart';
 
 /// Classes: join a teacher's class with a code and see homework. (Teachers run classes on the website.)
 class ClassesScreen extends StatefulWidget {
@@ -43,10 +44,17 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<Session>().api;
+    final session = context.read<Session>();
+    final api = session.api;
+    final teaches = session.can('classes:teach');
+    if (teaches && !session.can('exams:take')) {
+      // Only teaches: just their classes.
+      return Scaffold(appBar: AppBar(title: Text(tr('Classes'))), body: ListView(padding: const EdgeInsets.all(16), children: const [TeachingSection()]));
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('Classes'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (teaches) const TeachingSection(),
         const Muted("Join your teacher's class with a code and see your homework."),
         const SizedBox(height: 12),
         Row(children: [

@@ -37,6 +37,8 @@ bool classAllowed = false;
 bool pushAvailable = true;
 bool studentShares = true;
 bool childShares = false;
+List<Map<String, dynamic>> teachHomework = [];
+bool asTeacher = false;
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -47,7 +49,7 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           final b = jsonDecode(req.body);
           if (b['client'] != 'mobile') return json({'detail': 'mobile only'}, 400);
           if (b['password'] != 'right-password') return json({'detail': 'Email/username or password is wrong.'}, 401);
-          return json({'user': user, 'csrf_token': 'c', 'access_token': 'tok-123'});
+          return json({'user': asTeacher ? {...user, 'roles': ['school_teacher'], 'permissions': ['classes:teach']} : user, 'csrf_token': 'c', 'access_token': 'tok-123'});
         case '/api/v1/auth/me':
           return auth == 'Bearer tok-123' ? json({'user': user, 'csrf_token': 'c'}) : json({'detail': 'Please sign in.'}, 401);
         case '/api/v1/membership/me':
@@ -105,6 +107,36 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           if (code != 'ABC234') return json({'detail': 'No open class has this code. Please check it with your teacher.'}, 404);
           joinedClass = true;
           return json({'status': 'active', 'class_name': 'Grade 7 A'});
+        case '/api/v1/classes/teaching':
+          return json([{'id': 'T1', 'name': 'Grade 7 A', 'status': 'active', 'join_code': 'ABC234', 'grade_subject': {'id': 'GS1', 'grade': 7, 'subject': 'Mathematics'}, 'students': 2, 'waiting': 0, 'homework': teachHomework.length, 'created_at': '2026-12-01T08:00:00Z'}]);
+        case '/api/v1/classes/T1':
+          return json({'id': 'T1', 'name': 'Grade 7 A', 'status': 'active', 'join_code': 'ABC234', 'grade_subject': null, 'students': 2, 'waiting': 0, 'homework': teachHomework.length, 'created_at': '2026-12-01T08:00:00Z',
+            'students_list': [
+              {'student_id': 'S1', 'name': 'Hana Good', 'status': 'active', 'joined_at': '2026-12-01T08:00:00Z'},
+              {'student_id': 'S2', 'name': 'Abel Away', 'status': 'active', 'joined_at': '2026-12-01T08:00:00Z'},
+            ],
+            'homework_list': teachHomework});
+        case '/api/v1/classes/T1/report':
+          return json({'class_id': 'T1', 'name': 'Grade 7 A', 'generated_at': '2026-12-28T08:00:00Z', 'period_days': 7, 'low_score': 50,
+            'summary': {'students': 2, 'homework_set': 1, 'completion_percent': 50, 'average_percent': 75, 'needs_help': 1, 'active_this_week': 1, 'sharing_week': 2},
+            'students': [
+              {'student_id': 'S2', 'name': 'Abel Away', 'needs_help': ['missing', 'inactive'], 'homework_done': 0, 'homework_missing': 1, 'homework_late': 0, 'homework_average_percent': null,
+               'shares_week': true, 'days_active_7': 0, 'last_active': null, 'subject_practice_7': 0, 'subject_average_7': null},
+              {'student_id': 'S1', 'name': 'Hana Good', 'needs_help': [], 'homework_done': 1, 'homework_missing': 0, 'homework_late': 0, 'homework_average_percent': 75,
+               'shares_week': true, 'days_active_7': 3, 'last_active': '2026-12-27', 'subject_practice_7': 2, 'subject_average_7': 80},
+            ],
+            'homework': [for (final h in teachHomework) {'id': h['id'], 'title': h['title'], 'due_at': h['due_at'], 'done': 1, 'missing': 1, 'late': 0, 'average_percent': 75}]});
+        case '/api/v1/classes/T1/homework-options':
+          return json({'assessments': [{'id': 'A1', 'title': 'Grade 7 Maths quiz', 'kind': 'quiz'}], 'chapters': []});
+        case '/api/v1/classes/T1/homework':
+          final b = jsonDecode(req.body) as Map;
+          final h = {'id': 'H${teachHomework.length + 1}', 'title': 'Grade 7 Maths quiz', 'kind': b['kind'], 'assessment_id': b['target_id'], 'chapter_id': null,
+                     'instructions': b['instructions'], 'due_at': b['due_at'], 'created_at': '2026-12-28T08:00:00Z'};
+          teachHomework.add(h);
+          return json(h);
+        case '/api/v1/classes/T1/homework/H1':
+          teachHomework.removeWhere((h) => h['id'] == 'H1');
+          return json({'deleted': true});
         case '/api/v1/classes/guardian-classes':
           return json(classAllowed ? [{'membership_id': 'M1', 'child': 'Abel K', 'class_name': 'Grade 3', 'teacher': 'Ato Kebede', 'grade_subject': null, 'shares_week': childShares}] : []);
         case '/api/v1/classes/memberships/M1/sharing':
@@ -783,6 +815,50 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(childShares, isTrue);
     expect(tester.widget<SwitchListTile>(find.byKey(const Key('share-M1'))).value, isTrue);
+  });
+
+  testWidgets('teachers see their classes, who needs help, and set and remove homework in the app', (tester) async {
+    final seen = <http.Request>[];
+    teachHomework = [];
+    asTeacher = true;
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('teach@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: ClassesScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Classes I teach'), findsOneWidget);
+    expect(find.textContaining("Join your teacher's class"), findsNothing); // only teaches: no student part
+    expect(seen.where((r) => r.url.path == '/api/v1/classes/me'), isEmpty);
+    await tester.tap(find.byKey(const Key('teach-T1')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.text('ABC234'), findsOneWidget);
+    expect(find.text('Needs help: 1'), findsOneWidget);
+    expect(find.text('Abel Away'), findsWidgets);
+    expect(find.text('Missed homework'), findsOneWidget);
+    expect(find.text('Not studied this week'), findsOneWidget);
+    expect(find.bySemanticsLabel('Homework done: 50%'), findsOneWidget);
+
+    // Set homework.
+    await tester.tap(find.byKey(const Key('set-homework')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('hw-target')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Grade 7 Maths quiz').last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('hw-save')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/classes/T1/homework' && r.method == 'POST').body),
+        {'kind': 'assessment', 'target_id': 'A1', 'instructions': '', 'due_at': null});
+    expect(find.text('Grade 7 Maths quiz'), findsWidgets); // back on the class, listed
+
+    // Remove it again.
+    await tester.ensureVisible(find.byTooltip('Remove this homework'));
+    await tester.tap(find.byTooltip('Remove this homework'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(seen.any((r) => r.method == 'DELETE' && r.url.path == '/api/v1/classes/T1/homework/H1'), isTrue);
+    expect(teachHomework, isEmpty);
+    asTeacher = false;
   });
 }
 

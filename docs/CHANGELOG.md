@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc38 — Teacher tools in the app (2026-12-28)
+
+- Teachers (classes:teach) see "Classes I teach" at the top of Classes in the app, with "New class" (name, optional grade and subject). Someone who only teaches sees just their classes.
+- Each class: the join code (copy, or make a new one), "This week" (studied this week, homework done, average score; "Needs help" with the reasons and details), homework with done / missed / average and remove, students with remove, and "Set homework" (quiz or chapter practice, instructions, due date and time).
+- Uses the same server endpoints as the website; shared texts reuse the website's Amharic and Arabic.
+- Tests: app 32/32 (new: teacher flow with set and remove homework); app in a browser against the real server 4/4; earlier app browser tests pass.
+
 ## 1.0.0-rc37 — Students and guardians control sharing (2026-12-28)
 
 - Each class has a "Share my week with {teacher}" switch (website and app): days studied and practice in the class's subject; never what was asked of the AI. Students turn it on or off; a child can turn it off, and only their parent or guardian can turn it on.
