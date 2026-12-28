@@ -1,6 +1,10 @@
 // Stage 11: live video lessons (lesson room, join button, Admin → System). Waiting for native-speaker review.
 
 export const am11: Record<string, string> = {
+  "{name}'s screen": "የ{name} ስክሪን",
+  "Share screen": "ስክሪን አጋራ",
+  "Stop sharing": "ማጋራት አቁም",
+  "Your screen could not be shared. Try again, or share a single window or tab.": "ስክሪንዎን ማጋራት አልተቻለም። እንደገና ይሞክሩ፣ ወይም አንድ መስኮት ወይም ትር ብቻ ያጋሩ።",
   "Chat messages": "የውይይት መልእክቶች",
   "Messages are seen by everyone in the room and are not saved.": "መልእክቶቹን በክፍሉ ውስጥ ያሉ ሁሉም ያዩታል፤ አይቀመጡም።",
   "Write a message": "መልእክት ይጻፉ",
@@ -50,6 +54,10 @@ export const am11: Record<string, string> = {
 }
 
 export const ar11: Record<string, string> = {
+  "{name}'s screen": "شاشة {name}",
+  "Share screen": "مشاركة الشاشة",
+  "Stop sharing": "إيقاف المشاركة",
+  "Your screen could not be shared. Try again, or share a single window or tab.": "تعذّرت مشاركة شاشتك. حاول مرة أخرى، أو شارك نافذة أو علامة تبويب واحدة.",
   "Chat messages": "رسائل الدردشة",
   "Messages are seen by everyone in the room and are not saved.": "يرى الرسائلَ كلُّ من في الغرفة، ولا تُحفظ.",
   "Write a message": "اكتب رسالة",

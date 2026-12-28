@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Participant, RemoteTrack, Room, Track } from "livekit-client"
-import { ArrowLeft, Loader2, LogOut, MessageSquare, Mic, MicOff, Send, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
+import { ArrowLeft, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MonitorX, Send, ShieldCheck, Video, VideoOff, WifiOff } from "lucide-react"
 
 import { Card, ErrorState, LoadingState } from "@/components/shell"
 import { useT } from "@/components/i18n-provider"
@@ -24,7 +24,7 @@ const CHAT_MAX = 500
 // In lessons with a student under 18, contact details stay inside Lisan: no links, emails or phone numbers.
 const CONTACT = /(https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+|\b)\d[\d\s().-]{6,}\d)/i
 export function blockedForChild(text: string): boolean { return CONTACT.test(text) }
-type Tile = { id: string; name: string; role: string; local: boolean; video: Track | null; micOn: boolean; camOn: boolean; speaking: boolean }
+type Tile = { id: string; name: string; role: string; local: boolean; video: Track | null; micOn: boolean; camOn: boolean; speaking: boolean; screen?: boolean }
 
 const ROLE_LABEL: Record<string, string> = { tutor: "Tutor", student: "Student", guardian: "Parent" }
 
@@ -44,13 +44,13 @@ function VideoTile({ tile }: { tile: Tile }) {
   return (
     <div className={cn("relative aspect-video overflow-hidden rounded-xl bg-[var(--navy)]", tile.speaking && "ring-4 ring-[var(--orange)]")}>
       {tile.video && tile.camOn
-        ? <video ref={ref} autoPlay playsInline muted={tile.local} className={cn("h-full w-full object-cover", tile.local && "-scale-x-100")} />
+        ? <video ref={ref} autoPlay playsInline muted={tile.local} className={cn("h-full w-full", tile.screen ? "object-contain" : "object-cover", tile.local && !tile.screen && "-scale-x-100")} />
         : <div className="flex h-full items-center justify-center"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-2xl font-black text-white">{(tile.name || "?").slice(0, 1).toUpperCase()}</span></div>}
       <div className="absolute inset-x-2 bottom-2 flex items-center gap-2">
         <span className="rounded-lg bg-black/60 px-2 py-1 text-xs font-bold text-white" dir="auto">
-          {tile.name}{tile.local ? ` (${t("you")})` : ""}{ROLE_LABEL[tile.role] ? ` · ${t(ROLE_LABEL[tile.role])}` : ""}
+          {tile.screen ? t("{name}'s screen", { name: tile.local ? t("you") : tile.name }) : <>{tile.name}{tile.local ? ` (${t("you")})` : ""}{ROLE_LABEL[tile.role] ? ` · ${t(ROLE_LABEL[tile.role])}` : ""}</>}
         </span>
-        {!tile.micOn && <span className="rounded-lg bg-black/60 p-1 text-white" title={t("Microphone off")}><MicOff className="h-3.5 w-3.5" /><span className="sr-only">{t("Microphone off")}</span></span>}
+        {!tile.screen && !tile.micOn && <span className="rounded-lg bg-black/60 p-1 text-white" title={t("Microphone off")}><MicOff className="h-3.5 w-3.5" /><span className="sr-only">{t("Microphone off")}</span></span>}
       </div>
     </div>
   )
@@ -70,6 +70,9 @@ export function LessonScreen() {
   const [tiles, setTiles] = useState<Tile[]>([])
   const [info, setInfo] = useState<CallInfo | null>(null)
   const [chat, setChat] = useState<ChatLine[]>([])
+  const [sharing, setSharing] = useState(false)
+  // Browsers on phones and tablets can't share a screen; parents don't share one (the pass doesn't allow it).
+  const canShare = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"
   const [draft, setDraft] = useState("")
   const [chatNote, setChatNote] = useState<string | null>(null)
   const chatId = useRef(0)
@@ -97,13 +100,19 @@ export function LessonScreen() {
     const room = roomRef.current
     if (!room) return
     const people: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())]
-    setTiles(people.map((p) => {
+    const screens: Tile[] = people.flatMap((p) => {
+      const pub = Array.from(p.trackPublications.values()).find((x) => x.source === "screen_share")
+      return pub?.track ? [{ id: `${p.identity}:screen`, name: p.name || "", role: p.identity.split(":")[0], local: p === room.localParticipant,
+        video: pub.track, camOn: !pub.isMuted, micOn: true, speaking: false, screen: true }] : []
+    })
+    setSharing(room.localParticipant.isScreenShareEnabled)
+    setTiles([...screens, ...people.map((p) => {
       const cam = Array.from(p.trackPublications.values()).find((pub) => pub.source === "camera")
       return {
         id: p.identity, name: p.name || "", role: p.identity.split(":")[0] || roleOf(p), local: p === room.localParticipant,
         video: cam?.track ?? null, camOn: !!cam?.track && !cam.isMuted, micOn: p.isMicrophoneEnabled, speaking: p.isSpeaking,
       }
-    }))
+    })])
   }, [])
 
   const leave = useCallback(async (why: Phase = "left") => {
@@ -204,6 +213,19 @@ export function LessonScreen() {
     setPhase("ready")
   }
 
+  async function toggleShare() {
+    const lp = roomRef.current?.localParticipant
+    if (!lp) return
+    try {
+      await lp.setScreenShareEnabled(!lp.isScreenShareEnabled, { audio: false, resolution: { width: 1920, height: 1080, frameRate: 15 } })
+      setNote(null)
+    } catch (e) {
+      // Pressing Cancel in the browser's own "choose what to share" window is not an error.
+      if (!(e instanceof Error && e.name === "NotAllowedError")) setNote("Your screen could not be shared. Try again, or share a single window or tab.")
+    }
+    refresh()
+  }
+
   async function sendChat() {
     const room = roomRef.current
     const text = draft.trim().slice(0, CHAT_MAX)
@@ -263,9 +285,9 @@ export function LessonScreen() {
       {live ? (
         <>
           <div className={cn("grid gap-3", tiles.length > 1 ? "sm:grid-cols-2" : "")}>
-            {tiles.map((x) => <VideoTile key={x.id} tile={x} />)}
+            {tiles.map((x) => <div key={x.id} className={x.screen ? "sm:col-span-2" : undefined}><VideoTile tile={x} /></div>)}
           </div>
-          {tiles.length === 1 && <p className="text-center text-sm font-semibold text-[var(--text-secondary)]">{t(booking.role === "tutor" ? "Waiting for the student to join…" : "Waiting for the tutor to join…")}</p>}
+          {tiles.filter((x) => !x.screen).length === 1 && <p className="text-center text-sm font-semibold text-[var(--text-secondary)]">{t(booking.role === "tutor" ? "Waiting for the student to join…" : "Waiting for the tutor to join…")}</p>}
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" onClick={() => void toggle("mic")} aria-pressed={!!me?.isMicrophoneEnabled} className="btn-secondary inline-flex items-center gap-2">
               {me?.isMicrophoneEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />} {t(me?.isMicrophoneEnabled ? "Mute" : "Unmute")}
@@ -273,6 +295,11 @@ export function LessonScreen() {
             <button type="button" onClick={() => void toggle("cam")} aria-pressed={!!me?.isCameraEnabled} className="btn-secondary inline-flex items-center gap-2">
               {me?.isCameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />} {t(me?.isCameraEnabled ? "Stop camera" : "Start camera")}
             </button>
+            {canShare && booking.role !== "guardian" && (
+              <button type="button" onClick={() => void toggleShare()} aria-pressed={sharing} className="btn-secondary inline-flex items-center gap-2">
+                {sharing ? <MonitorX className="h-5 w-5" /> : <MonitorUp className="h-5 w-5" />} {sharing ? t("Stop sharing") : t("Share screen")}
+              </button>
+            )}
             <button type="button" onClick={() => void leave()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--error)] px-5 py-2 font-black text-white"><LogOut className="h-5 w-5" /> {t("Leave")}</button>
           </div>
           <Card className="space-y-3 p-4">

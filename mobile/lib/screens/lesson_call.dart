@@ -267,6 +267,15 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700))),
         if (_note != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_note!, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700))),
         if (live && room != null) ...[
+          // Someone sharing their screen (from a computer): shown large, first. Sharing from the app isn't offered yet.
+          for (final Participant p in <Participant>[...room.remoteParticipants.values])
+            for (final pub in p.videoTrackPublications.where((x) => x.source == TrackSource.screenShareVideo && x.track != null && !x.muted))
+              Padding(padding: const EdgeInsets.only(bottom: 10), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Container(color: Colors.black,
+                  child: AspectRatio(aspectRatio: 16 / 9, child: Stack(fit: StackFit.expand, children: [
+                    VideoTrackRenderer(pub.track as VideoTrack, fit: VideoViewFit.contain),
+                    Positioned(left: 8, bottom: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), color: Colors.black54,
+                        child: Text(tr("{name}'s screen", {'name': p.name}), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)))),
+                  ]))))),
           for (final Participant p in <Participant>[?room.localParticipant, ...room.remoteParticipants.values])
             Padding(padding: const EdgeInsets.only(bottom: 10), child: _tile(p, p == room.localParticipant)),
           if (room.remoteParticipants.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Muted(tutorView ? tr('Waiting for the student to join…') : tr('Waiting for the tutor to join…')))),

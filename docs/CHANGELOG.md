@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc41 — Translation review sheet, screen sharing (2026-12-28)
+
+- **Translation review sheet** for native speakers: the Sheet "Lisan translation review" holds all 1,869 interface texts (website, app and server messages) with Amharic and Arabic, a correction column for each, where each text is used, and reviewer notes; a "How to review" tab explains it. `scripts/review-sheet.mjs` exports the list and imports corrections (from the Sheet's CSV download, or Claude reads the Sheet directly), writing each one to every place that text is translated and refusing corrections that lose or invent a `{value}`. docs/TRANSLATIONS.md.
+- **Screen sharing in lessons:** Share screen on a computer for the tutor and the student; the shared screen shows large for everyone, in the app too. Parents' passes allow camera and microphone only (`canPublishSources`). Sharing from the phone app is not built yet (needs native Android and iPhone work).
+- Tests: backend lesson-pass checks for who may share; website and app builds, translations; real screen sharing still to try on the call server.
+
 ## 1.0.0-rc40 — Server messages translated, tutor tools in the app, stronger lesson rooms (2026-12-28)
 
 - **Server messages in Amharic and Arabic.** All 334 error and status messages from the server ("Please sign in.", "That time was just taken…") now arrive in the user's language, on the website and in the app. The language comes from the app's `X-Lisan-Lang` header, then the website's `lisan_lang` cookie, then the browser. Messages with values are templates (`tx("You can request up to {amount} Birr.", amount=...)`) so each language puts the value where it belongs. Translations: `backend/app/i18n/server_texts.json`. A scanner (`python -m app.i18n.extract`) and `tests/test_server_texts.py` fail if a message has no translation, a translation's values don't match, or a message is built with an f-string. Text people type stays as written. Waiting for native-speaker review, like the rest.

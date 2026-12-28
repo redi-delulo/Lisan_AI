@@ -636,7 +636,8 @@ def join_call(booking_id: str, body: CallIn, request: Request, ctx: AuthContext 
     # A parent shows by first name; the website and app add a "parent" label from the role in the pass.
     shown = {"student": first, "tutor": tutor_name, "guardian": _first_name(ctx.user)}[role]
     token = calls.join_token(server, identity=f"{role}:{ctx.user.id}", name=shown, room=calls.room_name(b.id),
-                             expires_at=int(closes.timestamp()), metadata={"role": role})
+                             expires_at=int(closes.timestamp()), metadata={"role": role},
+                             sources=calls.PARENT if role == "guardian" else calls.TUTOR_AND_STUDENT)
     first_time = db.scalar(select(LessonJoin.id).where(LessonJoin.booking_id == b.id, LessonJoin.user_id == ctx.user.id).limit(1)) is None
     db.add(LessonJoin(booking_id=b.id, user_id=ctx.user.id, role=role, server=server.name))
     if first_time:

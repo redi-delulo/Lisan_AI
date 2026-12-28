@@ -79,6 +79,7 @@ def test_student_and_tutor_get_their_own_pass(call_server):
     claims = calls.read_token(out["token"], SECRET)
     assert claims["iss"] == "APIlisan" and claims["sub"].startswith("student:")
     assert claims["video"] == {"room": f"lisan-lesson-{bid}", "roomJoin": True, "canPublish": True, "canSubscribe": True,
+                               "canPublishSources": ["camera", "microphone", "screen_share", "screen_share_audio"],
                                "canPublishData": True, "canUpdateOwnMetadata": False}
     assert "roomAdmin" not in claims["video"] and "roomRecord" not in claims["video"]  # never recorded, no admin rights
     assert json.loads(claims["metadata"]) == {"role": "student"}
@@ -93,6 +94,7 @@ def test_student_and_tutor_get_their_own_pass(call_server):
     t = join(tc, bid).json()
     tclaims = calls.read_token(t["token"], SECRET)
     assert t["role"] == "tutor" and tclaims["sub"].startswith("tutor:") and tclaims["name"] == "Selam Ahmed"
+    assert "screen_share" in tclaims["video"]["canPublishSources"]
     assert tclaims["video"]["room"] == claims["video"]["room"] and tclaims["jti"] != claims["jti"]
     assert t["student_name"] == "Selam"  # tutors see the first name only
     assert s.get("/api/v1/bookings").json()[0]["joined"] == {"tutor": True, "student": True}
@@ -169,6 +171,7 @@ def test_parent_can_join_their_childs_lesson(call_server):
     assert r.status_code == 200, r.text
     claims = calls.read_token(r.json()["token"], SECRET)
     assert r.json()["role"] == "guardian" and json.loads(claims["metadata"]) == {"role": "guardian"}
+    assert claims["video"]["canPublishSources"] == ["camera", "microphone"]  # parents don't share a screen
     assert claims["sub"].startswith("guardian:")
     assert join(kid, bid).json()["role"] == "student"
     lessons = mum.get(f"/api/v1/family/children/{child['id']}/bookings").json()

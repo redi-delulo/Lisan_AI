@@ -16,6 +16,14 @@ can still use a meeting link from the tutor (Zoom, Meet, Jitsi), as before.
 - **Nothing is recorded.** The pass gives no recording or admin rights, and the backend stores only who joined
   and when (`lesson_joins`), for the lesson record and payout questions.
 
+## Screen sharing
+
+On a computer, the tutor and the student can press **Share screen** and pick a whole screen, a window or a browser
+tab (the browser asks every time). The shared screen shows large, above the cameras, for everyone in the room,
+including in the app. Parents can't share a screen: their pass allows only camera and microphone.
+Phone browsers can't share a screen, so they don't show the button. In the app, sharing *from* the phone is not built
+yet: Android needs a screen-recording service, and iPhone a separate "broadcast" extension. Viewing works.
+
 ## Chat
 
 The room has a text chat (website and app). Messages go only to the people in the room, through the call server,
@@ -94,7 +102,7 @@ hence the `*`). For testing on your own computer, `ws://localhost:7880` is also 
 
 1. Book a lesson between two test accounts, accept it, and pay with a Chapa **test** key (or use a free lesson).
 2. From 10 minutes before the start, open it on a computer and on a phone, and join from both.
-3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; leaving and joining
+3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; Share screen on a computer shows the screen on the other side (also in the app); leaving and joining
    again works; a parent can join their child's lesson; someone else's account can't open the link; after the
    room closes (10 minutes after the end, plus up to 5 minutes for the job) everyone is disconnected.
    On an iPhone, switch to another app for a minute during the lesson: the sound should keep going.
@@ -112,5 +120,5 @@ in-room buttons, still need the check in step 4 on the real call server.**
 - iPhone: the sound keeps going when you switch to another app (background audio); the camera pauses until you come
   back, as iOS requires. Android: switching to another app can stop the microphone on Android 11 and newer, because the
   "call in progress" notification (a foreground service) is not added yet. Stay in the app during the lesson.
-- No screen sharing or whiteboard in the room yet.
+- No whiteboard in the room yet; screen sharing only from a computer.
 - Background audio, chat and room closing were tested against stand-ins here; check them in step 4 on the real server.

@@ -64,13 +64,18 @@ def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
+TUTOR_AND_STUDENT = ["camera", "microphone", "screen_share", "screen_share_audio"]
+PARENT = ["camera", "microphone"]  # a parent who joins can be seen and heard, but does not share a screen
+
+
 def join_token(server: CallServer, *, identity: str, name: str, room: str, expires_at: int, metadata: dict[str, str],
-               now: int | None = None) -> str:
+               sources: list[str] | None = None, now: int | None = None) -> str:
     now = int(time.time()) if now is None else now
     claims = {
         "iss": server.api_key, "sub": identity, "nbf": now - 10, "exp": expires_at, "jti": uuid.uuid4().hex,
         "name": name, "metadata": json.dumps(metadata, separators=(",", ":")),
         "video": {"room": room, "roomJoin": True, "canPublish": True, "canSubscribe": True,
+                  "canPublishSources": sources or TUTOR_AND_STUDENT,
                   "canPublishData": True, "canUpdateOwnMetadata": False},  # data: the room's text chat (never stored)
     }
     header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())

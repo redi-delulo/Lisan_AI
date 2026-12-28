@@ -98,3 +98,20 @@ server**, so the website and the app get them in the user's language without any
   don't match the English, if an entry is no longer used, or if a message is built with an f-string.
 - Text people type themselves (a tutor's reason for declining, notes) is shown as written.
 - These translations also need the native-speaker review below.
+
+## Review by native speakers (rc41)
+
+All interface texts (website, app and server messages: 1,869 at rc41) are in the Sheet **"Lisan translation
+review"** in the owner's Claude artifacts, one row per English text, with columns English · Amharic · Amharic
+correction · Arabic · Arabic correction · Used in · Reviewer notes. Reviewers write a whole corrected text in a
+correction column and leave rows that are right empty. Help Center articles and the legal pages are not in it.
+
+To bring corrections back:
+
+1. Ask Claude to apply the corrections from the Sheet (it reads the Sheet directly), or download the "Texts" sheet as
+   CSV from the Sheet's page and run `node scripts/review-sheet.mjs import <file>.csv`.
+2. The script writes each correction to every place that text is translated (website and app dictionaries in `lib/`,
+   and `backend/app/i18n/server_texts.json`), and refuses a correction that loses or invents a `{value}`.
+3. Run `node scripts/export-i18n-web.mjs && node scripts/export-i18n-dart.mjs`, check, and commit.
+
+`node scripts/review-sheet.mjs export review.json` lists the texts again (for a fresh Sheet after many new texts).
