@@ -23,6 +23,8 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Dictionaries have a content hash in their names (scripts/export-i18n-web.mjs): keep them for a year.
+      { source: '/i18n/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       // Pictures change rarely: keep them a week, then check again in the background.
       ...['icons', 'illustrations', 'images', 'logo'].map((dir) => ({
         source: `/${dir}/:file*`, headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],

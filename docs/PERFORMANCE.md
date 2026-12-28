@@ -61,11 +61,34 @@ Notes:
   is live, real-user numbers (for example from the browser's own timing in an analytics tool you choose) would
   tell more.
 
+## Signed-in pages and dictionaries (rc34)
+
+| Change | Why |
+| --- | --- |
+| The website's server checks who is signed in while it makes the page (`lib/server-session.ts`) | The browser no longer asks `/auth/me` after its scripts load; the page arrives already signed in. If the backend can't answer within 2 s, the browser checks as before. Pages with a person's data are private and never cached. |
+| A person who has not picked a language gets the one they said they speak from the first paint | Before, an Amharic speaker first got an English page that switched after the sign-in check. |
+| Amharic and Arabic dictionaries are files the browser keeps for a year (`public/i18n`, `scripts/export-i18n-web.mjs`) | Each page carried its whole dictionary (about 38 kB) in the HTML, on every visit. Now the HTML is about 5 kB and the dictionary downloads once. |
+
+Results, same connection, before → after:
+
+| | First visit | Returning visit |
+| --- | --- | --- |
+| Family ready (English) | 7.37 → 7.40 s | 2.17 → 1.83 s |
+| AI Tutor ready (English) | 6.57 → 6.63 s | 2.06 → 1.77 s |
+| Progress ready (English) | 6.25 → 6.13 s | 2.04 → 1.82 s |
+| Family ready (Amharic) | 9.05 → 9.27 s | 2.68 → 1.83 s |
+| AI Tutor ready (Amharic) | 8.10 → 8.25 s | 2.59 → 1.89 s |
+| Amharic page downloaded, returning | — | 48–64 → 10–23 kB |
+| Amharic page full load, returning | — | 1.32–1.41 → 0.67–0.80 s |
+
+First visits are about the same (within run-to-run variation): they are dominated by downloading the scripts the
+first time, which this does not change. Returning visits, the usual case, are 0.3–0.8 s faster on signed-in pages,
+and Amharic and Arabic pages no longer download the dictionary again. Each signed-in page makes one request fewer.
+School's "ready" is left out: the old version showed a heading with no spinner before its data had arrived.
+
 ## What is still slow
 
-Signed-in pages still wait for: the main scripts (about 137 kB, mostly React and Next.js) → the sign-in check → the
-page's data. On this connection that chain takes about 5–7 s before Family or AI Tutor are ready. Bigger next steps:
-- Check the sign-in on the server while the page is made, so the page arrives with the person's data (removes one
-  round trip and the loading spinner).
-- Each Amharic or Arabic page carries its whole dictionary in the HTML (about 38 kB). Serving it as a separate file
-  the browser keeps would save that on every later visit.
+On a first visit, signed-in pages wait for the main scripts (about 137–195 kB, mostly React and Next.js), then the
+page's data: about 6–9 s on this connection. Next steps, if needed:
+- Fetch each screen's first data on the server too, so the page arrives with it.
+- Find out which parts of the 137 kB shared scripts could load later.

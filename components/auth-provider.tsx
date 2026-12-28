@@ -18,9 +18,11 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null)
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Me | null>(null)
-  const [loading, setLoading] = useState(true)
+/** `initial` comes from the server (lib/server-session.ts): the person is already known when the page arrives.
+ * undefined = the server could not check, so the browser asks as before. */
+export function AuthProvider({ children, initial }: { children: ReactNode; initial?: Me | null }) {
+  const [user, setUser] = useState<Me | null>(initial ?? null)
+  const [loading, setLoading] = useState(initial === undefined)
   const [offline, setOffline] = useState(false)
 
   const refresh = useCallback(async () => {
@@ -38,7 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     applyReadingPrefs(loadLocalReadingPrefs()) // guests and first paint
-    void refresh()
+    if (initial === undefined) void refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on first load
   }, [refresh])
 
   // Signed-in users get their saved reading preferences on every device.

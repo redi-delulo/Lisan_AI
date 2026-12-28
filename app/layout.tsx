@@ -11,7 +11,9 @@ import { cookies } from "next/headers"
 import { AuthProvider } from "@/components/auth-provider"
 import { I18nProvider } from "@/components/i18n-provider"
 import { dirOf, isLocale, LOCALE_COOKIE } from "@/lib/i18n"
-import { dictFor } from "@/lib/i18n-dicts"
+import { DICT_FILES } from "@/lib/i18n-files"
+import { preload } from "react-dom"
+import { serverSession } from "@/lib/server-session"
 
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
@@ -29,11 +31,17 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // The interface language is read on the server, so Arabic pages arrive right-to-left without a flash.
   const saved = (await cookies()).get(LOCALE_COOKIE)?.value
-  const locale = isLocale(saved) ? saved : "en"
+  const session = await serverSession()
+  const initialUser = session.state === "user" ? session.user : session.state === "guest" ? null : undefined
+  // No language chosen yet: a signed-in person gets the language they said they speak, from the first paint.
+  const spoken = initialUser?.profile.preferred_language
+  const locale = isLocale(saved) ? saved : isLocale(spoken) ? spoken : "en"
+  // The dictionary is a separate file the browser keeps (scripts/export-i18n-web.mjs); start it with the page.
+  if (locale !== "en") preload(DICT_FILES[locale], { as: "fetch", crossOrigin: "anonymous" })
   return (
     <html lang={locale} dir={dirOf(locale)} data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
       <body className="antialiased">
-        <AuthProvider><I18nProvider initial={locale} dict={dictFor(locale)} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
+        <AuthProvider initial={initialUser}><I18nProvider initial={locale} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
       </body>
     </html>
   )

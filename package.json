@@ -7,7 +7,7 @@
     "check:env": "node scripts/check-env.mjs",
     "predev": "npm run sync:assets && npm run check:env",
     "dev": "next dev",
-    "prebuild": "npm run sync:assets",
+    "prebuild": "npm run sync:assets && node scripts/export-i18n-web.mjs",
     "build": "next build",
     "prestart": "npm run check:env",
     "start": "next start -p ${PORT:-3000}",
@@ -34,6 +34,7 @@
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^2.6.2",
     "tailwindcss-animate": "^1.0.7"
   },
@@ -41,6 +42,7 @@
     "@types/node": "^20",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "jiti": "^1.21.7",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"

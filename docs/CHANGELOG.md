@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc34 — Faster signed-in pages (2026-12-28)
+
+- The website's server checks who is signed in while it makes the page (`lib/server-session.ts`, 2-second limit, falls back to the browser's check), so signed-in pages arrive ready and make one request fewer. Pages with personal data are private and never cached.
+- No language chosen yet: a signed-in person gets the language they speak from the first paint (no switch from English).
+- Amharic and Arabic dictionaries are separate files kept by the browser for a year (`scripts/export-i18n-web.mjs`, runs before every build and is checked in CI). Amharic page HTML: 44 kB → 5 kB.
+- Returning visits: Family, AI Tutor and Progress ready 0.3–0.8 s sooner; Amharic pages download 10–23 kB instead of 48–64 kB. First visits about the same. Numbers in docs/PERFORMANCE.md.
+- Tests: new browser test 10/10 (signed-in page from the server, private, Amharic from the kept file, switching languages, speaker's language, no errors); the site still works when the backend is down.
+
 ## 1.0.0-rc33 — Faster on slow mobile networks (2026-12-27)
 
 - Measured on a slow 3G-like connection with a slower phone CPU (`scripts/measure_slow_network.py`; method and full numbers in docs/PERFORMANCE.md).
