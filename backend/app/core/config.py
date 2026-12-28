@@ -49,6 +49,17 @@ class Settings(BaseSettings):
     # The whole service-account JSON file from Firebase (Project settings → Service accounts → Generate new private
     # key), as one value. Without it, phone notifications are off and the app says so; notices still show in Lisan.
     fcm_service_account_json: SecretStr | None = None
+    # --- Live video lessons (LiveKit: the MeliQ call server, with LiveKit Cloud as backup) ----------
+    # CALLS_URL is the server's wss:// address. Key and secret come from the server's config (the secret is
+    # at least 32 characters). Without them, "Join lesson" says video lessons are not available yet.
+    calls_url: str = ""
+    calls_api_key: str = ""
+    calls_api_secret: SecretStr | None = None
+    calls_backup_url: str = ""
+    calls_backup_api_key: str = ""
+    calls_backup_api_secret: SecretStr | None = None
+    calls_join_early_minutes: int = 10      # the lesson room opens this long before the start
+    calls_stay_after_minutes: int = 10      # and closes this long after the end
     # --- Payments (Chapa) -------------------------------------------------------
     # Secret key from the Chapa dashboard (test key starts with CHASECK_TEST-). Without it, payments are off.
     chapa_secret_key: SecretStr | None = None
@@ -150,6 +161,9 @@ class Settings(BaseSettings):
                 parse_service_account(self.fcm_service_account_json.get_secret_value())
             except ValueError as e:
                 problems.append(f"FCM_SERVICE_ACCOUNT_JSON: {e}")
+        from app.services.calls import config_problems
+
+        problems.extend(config_problems(self))
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Lisan uses the camera only when you choose to take a profile photo.</string>
+	<string>Lisan uses the camera only when you choose to take a profile photo or turn your camera on in a video lesson.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lisan opens your photos only when you choose a profile photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lisan uses the microphone only when you tap it, so you can speak to the tutor instead of typing.</string>
+	<string>Lisan uses the microphone only when you tap it to speak instead of typing, or when you are in a video lesson with your tutor.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your words are turned into text so you can check them before sending them to the tutor. Lisan never receives your voice.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

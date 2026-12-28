@@ -1,0 +1,93 @@
+# Video lessons
+
+Students, tutors and parents join a confirmed lesson's video room from **Lessons** on the website or **My lessons**
+in the app. Calls run on LiveKit: the MeliQ Tech call server on Oracle Cloud (shared with other MeliQ apps), with
+LiveKit Cloud as an optional backup. Until the settings below are set, "Join video lesson" is hidden and lessons
+can still use a meeting link from the tutor (Zoom, Meet, Jitsi), as before.
+
+## Who can join, and when
+
+- Only the lesson's tutor, the student, and the student's linked parent or guardian. Anyone else gets "Lesson not found".
+- Only for lessons that are **accepted and paid** (or free), with a tutor who is still approved.
+- The room opens **10 minutes before** the start and closes **10 minutes after** the end
+  (`CALLS_JOIN_EARLY_MINUTES`, `CALLS_STAY_AFTER_MINUTES`). The pass stops working then, and the website and app
+  leave the room at that time.
+- Everyone in the room sees the student's **first name** only. A parent shows with a "Parent" label.
+- **Nothing is recorded.** The pass gives no recording or admin rights, and the backend stores only who joined
+  and when (`lesson_joins`), for the lesson record and payout questions.
+
+## How it works
+
+1. The website or app asks the backend `POST /api/v1/bookings/{id}/call`.
+2. The backend checks everything above and returns the call server's address and a short **pass** (a LiveKit
+   access token, signed with the server's API secret). The secret never leaves the backend.
+3. The website (`livekit-client`) or app (`livekit_client`) connects with the pass. If the main server can't be
+   reached and a backup is set, it asks for a backup pass (`{"backup": true}`) and tries LiveKit Cloud.
+
+Video is sent at 360p with simulcast, so slow connections get a smaller copy. "Join with the camera off" makes a
+sound-only lesson, which works on weak mobile data.
+
+## Setting it up
+
+### 1. On the MeliQ call server (Oracle VM)
+
+Add a **separate key pair for Lisan** to the LiveKit config (`livekit.yaml`), next to the existing one, so either
+app's key can be changed without touching the other:
+
+```yaml
+keys:
+  <existing key>: <existing secret>
+  LISAN_API_KEY_NAME: <a new random secret, at least 32 characters>
+```
+
+Make a random secret with `openssl rand -base64 36`, keep it in your password manager, and restart LiveKit.
+Room names start with `lisan-lesson-`, so they never clash with other apps' rooms.
+
+For networks that block ordinary video calls (some school and office Wi-Fi), turn on LiveKit's TURN on TLS port 443
+if it isn't already: it is in the same `livekit.yaml` (`turn:` with `tls_port: 443` and a domain with a certificate).
+
+### 2. Backend settings (where the API runs)
+
+| Setting | Value |
+| --- | --- |
+| `CALLS_URL` | `wss://<call server domain>` (must start with `wss://` in production) |
+| `CALLS_API_KEY` | the key name from step 1 |
+| `CALLS_API_SECRET` | the secret from step 1 (at least 32 characters) |
+| `CALLS_BACKUP_URL`, `CALLS_BACKUP_API_KEY`, `CALLS_BACKUP_API_SECRET` | optional: a LiveKit Cloud project's URL and API key |
+
+Never paste these into chat or commit them. The backend refuses to start in production if the three main settings
+are only partly set, the URL isn't `wss://`, or a secret is shorter than 32 characters.
+`python -m app.ops.preflight` and **Admin → System** show "Video lessons" as on or off.
+
+### 3. Website setting (where the Next.js site runs)
+
+The website's security policy only lets the browser connect to listed call servers:
+
+```
+CALLS_HOSTS=<call server domain>,*.livekit.cloud
+```
+
+Leave out `*.livekit.cloud` if you don't use a LiveKit Cloud backup (LiveKit Cloud uses regional sub-domains,
+hence the `*`). For testing on your own computer, `ws://localhost:7880` is also accepted.
+
+### 4. Check it
+
+1. Book a lesson between two test accounts, accept it, and pay with a Chapa **test** key (or use a free lesson).
+2. From 10 minutes before the start, open it on a computer and on a phone, and join from both.
+3. Check: both see and hear each other; mute and camera buttons work; leaving and joining again works;
+   a parent can join their child's lesson; someone else's account can't open the link.
+4. Try a phone on mobile data with the camera off.
+
+## Not tested here yet
+
+This workspace can't run a real LiveKit server (its downloads are blocked). The website, app and backend were tested
+against a stand-in server that checks every pass exactly as LiveKit does and then refuses the call, which covers
+the join rules, the pass, the switch to the backup server and the error messages. **Real sound and video, and the
+in-room buttons, still need the check in step 4 on the real call server.**
+
+## Limits
+
+- When the room closes, the website and app leave it, but the call server doesn't push out someone using an old,
+  still-open copy of the page. The pass can't be used to join again after the room closes.
+- The app has no background mode for calls yet: switching to another app on iPhone may pause your camera.
+- No chat, screen sharing or whiteboard in the room yet.

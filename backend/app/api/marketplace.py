@@ -27,7 +27,7 @@ from app.marketplace.service import (
 )
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
-from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilitySlot, Booking, LessonJoin, TutorDocument, TutorProfile, TutorReview
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.models.user import User
@@ -35,7 +35,7 @@ from app.payments.service import start_refund
 from app.core.config import get_settings
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
 from app.school.uploads import content_disposition, UploadRejected, safe_display_name, validate_upload
-from app.services import audit, family
+from app.services import audit, calls, family
 from app.services.notices import iso, notify
 from app.services.storage import get_storage
 
@@ -366,6 +366,10 @@ class BookingOut(BaseModel):
     needs_guardian: bool
     can_review: bool
     my_review: dict | None
+    calls_available: bool          # built-in video lessons are switched on and this lesson is confirmed
+    call_opens_at: datetime
+    call_closes_at: datetime
+    joined: dict[str, bool]        # who has come to the video room: {"tutor": ..., "student": ...}
 
 
 def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
@@ -377,6 +381,9 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     payable = b.status == "accepted" and b.payment_status == "awaiting_payment" and as_utc(b.start_at) > utcnow()
     can_pay = payable and ((role == "student" and not minor) or role == "guardian")
     lesson_on = b.status == "accepted" and b.payment_status in ("paid", "not_required")
+    opens, closes = call_window(b)
+    came = set(db.scalars(select(LessonJoin.role).where(LessonJoin.booking_id == b.id).distinct())) if b.status in ("accepted", "completed") else set()
+    joined = {"tutor": "tutor" in came, "student": "student" in came}
     # Tutors see the student's first name only; students and guardians see the tutor's full name.
     student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
     return BookingOut(
@@ -386,6 +393,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=minor,
         needs_guardian=b.status == "pending_guardian", can_review=role == "student" and b.status == "completed" and rev is None,
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and role == "student" else None,
+        calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
     )
 
 
@@ -550,6 +558,93 @@ def complete_booking(booking_id: str, ctx: AuthContext = Depends(require_permiss
     b.status = "completed"
     db.commit()
     return _booking_out(db, b, "tutor")
+
+
+# =============================================================================================
+# Live video lessons
+# =============================================================================================
+def call_window(b: Booking) -> tuple[datetime, datetime]:
+    s = get_settings()
+    return (as_utc(b.start_at) - timedelta(minutes=s.calls_join_early_minutes),
+            as_utc(b.end_at) + timedelta(minutes=s.calls_stay_after_minutes))
+
+
+class CallIn(StrictModel):
+    backup: bool = False  # the app asks for the backup server when the main one can't be reached
+
+
+class CallOut(BaseModel):
+    url: str
+    token: str
+    room: str
+    expires_at: datetime
+    role: Literal["student", "tutor", "guardian"]
+    server: Literal["primary", "backup"]
+    has_backup: bool
+    subject: str
+    tutor_name: str
+    student_name: str
+
+
+def _call_role(db: Session, b: Booking, user_id: str) -> Literal["student", "tutor", "guardian"] | None:
+    if b.student_user_id == user_id:
+        return "student"
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    if t is not None and t.user_id == user_id and b.status != "pending_guardian":
+        return "tutor"
+    if db.scalar(select(ParentChildLink.id).where(ParentChildLink.parent_user_id == user_id, ParentChildLink.child_user_id == b.student_user_id,
+                                                  ParentChildLink.status == "active").limit(1)):
+        return "guardian"  # a parent or guardian may join their child's lesson at any time
+    return None
+
+
+@router.post("/bookings/{booking_id}/call", response_model=CallOut)
+def join_call(booking_id: str, body: CallIn, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> CallOut:
+    b = db.get(Booking, booking_id)
+    role = _call_role(db, b, ctx.user.id) if b else None
+    if b is None or role is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    found = calls.servers()
+    if not found:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Video lessons are not available yet. Use the meeting link from your tutor, if there is one.")
+    server = next((x for x in found if x.name == "backup"), None) if body.backup else found[0]
+    if server is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The video server can't be reached right now. Please try again in a minute.")
+    expire_stale(db, b)
+    if b.status != "accepted" or b.payment_status not in ("paid", "not_required"):
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This lesson is not confirmed, so the video room is closed.")
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    if t is None or t.status != "approved":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This tutor can't teach right now, so the video room is closed.")
+    opens, closes = call_window(b)
+    now = utcnow()
+    if now < opens:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The video room opens {minutes} minutes before the lesson starts.".format(
+            minutes=get_settings().calls_join_early_minutes))
+    if now >= closes:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This lesson has ended, so the video room is closed.")
+    if not limiter.hit(f"call:{ctx.user.id}:{b.id}", 30, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries to join. Please wait a few minutes.")
+
+    st = db.get(User, b.student_user_id)
+    tu = db.get(User, t.user_id)
+    first = _first_name(st) if st else ""
+    tutor_name = tu.profile.full_name if tu else ""
+    # Inside the room everyone sees the student's first name only, as tutors do everywhere else.
+    # A parent shows by first name; the website and app add a "parent" label from the role in the pass.
+    shown = {"student": first, "tutor": tutor_name, "guardian": _first_name(ctx.user)}[role]
+    token = calls.join_token(server, identity=f"{role}:{ctx.user.id}", name=shown, room=calls.room_name(b.id),
+                             expires_at=int(closes.timestamp()), metadata={"role": role})
+    first_time = db.scalar(select(LessonJoin.id).where(LessonJoin.booking_id == b.id, LessonJoin.user_id == ctx.user.id).limit(1)) is None
+    db.add(LessonJoin(booking_id=b.id, user_id=ctx.user.id, role=role, server=server.name))
+    if first_time:
+        audit.record(db, "booking.call_joined", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id,
+                     details={"role": role, "server": server.name}, request=request)
+    db.commit()
+    return CallOut(url=server.url, token=token, room=calls.room_name(b.id), expires_at=closes, role=role, server=server.name,
+                   has_backup=len(found) > 1, subject=b.subject, tutor_name=tutor_name,
+                   student_name=st.profile.full_name if (st and role != "tutor") else first)
 
 
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)

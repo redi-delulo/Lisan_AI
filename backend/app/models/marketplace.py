@@ -90,6 +90,20 @@ class Booking(IdMixin, TimestampMixin, Base):
     payment_status: Mapped[str] = mapped_column(String(20), default="not_required", server_default="not_required", nullable=False)
 
 
+class LessonJoin(IdMixin, Base):
+    """One row each time someone is given a pass into a lesson's video room. Shows who came, for the lesson
+    record and for payout questions. No audio, video or chat is ever stored."""
+
+    __tablename__ = "lesson_joins"
+    __table_args__ = (Index("ix_lesson_joins_booking", "booking_id", "role"),)
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # student | tutor | guardian
+    server: Mapped[str] = mapped_column(String(16), nullable=False)  # primary | backup
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class TutorReview(IdMixin, Base):
     __tablename__ = "tutor_reviews"
     __table_args__ = (UniqueConstraint("booking_id", name="uq_tutor_reviews_booking"),)

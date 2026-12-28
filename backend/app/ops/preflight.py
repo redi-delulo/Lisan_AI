@@ -80,6 +80,14 @@ def _config(s: Settings, stage: str) -> list[Check]:
         out.append(_c(WARN, "Payments", "Production uses a Chapa TEST key: no real money will be taken"))
     else:
         out.append(_c(PASS, "Payments", "Chapa test key set" if test_key else "Chapa live key set"))
+    from app.services import calls
+
+    found = calls.servers(s)
+    if not found:
+        out.append(_c(WARN, "Video lessons", "Off: CALLS_URL, CALLS_API_KEY and CALLS_API_SECRET are not set (see docs/VIDEO_LESSONS.md)"))
+    else:
+        out.append(_c(PASS, "Video lessons", "Call server and backup set") if len(found) > 1
+                   else _c(PASS, "Video lessons", "Call server set, no backup"))
     from app.services import push
 
     out.append(_c(PASS, "Phone notifications", "Firebase is set up") if push.available()

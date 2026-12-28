@@ -42,6 +42,7 @@ export function PrivacyScreen() {
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
         <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>
         <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
+        <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
 
@@ -60,6 +61,7 @@ export function PrivacyScreen() {
         <li><strong>Chapa</strong> processes payments. <strong>Resend</strong> sends our emails. <strong>Railway</strong> hosts our servers and database.</li>
         <li><strong>Tutors</strong> see a student’s first name, the lesson note and (for under-18s) that the student is a child. Parents see their linked children’s activity and results.</li>
         <li><strong>Class teachers</strong> see the names of students in their class and their results on that class’s homework. If the student (adults, when joining) or their parent or guardian (children, when allowing the class) agrees, the teacher also sees how many days the student studied and their practice in that class’s subject. Teachers never see what a student asked the AI, or anything from other classes.</li>
+        <li><strong>Video lessons</strong> run on our own call server (MeliQ Tech, hosted on Oracle Cloud); if it is down, on LiveKit Cloud as a backup. Sound and video pass through the server live, protected in transit, and are not recorded. Only the tutor, the student and the student’s parent or guardian can join, and only during the lesson time.</li>
         <li><strong>Phone notifications</strong> (only if you turn them on): Google Firebase receives a code for your phone and the notice title (for example “Lesson update”), never names or details.</li>
         <li><strong>Speaking and listening.</strong> When you tap the microphone, your browser or phone turns your voice into text using its own speech service (for example Google or Apple), under that company’s privacy terms. Lisan receives only the words, never the audio. Read-aloud uses your device’s own voices.</li>
         <li>Authorities, only when the law requires it.</li>
@@ -112,6 +114,7 @@ export function TermsScreen() {
 
       <h2>Tutors</h2>
       <ul>
+        <li>Video lessons may not be recorded, filmed or screenshotted by anyone without the agreement of everyone in the lesson (for a child, the parent or guardian). A parent or guardian may join their child’s lessons at any time.</li>
         <li>Tutors must be 18+, pass identity checks, and — to teach under-18s — provide a police clearance. Tutors are independent and responsible for their lessons.</li>
         <li>Keep all communication and payment on Lisan. Do not ask students for phone numbers, social media or payment outside Lisan. Breaking this can lead to suspension.</li>
       </ul>

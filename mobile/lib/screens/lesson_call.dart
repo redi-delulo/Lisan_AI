@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:intl/intl.dart';
+import 'package:livekit_client/livekit_client.dart' hide Session;
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../i18n.dart';
+import '../session.dart';
+import '../ui.dart';
+
+/// Joins a LiveKit room with a pass from our backend. Replaceable in tests.
+typedef RoomConnector = Future<Room> Function(String url, String token);
+
+Future<Room> liveKitConnect(String url, String token) async {
+  final room = Room(roomOptions: const RoomOptions(
+    adaptiveStream: true, dynacast: true,
+    defaultCameraCaptureOptions: CameraCaptureOptions(params: VideoParametersPresets.h360_169),
+    defaultVideoPublishOptions: VideoPublishOptions(simulcast: true),
+  ));
+  try {
+    await room.connect(url, token);
+  } catch (_) {
+    await room.dispose();
+    rethrow;
+  }
+  return room;
+}
+
+String _noDevices() => tr('Lisan can\'t use your camera or microphone. Allow them in your phone\'s settings, or join with them off.');
+
+/// A time like "3:50 PM", in the app language (the same style as lesson times).
+String _hm(String iso) {
+  final d = DateTime.parse(iso).toLocal();
+  try {
+    return DateFormat('h:mm a', Lang.instance.code).format(d);
+  } catch (_) {
+    return DateFormat('h:mm a', 'en').format(d);
+  }
+}
+
+/// The "Join video lesson" button on a lesson card, for confirmed lessons while the room can still open.
+class VideoJoinButton extends StatelessWidget {
+  const VideoJoinButton({super.key, required this.b, this.connect});
+  final Map<String, dynamic> b;
+  final RoomConnector? connect;
+
+  @override
+  Widget build(BuildContext context) {
+    if (b['calls_available'] != true || b['status'] != 'accepted') return const SizedBox.shrink();
+    if (!DateTime.now().isBefore(DateTime.parse(b['call_closes_at'] as String))) return const SizedBox.shrink();
+    final opens = DateTime.parse(b['call_opens_at'] as String);
+    return Padding(padding: const EdgeInsets.only(top: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      FilledButton.icon(
+        icon: const Icon(Icons.videocam),
+        label: Text(tr('Join video lesson')),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LessonCallScreen(b: b, connect: connect))),
+      ),
+      if (DateTime.now().isBefore(opens))
+        Padding(padding: const EdgeInsets.only(top: 4), child: Muted(tr('Opens at {time}, 10 minutes before the lesson.', {'time': _hm(b['call_opens_at'] as String)}), size: 12)),
+    ]));
+  }
+}
+
+class LessonCallScreen extends StatefulWidget {
+  const LessonCallScreen({super.key, required this.b, this.connect});
+  final Map<String, dynamic> b;
+  final RoomConnector? connect;
+  @override
+  State<LessonCallScreen> createState() => _LessonCallScreenState();
+}
+
+enum _Phase { ready, joining, inRoom, reconnecting, left, ended }
+
+class _LessonCallScreenState extends State<LessonCallScreen> {
+  _Phase _phase = _Phase.ready;
+  bool _mic = true, _cam = true;
+  String? _error, _note;
+  Room? _room;
+  EventsListener<RoomEvent>? _events;
+  Timer? _closeTimer, _tick;
+
+  Map<String, dynamic> get b => widget.b;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) { if (mounted && _phase == _Phase.ready) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _closeTimer?.cancel();
+    unawaited(_events?.dispose());
+    unawaited(_room?.disconnect());
+    unawaited(_room?.dispose());
+    super.dispose();
+  }
+
+  Future<void> _enter(Map<String, dynamic> pass) async {
+    final room = await (widget.connect ?? liveKitConnect)(pass['url'] as String, pass['token'] as String);
+    _room = room;
+    _events = room.createListener()
+      ..on<RoomReconnectingEvent>((_) => _set(_Phase.reconnecting))
+      ..on<RoomReconnectedEvent>((_) => _set(_Phase.inRoom))
+      ..on<RoomDisconnectedEvent>((_) { if (_room == room && _phase != _Phase.ended) _leave(_Phase.left); })
+      ..on<RoomEvent>((_) { if (mounted) setState(() {}); });
+    final ends = DateTime.parse(pass['expires_at'] as String).difference(DateTime.now());
+    _closeTimer = Timer(ends.isNegative ? Duration.zero : ends, () => _leave(_Phase.ended));
+    _set(_Phase.inRoom);
+    try {
+      await room.localParticipant?.setMicrophoneEnabled(_mic);
+      await room.localParticipant?.setCameraEnabled(_cam);
+    } catch (_) {
+      if (mounted) setState(() => _note = _noDevices());
+    }
+  }
+
+  void _set(_Phase p) { if (mounted) setState(() => _phase = p); }
+
+  Future<void> _join() async {
+    final api = context.read<Session>().api;
+    setState(() { _phase = _Phase.joining; _error = null; _note = null; });
+    Map<String, dynamic> pass;
+    try {
+      pass = await api.post('/bookings/${b['id']}/call', {'backup': false}) as Map<String, dynamic>;
+    } catch (e) {
+      if (mounted) setState(() { _error = errorText(e); _phase = _Phase.ready; });
+      return;
+    }
+    try {
+      await _enter(pass);
+      return;
+    } catch (_) {/* the main call server could not be reached */}
+    if (pass['has_backup'] == true) {
+      if (mounted) setState(() => _note = tr('Trying the backup video server…'));
+      try {
+        await _enter(await api.post('/bookings/${b['id']}/call', {'backup': true}) as Map<String, dynamic>);
+        if (mounted) setState(() => _note = null);
+        return;
+      } catch (_) {/* fall through */}
+    }
+    if (mounted) setState(() { _note = null; _error = tr('We couldn\'t connect to the video lesson. Check your internet connection and try again.'); _phase = _Phase.ready; });
+  }
+
+  Future<void> _leave([_Phase why = _Phase.left]) async {
+    _closeTimer?.cancel();
+    final room = _room;
+    _room = null;
+    await _events?.dispose();
+    _events = null;
+    await room?.disconnect();
+    await room?.dispose();
+    _set(why);
+  }
+
+  Future<void> _toggle(bool mic) async {
+    final lp = _room?.localParticipant;
+    if (lp == null) return;
+    try {
+      if (mic) {
+        await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled());
+      } else {
+        await lp.setCameraEnabled(!lp.isCameraEnabled());
+      }
+      _note = null;
+    } catch (_) {
+      _note = _noDevices();
+    }
+    if (mounted) setState(() {});
+  }
+
+  String _roleOf(Participant p) {
+    final fromId = p.identity.split(':').first;
+    if (fromId.isNotEmpty) return fromId;
+    try { return (jsonDecode(p.metadata ?? '{}') as Map<String, dynamic>)['role'] as String? ?? ''; } catch (_) { return ''; }
+  }
+
+  Widget _tile(Participant p, bool local) {
+    final pub = p.videoTrackPublications.where((x) => x.source == TrackSource.camera).firstOrNull;
+    final track = pub?.track as VideoTrack?;
+    final role = {'tutor': tr('Tutor'), 'student': tr('Student'), 'guardian': tr('Parent')}[_roleOf(p)];
+    final name = '${p.name}${local ? ' (${tr('you')})' : ''}${role != null ? ' · $role' : ''}';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        decoration: BoxDecoration(color: Brand.navy, border: p.isSpeaking ? Border.all(color: Brand.orange, width: 3) : null),
+        child: AspectRatio(aspectRatio: 16 / 9, child: Stack(fit: StackFit.expand, children: [
+          if (track != null && pub?.muted != true)
+            VideoTrackRenderer(track, mirrorMode: local ? VideoViewMirrorMode.mirror : VideoViewMirrorMode.off)
+          else
+            Center(child: CircleAvatar(radius: 28, backgroundColor: Colors.white24, child: Text((p.name.isEmpty ? '?' : p.name[0]).toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)))),
+          Positioned(left: 8, right: 8, bottom: 8, child: Row(children: [
+            Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), color: Colors.black54,
+                child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)))),
+            if (!p.isMicrophoneEnabled()) Padding(padding: const EdgeInsets.only(left: 6), child: Semantics(label: tr('Microphone off'), child: const Icon(Icons.mic_off, color: Colors.white, size: 18))),
+          ])),
+        ])),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tutorView = b['role'] == 'tutor';
+    final other = tutorView ? tr('Student: {name}', {'name': b['student_name']}) : tr('Tutor: {name}', {'name': b['tutor_name']});
+    final live = _phase == _Phase.inRoom || _phase == _Phase.reconnecting;
+    final room = _room;
+    final now = DateTime.now();
+    final opens = DateTime.parse(b['call_opens_at'] as String);
+    final closes = DateTime.parse(b['call_closes_at'] as String);
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Video lesson'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        H('${tr(b['subject'] as String)} · ${when(b['start_at'] as String)}', size: 16),
+        Muted(other, size: 13),
+        const SizedBox(height: 12),
+        if (_phase == _Phase.reconnecting) Box(child: Row(children: [const Icon(Icons.wifi_off, color: Brand.orangeDark), const SizedBox(width: 8), Expanded(child: Text(tr('The connection dropped. Reconnecting…')))])),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700))),
+        if (_note != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_note!, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700))),
+        if (live && room != null) ...[
+          for (final Participant p in <Participant>[?room.localParticipant, ...room.remoteParticipants.values])
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: _tile(p, p == room.localParticipant)),
+          if (room.remoteParticipants.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Muted(tutorView ? tr('Waiting for the student to join…') : tr('Waiting for the tutor to join…')))),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => _toggle(true), icon: Icon(room.localParticipant?.isMicrophoneEnabled() == true ? Icons.mic : Icons.mic_off),
+                label: Text(room.localParticipant?.isMicrophoneEnabled() == true ? tr('Mute') : tr('Unmute'))),
+            OutlinedButton.icon(onPressed: () => _toggle(false), icon: Icon(room.localParticipant?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off),
+                label: Text(room.localParticipant?.isCameraEnabled() == true ? tr('Stop camera') : tr('Start camera'))),
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: () => _leave(), icon: const Icon(Icons.call_end), label: Text(tr('Leave'))),
+          ]),
+        ] else Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (_phase == _Phase.ended) Padding(padding: const EdgeInsets.only(bottom: 8), child: H(tr('The lesson time is over. The video room is closed.'), size: 14)),
+          if (_phase == _Phase.left) Padding(padding: const EdgeInsets.only(bottom: 8), child: H(tr('You left the lesson. You can join again until the lesson ends.'), size: 14)),
+          if (!now.isBefore(closes))
+            Muted(tr('This lesson has ended, so the video room is closed.'))
+          else ...[
+            if (now.isBefore(opens)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted(tr('The video room opens at {time}, 10 minutes before the lesson.', {'time': _hm(b['call_opens_at'] as String)}))),
+            if (b['role'] == 'guardian') Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr('You join as your child\'s parent. The tutor and your child will see that you are in the room.'))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Microphone on')), value: _mic, onChanged: (v) => setState(() => _mic = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Camera on')), value: _cam, onChanged: (v) => setState(() => _cam = v)),
+            Muted(tr('Slow internet? Join with the camera off: the lesson works well with sound only.'), size: 12),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _phase == _Phase.joining || now.isBefore(opens) ? null : _join,
+              icon: _phase == _Phase.joining ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.videocam),
+              label: Text(_phase == _Phase.left ? tr('Join again') : tr('Join video lesson')),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.verified_user, color: Brand.green, size: 18), const SizedBox(width: 6),
+            Expanded(child: Muted(tr('Lessons are not recorded. Your camera and microphone are used only while you are in the room. Only the tutor, the student and the student\'s parent can join.'), size: 12)),
+          ]),
+        ])),
+      ]),
+    );
+  }
+}

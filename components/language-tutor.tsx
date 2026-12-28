@@ -35,6 +35,7 @@ const LOAD = {
   help: () => import("@/components/screens/help"),
   home: () => import("@/components/screens/home"),
   legal: () => import("@/components/screens/legal"),
+  lesson: () => import("@/components/screens/lesson"),
   notices: () => import("@/components/screens/notices"),
   practice: () => import("@/components/screens/practice"),
   pricing: () => import("@/components/screens/pricing"),
@@ -68,6 +69,7 @@ const ClassesScreen = dynamic(() => LOAD.classes().then((m) => m.ClassesScreen),
 const NoticesScreen = dynamic(() => LOAD.notices().then((m) => m.NoticesScreen), { loading: () => <LoadingState /> })
 const ProgressScreen = dynamic(() => LOAD.progress().then((m) => m.ProgressScreen), { loading: () => <LoadingState /> })
 const CompetitionsScreen = dynamic(() => LOAD.competitions().then((m) => m.CompetitionsScreen), { loading: () => <LoadingState /> })
+const LessonScreen = dynamic(() => LOAD.lesson().then((m) => m.LessonScreen), { loading: () => <LoadingState /> })
 const BookingsScreen = dynamic(() => LOAD.bookings().then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
 const EarningsScreen = dynamic(() => LOAD.earnings().then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
 const FinanceScreen = dynamic(() => LOAD.finance().then((m) => m.FinanceScreen), { loading: () => <LoadingState /> })
@@ -86,6 +88,7 @@ const SCREENS: Record<string, ScreenDef> = {
   school: { nav: "school", load: LOAD.school, render: () => <SchoolScreen /> },
   exams: { nav: "school", auth: true, load: LOAD.exams, render: () => <ExamsScreen /> },
   bookings: { nav: "tutors", auth: true, load: LOAD.bookings, render: () => <BookingsScreen /> },
+  lesson: { nav: "tutors", auth: true, load: LOAD.lesson, render: () => <LessonScreen /> },
   teach: { nav: "tutors", auth: true, load: LOAD.teach, render: () => <TeachScreen /> },
   "tutor-verification": { nav: "none", auth: true, load: LOAD.tutor_verification, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, load: LOAD.earnings, render: () => <EarningsScreen /> },

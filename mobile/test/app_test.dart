@@ -6,12 +6,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:livekit_client/livekit_client.dart' show Room;
 import 'package:lisan_ai/api.dart';
 import 'package:lisan_ai/i18n.dart';
 import 'package:lisan_ai/main.dart';
 import 'package:lisan_ai/offline.dart';
 import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
+import 'package:lisan_ai/screens/lesson_call.dart';
+import 'package:lisan_ai/screens/tutors.dart';
 import 'package:lisan_ai/screens/listening.dart';
 import 'package:lisan_ai/screens/notices.dart';
 import 'package:lisan_ai/pronunciation.dart';
@@ -39,6 +42,19 @@ bool studentShares = true;
 bool childShares = false;
 List<Map<String, dynamic>> teachHomework = [];
 bool asTeacher = false;
+/// Video lessons: which call servers the fake backend has ('none', 'main' or 'both'); a lesson opening in [lessonIn].
+String callServers = 'main';
+Duration lessonIn = const Duration(minutes: 5);
+Map<String, dynamic> lesson() {
+  final start = DateTime.now().toUtc().add(lessonIn);
+  return {
+    'id': 'B1', 'role': 'student', 'status': 'accepted', 'status_reason': '', 'start_at': start.toIso8601String(), 'end_at': start.add(const Duration(hours: 1)).toIso8601String(),
+    'duration_minutes': 60, 'subject': 'Mathematics', 'note': '', 'price_amount': 400, 'currency': 'ETB', 'payment_status': 'paid', 'can_pay': false, 'meeting_url': null,
+    'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
+    'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
+    'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
+  };
+}
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -196,6 +212,15 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           final b = jsonDecode(req.body) as Map;
           user['profile'] = <String, dynamic>{...(user['profile'] as Map), ...b};
           return json(user);
+        case '/api/v1/bookings':
+          return json([lesson()]);
+        case '/api/v1/bookings/B1/call':
+          if (callServers == 'none') return json({'detail': 'Video lessons are not available yet. Use the meeting link from your tutor, if there is one.'}, 503);
+          final backup = (jsonDecode(req.body) as Map)['backup'] == true;
+          if (backup && callServers != 'both') return json({'detail': "The video server can't be reached right now. Please try again in a minute."}, 503);
+          return json({'url': backup ? 'wss://backup.example.com' : 'wss://call.example.com', 'token': backup ? 'pass-backup' : 'pass-main', 'room': 'lisan-lesson-B1',
+                       'expires_at': DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String(), 'role': 'student', 'server': backup ? 'backup' : 'primary',
+                       'has_backup': callServers == 'both', 'subject': 'Mathematics', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali'});
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -860,6 +885,62 @@ void main() {
     expect(teachHomework, isEmpty);
     asTeacher = false;
   });
+  testWidgets('video lessons: join button, the pass from the server, backup server, clear messages', (tester) async {
+    final seen = <http.Request>[];
+    final tried = <String>[];
+    callServers = 'both';
+    lessonIn = const Duration(minutes: 5);
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    // No real video here: the stand-in connection records the server and pass, then fails like an unreachable server.
+    Future<Room> unreachable(String url, String token) async { tried.add('$url $token'); throw Exception('unreachable'); }
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: Scaffold(body: ListView(children: [BookingCard(b: lesson(), onChanged: () {})])))));
+    expect(find.text('Join video lesson'), findsOneWidget);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: LessonCallScreen(b: lesson(), connect: unreachable))));
+    await tester.pump();
+    expect(find.textContaining('Lessons are not recorded.'), findsOneWidget);
+    expect(find.text('Tutor: Selam Ahmed'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Camera on'));
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Camera on')).value, isFalse);
+    await tester.tap(find.text('Join video lesson'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tried, ['wss://call.example.com pass-main', 'wss://backup.example.com pass-backup']); // main server first, then the backup
+    expect(seen.where((r) => r.url.path == '/api/v1/bookings/B1/call').map((r) => jsonDecode(r.body)['backup']).toList(), [false, true]);
+    expect(find.textContaining("We couldn't connect to the video lesson."), findsOneWidget);
+    expect(find.text('Join video lesson'), findsOneWidget); // can try again
+
+    // Without call servers the server's message is shown and nothing is tried.
+    callServers = 'none';
+    tried.clear();
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: LessonCallScreen(b: {...lesson(), 'calls_available': true}, connect: unreachable))));
+    await tester.pump();
+    await tester.tap(find.text('Join video lesson'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tried, isEmpty);
+    expect(find.textContaining('Video lessons are not available yet.'), findsOneWidget);
+    // And the lesson card has no join button.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: Scaffold(body: ListView(children: [BookingCard(b: lesson(), onChanged: () {})])))));
+    expect(find.text('Join video lesson'), findsNothing);
+
+    // A lesson in 3 hours: the room is not open yet.
+    callServers = 'main';
+    lessonIn = const Duration(hours: 3);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: LessonCallScreen(b: lesson(), connect: unreachable))));
+    await tester.pump();
+    expect(find.textContaining('The video room opens at'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.ancestor(of: find.text('Join video lesson'), matching: find.byWidgetPredicate((w) => w is FilledButton))).onPressed, isNull);
+
+    // Amharic.
+    Lang.instance.code = 'am';
+    lessonIn = const Duration(minutes: 5);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: LessonCallScreen(b: lesson(), connect: unreachable))));
+    await tester.pump();
+    expect(find.text('የቪዲዮ ትምህርቱን ተቀላቀል'), findsOneWidget);
+    Lang.instance.reset();
+  });
+
 }
 
 class FakePush implements PushClient {

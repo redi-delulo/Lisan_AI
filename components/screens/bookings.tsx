@@ -63,6 +63,31 @@ export function when(b: Booking) {
   return `${s.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}, ${s.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${b.duration_minutes} min`
 }
 
+/** "Join video lesson" for confirmed lessons, and who came to the video room. */
+export function VideoJoin({ b }: { b: Booking }) {
+  const t = useT()
+  const [, tick] = useState(0)
+  useEffect(() => { const id = window.setInterval(() => tick((n) => n + 1), 30_000); return () => window.clearInterval(id) }, [])
+  const now = Date.now()
+  const open = b.calls_available && b.status === "accepted" && now < new Date(b.call_closes_at).getTime()
+  const opensAt = new Date(b.call_opens_at)
+  const came = b.role === "tutor" ? b.joined.student : b.joined.tutor
+  const started = now >= new Date(b.start_at).getTime()
+  return (
+    <>
+      {open && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href={`/lesson?booking=${encodeURIComponent(b.id)}`} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm"><Video className="h-4 w-4" /> {t("Join video lesson")}</Link>
+          {now < opensAt.getTime() && <span className="text-xs font-semibold text-[var(--text-secondary)]">{t("Opens at {time}, 10 minutes before the lesson.", { time: opensAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) })}</span>}
+        </div>
+      )}
+      {(b.status === "accepted" || b.status === "completed") && started && b.calls_available !== undefined && (b.joined.tutor || b.joined.student) && (
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">{t(came ? (b.role === "tutor" ? "The student came to the video room." : "The tutor came to the video room.") : (b.role === "tutor" ? "The student has not come to the video room." : "The tutor has not come to the video room."))}</p>
+      )}
+    </>
+  )
+}
+
 export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
   const t = useT()
   const [label, cls] = b.status === "accepted" && b.payment_status === "awaiting_payment"
@@ -82,6 +107,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       {b.meeting_url && b.status === "accepted" && (
         <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-text)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
+      <VideoJoin b={b} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}

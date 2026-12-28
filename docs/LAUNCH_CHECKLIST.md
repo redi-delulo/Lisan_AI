@@ -27,8 +27,9 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 - [ ] Chapa account: test keys for staging, live keys for production.
 - [ ] An AI provider whose terms allow learners under 18 (not Gemini; see AI_PROVIDERS.md). Set a monthly budget.
 - [ ] Firebase project, only if phone notifications should work at launch (PUSH_NOTIFICATIONS.md).
+- [ ] Video lessons: a Lisan key pair on the MeliQ call server, and optionally a LiveKit Cloud project as backup (VIDEO_LESSONS.md).
 - [ ] Password manager entry for every secret, especially `SECRET_KEY`.
-- [ ] Merge `phase-1-foundation` into `main` (pull request) once you are happy.
+- [ ] Merge `phase-1-foundation` into `main` (pull request #27) once you are happy.
 
 ## 3. Staging ☐
 
@@ -59,6 +60,7 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 - [ ] Tutor flow: application, approval, booking, guardian approval for a child, lesson link, payout request.
 - [ ] Class: teacher creates a class, child asks to join, parent allows, homework appears in the parent's week.
 - [ ] Notices: bell on the website; study reminder arrives at the chosen hour (check the cron service ran).
+- [ ] Video lesson: tutor and student see and hear each other, on a computer and a phone (one on mobile data); a parent joins their child's lesson; mute, camera and leave work (VIDEO_LESSONS.md §4).
 - [ ] Phone notification arrives (only if Firebase is set up).
 - [ ] Upload a licensed test file; check malware scanning if ClamAV is on.
 - [ ] Language switch: English, Amharic, Arabic (right-to-left) on the website and the app.

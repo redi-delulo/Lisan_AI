@@ -11,13 +11,21 @@ import { NextRequest, NextResponse } from "next/server"
 export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64")
   const dev = process.env.NODE_ENV !== "production"
+  // Video lessons connect to the call servers (LiveKit) from the browser. CALLS_HOSTS lists their host names,
+  // comma-separated, e.g. "call.example.com,*.livekit.cloud" (LiveKit Cloud uses regional sub-domains).
+  // A full ws:// address (e.g. "ws://localhost:7880") is accepted for testing on your own computer.
+  const calls = (process.env.CALLS_HOSTS || "").split(",").map((h) => h.trim()).flatMap((h) => {
+    if (/^(\*\.)?[a-z0-9.-]+(:\d+)?$/i.test(h)) return [`wss://${h}`, `https://${h}`]
+    const local = /^ws:\/\/((?:localhost|127\.0\.0\.1)(?::\d+)?)$/.exec(h)
+    return local ? [`ws://${local[1]}`, `http://${local[1]}`] : []
+  }).join(" ")
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    `connect-src 'self'${calls ? " " + calls : ""}`,
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

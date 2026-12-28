@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0-rc39 — Video lessons (2026-12-28)
+
+- "Join video lesson" on confirmed, paid lessons (website: Lessons and My Family; app: My lessons and Family). Built on LiveKit: the MeliQ call server, with LiveKit Cloud as an optional backup that the website and app switch to if the main server can't be reached. Hidden until the call settings are set (docs/VIDEO_LESSONS.md).
+- Only the tutor, the student and the student's linked parent can join, from 10 minutes before the start until 10 minutes after the end, and only while the tutor is approved. Everyone in the room sees the student's first name; a parent shows with a "Parent" label. Lessons are never recorded: the pass has no recording or admin rights.
+- The backend makes the pass (signed with the server's secret, which never leaves the backend) and records who came (`lesson_joins`, migration 0029). Lessons show "The tutor came to the video room" or "The student has not come to the video room" after the start.
+- Low-bandwidth friendly: 360p with simulcast, and "join with the camera off" for sound-only lessons.
+- Website security: the camera is now allowed for the site itself (it was blocked on every page), and the security policy lets the browser reach only the listed call servers (`CALLS_HOSTS`).
+- App: tutors also see the lessons they teach under My lessons. Android: camera, audio and network permissions for calls; iPhone: camera and microphone explanations mention video lessons.
+- Privacy policy and terms: video lessons, the call servers, no recording, parents may join.
+- Phone build fixes: iOS Podfile with iOS 15 (Firebase), Android 13 notification permission, and Android release builds on Codemagic stop if the upload key is missing.
+- CI fixes on pull request #27: the restore drill works with a newer `pg_dump` than the database; photo uploads open only as JPEG, PNG or WebP; the audit skips one Pillow advisory with no fix yet (not used by Lisan).
+- Tests: backend 231 (SQLite) / 233 (PostgreSQL + Redis), including 9 new video lesson tests; app 33/33; website browser test 18/18 and app-in-browser test 7/7 against stand-in call servers. Real sound and video not tested yet: no LiveKit server can run in this workspace.
+
 ## 1.0.0-rc38 — Teacher tools in the app (2026-12-28)
 
 - Teachers (classes:teach) see "Classes I teach" at the top of Classes in the app, with "New class" (name, optional grade and subject). Someone who only teaches sees just their classes.

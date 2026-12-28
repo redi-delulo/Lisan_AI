@@ -5,6 +5,7 @@
  */
 
 export const amM: Record<string, string> = {
+  "Lisan can't use your camera or microphone. Allow them in your phone's settings, or join with them off.": "ሊሳን ካሜራዎን ወይም ማይክሮፎንዎን መጠቀም አልቻለም። በስልክዎ ቅንብሮች ውስጥ ይፍቀዱ፣ ወይም አጥፍተዋቸው ይቀላቀሉ።",
   "Lisan AI Tutor": "Lisan AI Tutor",
   "App language": "የመተግበሪያው ቋንቋ",
   "Menus and buttons use this language. It does not change the language you practise.": "ምናሌዎችና አዝራሮች ይህን ቋንቋ ይጠቀማሉ። የሚለማመዱትን ቋንቋ አይቀይርም።",
@@ -164,6 +165,7 @@ export const amM: Record<string, string> = {
 }
 
 export const arM: Record<string, string> = {
+  "Lisan can't use your camera or microphone. Allow them in your phone's settings, or join with them off.": "لا يستطيع لسان استخدام الكاميرا أو الميكروفون. اسمح بهما في إعدادات هاتفك، أو انضم وهما مغلقان.",
   "Lisan AI Tutor": "Lisan AI Tutor",
   "App language": "لغة التطبيق",
   "Menus and buttons use this language. It does not change the language you practise.": "تظهر القوائم والأزرار بهذه اللغة. ولا يغيّر ذلك اللغة التي تتدرّب عليها.",

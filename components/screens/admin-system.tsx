@@ -11,6 +11,10 @@ import { api, ApiError, SystemStatus } from "@/lib/api"
 
 /** Names and texts the server sends (backend/app/ops/preflight.py), so they are translated. A backend test checks this list. */
 export const SYSTEM_TEXTS = (t: (s: string) => string) => [
+  t("Video lessons"),
+  t("Call server and backup set"),
+  t("Call server set, no backup"),
+  t("Off: CALLS_URL, CALLS_API_KEY and CALLS_API_SECRET are not set (see docs/VIDEO_LESSONS.md)"),
   t("AI providers approved for children: {n}"),
   t("AI providers for adults: {n}"),
   t("AI tutor"),

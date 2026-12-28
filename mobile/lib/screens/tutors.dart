@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'lesson_call.dart';
 import 'report.dart';
 
 class TutorsScreen extends StatelessWidget {
@@ -191,6 +192,7 @@ class BookingCard extends StatelessWidget {
             }
           },
         )),
+      VideoJoinButton(b: b),
       if (b['meeting_url'] != null)
         Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
           icon: const Icon(Icons.videocam, color: Brand.orange),
@@ -224,7 +226,8 @@ class LessonsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('My lessons'))),
       body: Loader<List<dynamic>>(
-        load: () async => (await api.get('/bookings') as List<dynamic>).where((b) => b['role'] == 'student').toList(),
+        // Lessons I take first, then lessons I teach (tutors), each soonest first.
+        load: () async => (await api.get('/bookings') as List<dynamic>)..sort((a, b) => a['role'] == b['role'] ? (a['start_at'] as String).compareTo(b['start_at'] as String) : (a['role'] == 'student' ? -1 : 1)),
         builder: (context, list, reload) => RefreshIndicator(
           onRefresh: () async => reload(),
           child: list.isEmpty
