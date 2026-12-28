@@ -10,6 +10,7 @@ import { ReactNode, useEffect, useState } from "react"
 import { AlertCircle, ArrowLeft, Bell, BookOpen, Bot, CircleHelp, GraduationCap, Home, Inbox, Loader2, MessageCircle, User } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { OfflineBanner } from "@/components/offline"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { MfaCodeForm } from "@/components/mfa-code-form"
@@ -251,6 +252,7 @@ export function Shell({ active, children, bare = false }: { active: NavKey; chil
     <div className="min-h-screen overflow-x-hidden bg-[var(--page-bg)] text-[var(--text-main)]">
       {/* Keyboard and screen-reader users can jump past the menu. Visible only when focused. */}
       <a href="#main" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-bold text-[var(--navy)] focus:not-sr-only focus:fixed focus:start-3 focus:top-3">{t("Skip to main content")}</a>
+      <OfflineBanner />
       {!bare && <DesktopNavbar active={active} />}
       <main id="main" tabIndex={-1} className={cn("mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-6 lg:pt-6", bare ? "pb-10" : "pb-28 lg:pb-12")}>
         {!bare && <MobileTopBar />}

@@ -14,6 +14,7 @@ import { dirOf, isLocale, LOCALE_COOKIE } from "@/lib/i18n"
 import { DICT_FILES } from "@/lib/i18n-files"
 import { preload } from "react-dom"
 import { serverSession } from "@/lib/server-session"
+import { OfflineSetup } from "@/components/offline"
 
 export const metadata: Metadata = {
   title: "Lisan AI Tutor",
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} dir={dirOf(locale)} data-ethiopic-font="sans" data-arabic-font="sans" data-text-size="normal">
       <body className="antialiased">
-        <AuthProvider initial={initialUser}><I18nProvider initial={locale} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
+        <AuthProvider initial={initialUser}><OfflineSetup /><I18nProvider initial={locale} chosen={isLocale(saved)}>{children}</I18nProvider></AuthProvider>
       </body>
     </html>
   )

@@ -377,6 +377,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "Cannot reach the server. Please check your internet connection.")
   }
 
+  // Answered by the offline helper (public/sw.js) from a copy saved on this device.
+  if (response.headers.get("x-lisan-offline") === "1" && typeof window !== "undefined") window.dispatchEvent(new Event("lisan:saved-copy"))
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => null)
   if (!response.ok) {
@@ -488,6 +490,7 @@ export const api = {
   schoolGrades: () => request<Array<{ number: number; name: string; subjects: number; textbooks: number }>>("GET", "/school/grades"),
   schoolGradeSubjects: (n: number) => request<Array<{ subject_key: string; subject: string; subject_am: string; textbooks: Array<{ id: string; title: string; language: string }> }>>("GET", `/school/grades/${n}/subjects`),
   schoolBook: (id: string) => request<SchoolBook>("GET", `/school/textbooks/${encodeURIComponent(id)}`),
+  offlineDays: (days: string[]) => request<{ recorded: number; ignored: number }>("POST", "/activity/offline-days", { days }),
   schoolChapter: (id: string, offset = 0) => request<SchoolChapter>("GET", `/school/chapters/${encodeURIComponent(id)}?offset=${offset}&limit=10`),
   schoolAsk: (id: string, question: string, explanation_language: LanguageCode) => request<SchoolAnswer>("POST", `/school/chapters/${encodeURIComponent(id)}/ask`, { question, explanation_language }),
 

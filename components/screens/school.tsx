@@ -8,9 +8,10 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useEffect, useState } from "react"
-import { ArrowLeft, BookOpenCheck, ClipboardCheck, Download, GraduationCap, Loader2, MessageCircleQuestion, Quote, Sparkles } from "lucide-react"
+import { ArrowLeft, BookOpenCheck, CheckCircle2, ClipboardCheck, Download, GraduationCap, Loader2, MessageCircleQuestion, Quote, Sparkles } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { useSavedChapters } from "@/components/offline"
 import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { api, ApiError, LanguageCode, SchoolAnswer, SchoolBook, SchoolChapter } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -62,6 +63,7 @@ function GradesView({ grade }: { grade: number | null }) {
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Choose your grade, then a subject and a textbook.")}</p>
         <Link href="/exams" className="btn-secondary mt-3 inline-flex min-h-0 items-center gap-2 px-4 py-2"><ClipboardCheck className="h-5 w-5" /> {t("Exam practice & my results")}</Link>
       </header>
+      {!grade && <SavedChaptersList />}
       {error && <ErrorState message={error} />}
       {!grades ? <LoadingState /> : (
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -131,6 +133,55 @@ function BookView({ id }: { id: string }) {
   )
 }
 
+/** "Save for offline": the chapter's text, lessons and page stay on this device (components/offline.tsx). */
+function SaveOffline({ ch }: { ch: SchoolChapter }) {
+  const t = useT()
+  const { list, save, remove, available } = useSavedChapters()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  if (!available) return null
+  const saved = list.some((c) => c.id === ch.id)
+  async function toggle() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      if (saved) { await remove(ch.id, ch.total_passages); setMsg(t("Removed from this device.")) }
+      else setMsg((await save(ch)) ? t("Saved. This chapter opens without internet on this device.") : t("Could not save this chapter. Check your internet and try again."))
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" onClick={() => void toggle()} disabled={busy} aria-pressed={saved} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold", saved ? "bg-[var(--soft-green,#e7f7ea)] text-[var(--green-dark)]" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : saved ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+        {saved ? t("Saved for offline") : t("Save for offline")}
+      </button>
+      {msg && <span role="status" className="text-sm font-semibold text-[var(--text-secondary)]">{msg}</span>}
+    </div>
+  )
+}
+
+/** Chapters saved on this device, shown on the School page. */
+function SavedChaptersList() {
+  const t = useT()
+  const { list, available } = useSavedChapters()
+  if (!available || list.length === 0) return null
+  return (
+    <section aria-labelledby="saved-offline" className="space-y-2">
+      <h2 id="saved-offline" className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Download className="h-5 w-5" aria-hidden /> {t("Saved for offline")}</h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {list.map((c) => (
+          <li key={c.id}>
+            <Link href={`/school?chapter=${c.id}`} className="block rounded-2xl border border-[var(--border)] bg-white p-3 hover:bg-[var(--soft-blue)]">
+              <span className="block text-xs font-bold text-[var(--orange-text)]">{c.textbook} · {t("Chapter {n}", { n: c.number })}</span>
+              <span className="block font-black text-[var(--navy)]">{c.title}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ChapterView({ id }: { id: string }) {
   const t = useT()
   const router = useRouter()
@@ -159,6 +210,7 @@ function ChapterView({ id }: { id: string }) {
         <p className="text-sm font-bold text-[var(--orange-text)]">{t("Chapter {n}", { n: ch.number })}{ch.start_page ? ` · ${t("Pages {from}–{to}", { from: ch.start_page, to: ch.end_page ?? "…" })}` : ""}</p>
         <h1 className="text-3xl font-black text-[var(--navy)]">{ch.title}</h1>
       </header>
+      <SaveOffline ch={ch} />
       <div className="flex flex-wrap gap-2" role="tablist">
         {([["ask", t("Ask the AI")], ["lessons", t("Lessons ({n})", { n: ch.lessons.length })], ["read", t("Read the textbook")]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>

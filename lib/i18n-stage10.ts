@@ -1,4 +1,4 @@
-// Stage 10: parents' "This week" summary (website and app) and Admin → System.
+// Stage 10: parents' "This week" summary (website and app) Admin → System, and the offline website.
 
 export const am10: Record<string, string> = {
   "This week": "በዚህ ሳምንት",
@@ -92,6 +92,13 @@ export const am10: Record<string, string> = {
   "To fix": "የሚስተካከሉ",
   "Warning": "ማስጠንቀቂያ",
   "Fine": "ደህና",
+  "You are offline. Showing what was saved on this device.": "ከበይነመረብ ውጪ ነዎት። በዚህ መሣሪያ ላይ የተቀመጠው እየታየ ነው።",
+  "You are offline. Pages you opened before still work.": "ከበይነመረብ ውጪ ነዎት። ቀደም ብለው የከፈቷቸው ገጾች አሁንም ይሰራሉ።",
+  "Removed from this device.": "ከዚህ መሣሪያ ተወግዷል።",
+  "Saved. This chapter opens without internet on this device.": "ተቀምጧል። ይህ ምዕራፍ በዚህ መሣሪያ ላይ ያለ በይነመረብ ይከፈታል።",
+  "Could not save this chapter. Check your internet and try again.": "ይህን ምዕራፍ ማስቀመጥ አልተቻለም። በይነመረብዎን ያረጋግጡና እንደገና ይሞክሩ።",
+  "Saved for offline": "ከመስመር ውጪ እንዲከፈት ተቀምጧል",
+  "Save for offline": "ከመስመር ውጪ እንዲከፈት አስቀምጥ",
 }
 
 export const ar10: Record<string, string> = {
@@ -186,4 +193,11 @@ export const ar10: Record<string, string> = {
   "To fix": "للإصلاح",
   "Warning": "تحذير",
   "Fine": "سليم",
+  "You are offline. Showing what was saved on this device.": "أنت غير متصل بالإنترنت. يُعرض ما حُفظ على هذا الجهاز.",
+  "You are offline. Pages you opened before still work.": "أنت غير متصل بالإنترنت. ما زالت الصفحات التي فتحتها من قبل تعمل.",
+  "Removed from this device.": "أُزيل من هذا الجهاز.",
+  "Saved. This chapter opens without internet on this device.": "تم الحفظ. يُفتح هذا الفصل دون إنترنت على هذا الجهاز.",
+  "Could not save this chapter. Check your internet and try again.": "تعذّر حفظ هذا الفصل. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
+  "Saved for offline": "محفوظ للاستخدام دون إنترنت",
+  "Save for offline": "احفظ للاستخدام دون إنترنت",
 }

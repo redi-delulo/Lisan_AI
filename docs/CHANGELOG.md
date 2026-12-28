@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc35 — The website without internet (2026-12-28)
+
+- Pages opened before (Home, School, Learn, Siltigna, Progress) and their learning data open offline from copies saved on the device; a banner says so. Other pages show a short offline page in English, Amharic and Arabic.
+- "Save for offline" on textbook chapters (text, lessons and page kept until sign-out), listed on School under "Saved for offline".
+- Days studied offline count for the streak: remembered on the device and sent when the internet is back (sent once).
+- Private by design: only learning content is kept, never payments, tutors, AI chats, notices, family or admin; nothing while signed out; everything saved is deleted on sign-out or when another person signs in.
+- `public/sw.js`, `components/offline.tsx`, `public/offline.html`; turn off with `NEXT_PUBLIC_OFFLINE=off`. Guide: docs/OFFLINE_WEBSITE.md.
+- Tests: browser test 16/16 (saving, chapter readable offline, pages and saved list offline, offline page, streak day sent once, nothing private kept, sign-out clears, another person sees nothing, banner accessible).
+
 ## 1.0.0-rc34 — Faster signed-in pages (2026-12-28)
 
 - The website's server checks who is signed in while it makes the page (`lib/server-session.ts`, 2-second limit, falls back to the browser's check), so signed-in pages arrive ready and make one request fewer. Pages with personal data are private and never cached.
