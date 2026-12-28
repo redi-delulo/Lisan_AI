@@ -224,6 +224,15 @@ export interface MyClasses {
   classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[] }>
   waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
 }
+export interface WeekNumbers { days_active: number; ai_messages: number; practice_sets: number; exams_finished: number; exam_average_percent: number | null; lessons_completed: number }
+export interface FamilyWeekChild {
+  id: string; name: string; period_start: string; period_end: string
+  this_week: WeekNumbers; last_week: WeekNumbers
+  activity: { date: string; ai_messages: number; practice_sets: number; exams: number }[]
+  streak: number; active_today: boolean; strongest: string | null; needs_practice: string | null
+  homework: { class_name: string; title: string; due_at: string | null; status: string; best_percent: number | null; late: boolean }[]
+  waiting: { class_requests: number; lesson_approvals: number }
+}
 export interface GuardianClassRequest { membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; asked_at: string }
 
 // --- School ---
@@ -600,6 +609,7 @@ export const api = {
   homeworkOptions: (id: string) => request<{ assessments: Array<{ id: string; title: string; kind: string }>; chapters: Array<{ id: string; title: string; number: number; textbook: string }> }>("GET", `/classes/${encodeURIComponent(id)}/homework-options`),
   setHomework: (id: string, body: { kind: "assessment" | "chapter_practice"; target_id: string; instructions: string; due_at: string | null }) => request<HomeworkBase>("POST", `/classes/${encodeURIComponent(id)}/homework`, body),
   deleteHomework: (id: string, hwId: string) => request<{ deleted: boolean }>("DELETE", `/classes/${encodeURIComponent(id)}/homework/${encodeURIComponent(hwId)}`),
+  familyWeek: () => request<{ children: FamilyWeekChild[] }>("GET", "/family/weekly"),
   guardianClassRequests: () => request<GuardianClassRequest[]>("GET", "/classes/guardian-requests"),
   decideClassRequest: (membershipId: string, decision: "allow" | "decline") => request<{ status: string }>("POST", `/classes/memberships/${encodeURIComponent(membershipId)}/guardian`, { decision }),
   notices: () => request<{ items: Notice[]; unread: number }>("GET", "/notices"),

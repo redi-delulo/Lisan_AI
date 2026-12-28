@@ -322,7 +322,7 @@ function HomeworkForm({ classId, onSaved }: { classId: string; onSaved: () => vo
 }
 
 // --- Guardians (shown on My Family) ---------------------------------------------------------
-export function ClassRequests() {
+export function ClassRequests({ onChange }: { onChange?: () => void } = {}) {
   const t = useT()
   const [rows, setRows] = useState<GuardianClassRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -331,7 +331,7 @@ export function ClassRequests() {
   if (!rows || rows.length === 0) return null
   async function decide(id: string, decision: "allow" | "decline") {
     setError(null)
-    try { await api.decideClassRequest(id, decision); await load() } catch (e) { setError(errorText(e, t)) }
+    try { await api.decideClassRequest(id, decision); await load(); onChange?.() } catch (e) { setError(errorText(e, t)) }
   }
   return (
     <section aria-label={t("Class requests")}><Card className="space-y-3">

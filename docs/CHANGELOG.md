@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc31 — Parent week on the website (2026-12-27)
+
+- The website's My Family page now opens with "This week", like the app: per child, a chart of things done each day (with a table view and keyboard read-out), streak, days active, AI tutor messages, practice sets and quizzes finished with the change from last week (read out in words for screen readers), average quiz score, a subject that needs practice, class homework and lesson approvals waiting. Allowing a class request updates it at once.
+- Shared texts for this summary moved to `lib/i18n-stage10.ts`, used by both the website and the app.
+- Tests: browser test 10/10 (desktop, phone width, Amharic, Arabic right-to-left, no accessibility problems, no console errors).
+
 ## 1.0.0-rc30 — Launch readiness (2026-12-27)
 
 - Pre-launch check: `python -m app.ops.preflight --stage staging|production` lists what is fine, what needs a decision and what must be fixed (production settings, https addresses, email sender, Chapa test key on staging only, phone notifications, Redis, uploads volume, ffmpeg, malware scan, visitor addresses, PostgreSQL and its version, a super admin with 2-step, AI providers for adults and children, background jobs). Changes nothing, prints no secrets.

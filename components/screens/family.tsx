@@ -23,6 +23,7 @@ import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/comp
 import { api, ApiError, Booking, ChatMessage, Child, Conversation, LanguageCode, ParentControls } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { ClassRequests } from "@/components/screens/classes"
+import { FamilyWeek } from "@/components/screens/family-week"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
@@ -88,6 +89,7 @@ export function FamilyScreen() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [weekTick, setWeekTick] = useState(0)
 
   const load = useCallback(async () => {
     setError(null)
@@ -125,7 +127,8 @@ export function FamilyScreen() {
         <button type="button" onClick={() => setAdding((v) => !v)} className="btn-primary inline-flex items-center gap-2 px-5"><Plus className="h-5 w-5" /> {t("Add a child")}</button>
       </header>
 
-      <ClassRequests />
+      <ClassRequests onChange={() => setWeekTick((n) => n + 1)} />
+      <FamilyWeek reload={weekTick} onOpenChild={setSelected} />
       {adding && <AddChild onCreated={(c) => { setChildren((list) => [...(list ?? []), c]); setAdding(false) }} onCancel={() => setAdding(false)} />}
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {children === null && !error && <LoadingState />}

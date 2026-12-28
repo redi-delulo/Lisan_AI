@@ -8,8 +8,8 @@ import { join } from "node:path"
 
 const CHECK = process.argv.includes("--check")
 const OUT = "mobile/lib/i18n_data.dart"
-const SOURCES = ["lib/i18n-stage1.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts", "lib/i18n-stage8.ts", "lib/i18n-stage9.ts", "lib/i18n-mobile.ts"]
-const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "am7", "am8", "am9", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "ar7", "ar8", "ar9", "arM"] }
+const SOURCES = ["lib/i18n-stage1.ts", "lib/i18n-stage2.ts", "lib/i18n-stage3.ts", "lib/i18n-stage4.ts", "lib/i18n-stage5.ts", "lib/i18n-stage6.ts", "lib/i18n-stage7.ts", "lib/i18n-stage8.ts", "lib/i18n-stage9.ts", "lib/i18n-stage10.ts", "lib/i18n-mobile.ts"]
+const BLOCKS = { am: ["am:", "am2", "am3", "am4", "am5", "am6", "am7", "am8", "am9", "am10", "amM"], ar: ["ar:", "ar2", "ar3", "ar4", "ar5", "ar6", "ar7", "ar8", "ar9", "ar10", "arM"] }
 
 const src = SOURCES.filter(existsSync).map((p) => readFileSync(p, "utf8")).join("\n")
 const blocks = src.split(/\n(?:export )?const /)
