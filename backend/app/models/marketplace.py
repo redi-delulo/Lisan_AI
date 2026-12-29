@@ -92,6 +92,21 @@ class Booking(IdMixin, TimestampMixin, Base):
     call_room_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LessonReport(IdMixin, Base):
+    """The tutor's short report after a lesson: what was covered, homework and how it went.
+    The student and their parent or guardian see it with the lesson."""
+
+    __tablename__ = "lesson_reports"
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
+    tutor_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    covered: Mapped[str] = mapped_column(Text, nullable=False)
+    homework: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    how_it_went: Mapped[str | None] = mapped_column(String(20))  # needs_practice | doing_well | excellent
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class LessonJoin(IdMixin, Base):
     """One row each time someone is given a pass into a lesson's video room. Shows who came, for the lesson
     record and for payout questions. No audio, video or chat is ever stored."""

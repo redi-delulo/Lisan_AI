@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_call.dart';
+import 'lesson_report.dart';
 import 'report.dart';
 
 class TutorsScreen extends StatelessWidget {
@@ -193,6 +194,7 @@ class BookingCard extends StatelessWidget {
           },
         )),
       VideoJoinButton(b: b),
+      LessonReportView(report: b['report'] as Map<String, dynamic>?),
       if (b['meeting_url'] != null)
         Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
           icon: const Icon(Icons.videocam, color: Brand.orange),

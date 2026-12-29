@@ -5,6 +5,10 @@
  */
 
 export const amM: Record<string, string> = {
+  "Report saved.": "ሪፖርቱ ተቀምጧል።",
+  "You are sharing your screen. Tap to go back to your lesson.": "ስክሪንዎን እያጋሩ ነው። ወደ ትምህርትዎ ለመመለስ ይንኩ።",
+  "Your screen could not be shared. Please try again.": "ስክሪንዎን ማጋራት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "You are sharing your screen. Everyone in the lesson can see it.": "ስክሪንዎን እያጋሩ ነው። በትምህርቱ ውስጥ ያሉ ሁሉም ያዩታል።",
   "Shown while you are in a video lesson.": "በቪዲዮ ትምህርት ውስጥ ሳሉ ይታያል።",
   "Lesson in progress": "ትምህርት በመካሄድ ላይ",
   "Tap to go back to your lesson.": "ወደ ትምህርትዎ ለመመለስ ይንኩ።",
@@ -177,6 +181,10 @@ export const amM: Record<string, string> = {
 }
 
 export const arM: Record<string, string> = {
+  "Report saved.": "تم حفظ التقرير.",
+  "You are sharing your screen. Tap to go back to your lesson.": "أنت تشارك شاشتك. اضغط للعودة إلى درسك.",
+  "Your screen could not be shared. Please try again.": "تعذّرت مشاركة شاشتك. يرجى المحاولة مرة أخرى.",
+  "You are sharing your screen. Everyone in the lesson can see it.": "أنت تشارك شاشتك. يراها كل من في الدرس.",
   "Shown while you are in a video lesson.": "يظهر أثناء وجودك في درس فيديو.",
   "Lesson in progress": "الدرس جارٍ",
   "Tap to go back to your lesson.": "اضغط للعودة إلى درسك.",

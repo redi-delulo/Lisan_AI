@@ -21,8 +21,11 @@ can still use a meeting link from the tutor (Zoom, Meet, Jitsi), as before.
 On a computer, the tutor and the student can press **Share screen** and pick a whole screen, a window or a browser
 tab (the browser asks every time). The shared screen shows large, above the cameras, for everyone in the room,
 including in the app. Parents can't share a screen: their pass allows only camera and microphone.
-Phone browsers can't share a screen, so they don't show the button. In the app, sharing *from* the phone is not built
-yet: Android needs a screen-recording service, and iPhone a separate "broadcast" extension. Viewing works.
+Phone browsers can't share a screen, so they don't show the button. In the **Android app**, Share screen asks
+Android's own question ("start recording or casting?"), then shares the whole phone screen; the "Lesson in progress"
+notification then also covers screen capture (Android 10+ needs that), and goes back to microphone and camera when
+sharing stops. The **iPhone app** can view a shared screen but not share yet: that needs a separate "broadcast"
+extension and an App Store review of it.
 
 ## Chat
 
@@ -111,7 +114,7 @@ hence the `*`). For testing on your own computer, `ws://localhost:7880` is also 
 
 1. Book a lesson between two test accounts, accept it, and pay with a Chapa **test** key (or use a free lesson).
 2. From 10 minutes before the start, open it on a computer and on a phone, and join from both.
-3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; the whiteboard shows the same drawing on both sides (also website and app together); Share screen on a computer shows the screen on the other side (also in the app); leaving and joining
+3. Check: both see and hear each other; mute and camera buttons work; chat messages arrive; the whiteboard shows the same drawing on both sides (also website and app together); Share screen on a computer and in the Android app shows the screen on the other side; leaving and joining
    again works; a parent can join their child's lesson; someone else's account can't open the link; after the
    room closes (10 minutes after the end, plus up to 5 minutes for the job) everyone is disconnected.
    On an iPhone and on an Android phone, switch to another app for a minute during the lesson: the sound should
@@ -132,5 +135,5 @@ in-room buttons, still need the check in step 4 on the real call server.**
   service, `mobile/lib/call_service.dart`) keeps the microphone and camera working when you switch apps; tap it to go
   back. It starts after you join and stops when you leave. If Android refuses it, the lesson goes on, only the
   background is affected.
-- Screen sharing only from a computer. If the tutor isn't in the room, someone joining late sees an empty board.
+- Screen sharing from a computer or the Android app, not yet the iPhone app. If the tutor isn't in the room, someone joining late sees an empty board.
 - Background audio, chat and room closing were tested against stand-ins here; check them in step 4 on the real server.

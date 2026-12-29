@@ -1,6 +1,21 @@
 // Stage 11: live video lessons (lesson room, join button, Admin → System). Waiting for native-speaker review.
 
 export const am11: Record<string, string> = {
+  "Lesson report": "የትምህርት ሪፖርት",
+  "Covered": "የተሸፈነው",
+  "What did you cover?": "ምን ሸፈኑ?",
+  "Homework (optional)": "የቤት ሥራ (አማራጭ)",
+  "How did it go? (optional)": "እንዴት ነበር? (አማራጭ)",
+  "Save report": "ሪፖርቱን አስቀምጥ",
+  "Needs more practice": "ተጨማሪ ልምምድ ያስፈልጋል",
+  "Doing well": "ጥሩ እየሄደ ነው",
+  "Excellent": "በጣም ጥሩ",
+  "Change the report": "ሪፖርቱን ቀይር",
+  "Write a lesson report": "የትምህርት ሪፖርት ጻፍ",
+  "The student and their parent will see this.": "ተማሪውና ወላጁ ይህን ያያሉ።",
+  "The student will see this.": "ተማሪው ይህን ያያል።",
+  "{tutor} wrote a report on your {subject} lesson on {when}.": "{tutor} በ{when} ስለነበረው የ{subject} ትምህርትዎ ሪፖርት ጽፈዋል።",
+  "{tutor} wrote a report on your child's {subject} lesson on {when}.": "{tutor} በ{when} ስለነበረው የልጅዎ የ{subject} ትምህርት ሪፖርት ጽፈዋል።",
   "Whiteboard": "ሰሌዳ",
   "Whiteboard tools": "የሰሌዳ መሣሪያዎች",
   "Pen": "ብዕር",
@@ -73,6 +88,21 @@ export const am11: Record<string, string> = {
 }
 
 export const ar11: Record<string, string> = {
+  "Lesson report": "تقرير الدرس",
+  "Covered": "ما تم تناوله",
+  "What did you cover?": "ماذا تناولت في الدرس؟",
+  "Homework (optional)": "الواجب (اختياري)",
+  "How did it go? (optional)": "كيف كان الدرس؟ (اختياري)",
+  "Save report": "حفظ التقرير",
+  "Needs more practice": "يحتاج إلى مزيد من التدريب",
+  "Doing well": "يتقدّم جيدًا",
+  "Excellent": "ممتاز",
+  "Change the report": "تعديل التقرير",
+  "Write a lesson report": "اكتب تقرير الدرس",
+  "The student and their parent will see this.": "سيرى الطالب ووالده هذا.",
+  "The student will see this.": "سيرى الطالب هذا.",
+  "{tutor} wrote a report on your {subject} lesson on {when}.": "كتب {tutor} تقريرًا عن درس {subject} الخاص بك بتاريخ {when}.",
+  "{tutor} wrote a report on your child's {subject} lesson on {when}.": "كتب {tutor} تقريرًا عن درس {subject} لطفلك بتاريخ {when}.",
   "Whiteboard": "السبورة",
   "Whiteboard tools": "أدوات السبورة",
   "Pen": "قلم",

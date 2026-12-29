@@ -18,6 +18,7 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Your lesson was accepted"), t("Your {subject} lesson on {when} was accepted."),
   t("Your {subject} lesson on {when} was accepted. Please pay in Lessons to confirm it."),
   t("A tutor accepted your child's lesson"), t("The {subject} lesson on {when} was accepted."),
+  t("Lesson report"), t("{tutor} wrote a report on your {subject} lesson on {when}."), t("{tutor} wrote a report on your child's {subject} lesson on {when}."),
   t("The {subject} lesson on {when} was accepted. Please pay in Family to confirm it."),
   t("Lesson update"), t("Your {subject} lesson request for {when} was declined by the tutor."), t("Your {subject} lesson on {when} was cancelled by the tutor."),
   t("A lesson was cancelled"), t("The {subject} lesson on {when} was cancelled by the student."),

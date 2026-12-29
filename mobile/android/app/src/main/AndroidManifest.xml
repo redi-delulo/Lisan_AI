@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <!-- Sharing the phone's screen in a lesson (Android asks the person first). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <!-- The foreground task package can restart after a reboot; Lisan never does, so this is removed. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
@@ -53,7 +55,7 @@
             android:value="2" />
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-            android:foregroundServiceType="microphone|camera"
+            android:foregroundServiceType="microphone|camera|mediaProjection"
             android:stopWithTask="true"
             android:exported="false"/>
         <receiver android:name="com.pravera.flutter_foreground_task.service.RebootReceiver" tools:node="remove"/>

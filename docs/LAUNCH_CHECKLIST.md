@@ -62,7 +62,7 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 - [ ] Notices: bell on the website; study reminder arrives at the chosen hour (check the cron service ran).
 - [ ] Video lesson: tutor and student see and hear each other, on a computer and a phone (one on mobile data); a parent joins their child's lesson; mute, camera and leave work (VIDEO_LESSONS.md §4).
 - [ ] Phone notification arrives (only if Firebase is set up).
-- [ ] Google Play Console → App content → Foreground service permissions: declare the microphone and camera types for video lessons ("Lesson in progress" while a user is in a live lesson), with a short screen recording.
+- [ ] Google Play Console → App content → Foreground service permissions: declare the microphone, camera and media projection types for video lessons ("Lesson in progress" while a user is in a live lesson; media projection only while they share their screen), with a short screen recording.
 - [ ] Upload a licensed test file; check malware scanning if ClamAV is on.
 - [ ] Language switch: English, Amharic, Arabic (right-to-left) on the website and the app.
 - [ ] `python -m app.reports.weekly --dry-run` shows sensible reports.

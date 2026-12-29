@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'lesson_report.dart';
 import 'tutors.dart';
 
 /// For verified tutors (tutor:teach): lesson requests and lessons, and earnings with payout requests.
@@ -125,10 +126,18 @@ class _TutorLessonActionsState extends State<TutorLessonActions> {
         }, child: Text(tr('Decline')))),
       ]));
     }
+    final report = b['can_report'] == true
+        ? OutlinedButton.icon(icon: const Icon(Icons.edit_note), label: Text(b['report'] == null ? tr('Write a lesson report') : tr('Change the report')),
+            onPressed: () async { if (await writeLessonReport(context, b)) { if (context.mounted) toast(context, 'Report saved.'); widget.onChanged(); } })
+        : null;
+    if (status == 'completed') return report == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 10), child: report);
     if (status != 'accepted') return const SizedBox.shrink();
     if (_ended(b)) {
-      return Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton.icon(icon: const Icon(Icons.task_alt), label: Text(tr('Mark as completed')),
-          onPressed: _busy ? null : () => _do(() => api.post('/bookings/$id/complete'), 'Marked as completed.')));
+      return Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(icon: const Icon(Icons.task_alt), label: Text(tr('Mark as completed')),
+            onPressed: _busy ? null : () => _do(() => api.post('/bookings/$id/complete'), 'Marked as completed.')),
+        ?report,
+      ]));
     }
     final waitingPay = b['payment_status'] == 'awaiting_payment';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

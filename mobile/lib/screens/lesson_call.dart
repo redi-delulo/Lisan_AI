@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:intl/intl.dart';
 import 'package:livekit_client/livekit_client.dart' hide Session;
 import 'package:material_ui/material_ui.dart';
@@ -96,6 +97,7 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
   Timer? _closeTimer, _tick;
   final _chat = <_ChatLine>[];
   final _board = Board();
+  bool _sharing = false;
   bool _boardOpen = false;
   final _draft = TextEditingController();
   String? _chatNote;
@@ -201,6 +203,7 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     _chat.clear();
     _board.clearAll();
     _boardOpen = false;
+    _sharing = false;
     await _events?.dispose();
     _events = null;
     await room?.disconnect();
@@ -223,6 +226,27 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
       setState(() { _chat.add(_ChatLine(lp.name, b['role'] as String? ?? '', text, true)); _draft.clear(); _chatNote = null; });
     } catch (_) {
       setState(() => _chatNote = tr('The message was not sent. Check your connection and try again.'));
+    }
+  }
+
+  /// Android only: share this phone's screen. Android asks first ("start recording or casting?").
+  Future<void> _toggleShare() async {
+    final lp = _room?.localParticipant;
+    if (lp == null) return;
+    try {
+      if (_sharing) {
+        await lp.setScreenShareEnabled(false);
+        if (mounted) setState(() => _sharing = false);
+        await LessonKeepAlive.start(); // back to microphone and camera only
+        return;
+      }
+      if (!await Helper.requestCapturePermission()) return; // they pressed Cancel
+      await LessonKeepAlive.start(screen: true); // Android 14: the screen-capture service starts after they agree
+      await lp.setScreenShareEnabled(true, screenShareCaptureOptions: const ScreenShareCaptureOptions(params: VideoParametersPresets.screenShareH720FPS15));
+      if (mounted) setState(() { _sharing = true; _note = null; });
+    } catch (_) {
+      await LessonKeepAlive.start();
+      if (mounted) setState(() { _sharing = false; _note = tr('Your screen could not be shared. Please try again.'); });
     }
   }
 
@@ -313,12 +337,19 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
                   ]))))),
           for (final Participant p in <Participant>[?room.localParticipant, ...room.remoteParticipants.values])
             Padding(padding: const EdgeInsets.only(bottom: 10), child: _tile(p, p == room.localParticipant)),
+          if (_sharing) Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: Row(children: [
+            const Icon(Icons.screen_share, color: Brand.green), const SizedBox(width: 8),
+            Expanded(child: Text(tr('You are sharing your screen. Everyone in the lesson can see it.'), style: const TextStyle(fontWeight: FontWeight.w700))),
+          ]))),
           if (room.remoteParticipants.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Muted(tutorView ? tr('Waiting for the student to join…') : tr('Waiting for the tutor to join…')))),
           Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(onPressed: () => _toggle(true), icon: Icon(room.localParticipant?.isMicrophoneEnabled() == true ? Icons.mic : Icons.mic_off),
                 label: Text(room.localParticipant?.isMicrophoneEnabled() == true ? tr('Mute') : tr('Unmute'))),
             OutlinedButton.icon(onPressed: () => _toggle(false), icon: Icon(room.localParticipant?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off),
                 label: Text(room.localParticipant?.isCameraEnabled() == true ? tr('Stop camera') : tr('Start camera'))),
+            if (LessonKeepAlive.isAndroid() && b['role'] != 'guardian')
+              OutlinedButton.icon(onPressed: _toggleShare, icon: Icon(_sharing ? Icons.stop_screen_share_outlined : Icons.screen_share_outlined),
+                  label: Text(_sharing ? tr('Stop sharing') : tr('Share screen'))),
             Badge(isLabelVisible: !_boardOpen && _board.unseen > 0, backgroundColor: Brand.orange,
                 child: OutlinedButton.icon(onPressed: () => setState(() => _boardOpen = !_boardOpen), icon: const Icon(Icons.draw_outlined), label: Text(tr('Whiteboard')))),
             FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Brand.error), onPressed: () => _leave(), icon: const Icon(Icons.call_end), label: Text(tr('Leave'))),

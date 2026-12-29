@@ -27,7 +27,7 @@ from app.marketplace.service import (
 )
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
-from app.models.marketplace import AvailabilitySlot, Booking, LessonJoin, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilitySlot, Booking, LessonJoin, LessonReport, TutorDocument, TutorProfile, TutorReview
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.models.user import User
@@ -367,6 +367,8 @@ class BookingOut(BaseModel):
     needs_guardian: bool
     can_review: bool
     my_review: dict | None
+    report: dict | None            # the tutor's lesson report, for the tutor, the student and the parent
+    can_report: bool               # the tutor can write or change the report now
     calls_available: bool          # built-in video lessons are switched on and this lesson is confirmed
     call_opens_at: datetime
     call_closes_at: datetime
@@ -385,6 +387,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     opens, closes = call_window(b)
     came = set(db.scalars(select(LessonJoin.role).where(LessonJoin.booking_id == b.id).distinct())) if b.status in ("accepted", "completed") else set()
     joined = {"tutor": "tutor" in came, "student": "student" in came}
+    rep = db.scalar(select(LessonReport).where(LessonReport.booking_id == b.id)) if b.status in ("accepted", "completed") else None
     # Tutors see the student's first name only; students and guardians see the tutor's full name.
     student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
     return BookingOut(
@@ -395,6 +398,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         needs_guardian=b.status == "pending_guardian", can_review=role == "student" and b.status == "completed" and rev is None,
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and role == "student" else None,
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
+        report=_report_out(rep), can_report=role == "tutor" and _can_report(b),
     )
 
 
@@ -558,6 +562,65 @@ def complete_booking(booking_id: str, ctx: AuthContext = Depends(require_permiss
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson was not paid.")
     b.status = "completed"
     db.commit()
+    return _booking_out(db, b, "tutor")
+
+
+# =============================================================================================
+# Lesson reports
+# =============================================================================================
+REPORT_DAYS = 7  # the tutor can write or change the report for this long after the lesson
+HOW_IT_WENT = ("needs_practice", "doing_well", "excellent")
+# The same rule as the room's chat: in lessons with a student under 18, contact details stay inside Lisan.
+CONTACT = re.compile(r"(https?://|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+|\b)\d[\d\s().-]{6,}\d)", re.I)
+
+
+def _can_report(b: Booking) -> bool:
+    end = as_utc(b.end_at)
+    return b.status in ("accepted", "completed") and b.payment_status in ("paid", "not_required") and end <= utcnow() < end + timedelta(days=REPORT_DAYS)
+
+
+def _report_out(r: LessonReport | None) -> dict | None:
+    return None if r is None else {"covered": r.covered, "homework": r.homework, "how_it_went": r.how_it_went, "updated_at": as_utc(r.updated_at).isoformat()}
+
+
+class ReportIn(StrictModel):
+    covered: str = Field(min_length=3, max_length=1000)
+    homework: str = Field(default="", max_length=1000)
+    how_it_went: Literal["needs_practice", "doing_well", "excellent"] | None = None
+
+
+@router.put("/bookings/{booking_id}/report", response_model=BookingOut)
+def write_report(booking_id: str, body: ReportIn, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")),
+                 db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    if not _can_report(b):
+        raise HTTPException(status.HTTP_409_CONFLICT, tx("You can write a lesson report after the lesson ends, for {days} days.", days=REPORT_DAYS))
+    covered, homework = body.covered.strip(), body.homework.strip()
+    if len(covered) < 3:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say what you covered in the lesson.")
+    minor = family.is_minor(db, b.student_user_id)
+    if minor and (CONTACT.search(covered) or CONTACT.search(homework)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Links, phone numbers and email addresses can't be sent in lessons with students under 18.")
+    if not limiter.hit(f"report:{ctx.user.id}", 60, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests. Please try again later.")
+    r = db.scalar(select(LessonReport).where(LessonReport.booking_id == b.id))
+    first = r is None
+    if first:
+        r = LessonReport(booking_id=b.id, tutor_user_id=ctx.user.id, covered=covered, homework=homework, how_it_went=body.how_it_went)
+        db.add(r)
+    else:
+        r.covered, r.homework, r.how_it_went = covered, homework, body.how_it_went
+    audit.record(db, "booking.report_written" if first else "booking.report_changed", actor_user_id=ctx.user.id, target_type="booking",
+                 target_id=b.id, request=request)
+    db.commit()
+    if first:  # one notice, when the report first arrives
+        tutor = ctx.user.profile.full_name
+        if not minor:
+            notify(db, db.get(User, b.student_user_id), "lesson.report", tutor=tutor, subject=b.subject, when=iso(b.start_at))
+        guardian = b.guardian_user_id or (db.scalar(select(ParentChildLink.parent_user_id).where(
+            ParentChildLink.child_user_id == b.student_user_id, ParentChildLink.status == "active").limit(1)) if minor else None)
+        if guardian:
+            notify(db, db.get(User, guardian), "lesson.child_report", tutor=tutor, subject=b.subject, when=iso(b.start_at))
     return _booking_out(db, b, "tutor")
 
 

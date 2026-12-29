@@ -8,12 +8,14 @@ import 'i18n.dart';
 /// Android only: while you are in a video lesson, a "Lesson in progress" notification (a foreground service) keeps
 /// the microphone and camera working when you switch to another app. Android 11+ stops them in the background
 /// otherwise. It stops when you leave the lesson. iPhone uses background audio instead (Info.plist).
+/// While you share your screen on Android, it also covers screen capture (Android 10+ needs that for sharing).
 class LessonKeepAlive {
   LessonKeepAlive._();
 
   /// Replaceable in tests; true on Android phones only.
   static bool Function() isAndroid = () => !kIsWeb && Platform.isAndroid; // the real device, not a test's pretend platform
   static bool _ready = false;
+  static bool? _withScreen; // what the running service covers: null = not running
 
   static void _init() {
     if (_ready) return;
@@ -37,26 +39,35 @@ class LessonKeepAlive {
   }
 
   /// Start once you are in the room (Android 14 lets a microphone or camera service start only from the app,
-  /// with that permission granted). Tries camera and microphone, then microphone only. Never throws.
-  static Future<bool> start() async {
+  /// with that permission granted). Tries camera and microphone, then microphone only. With `screen`, also the
+  /// screen-capture type: call it only after the person agreed to share their screen. Never throws.
+  static Future<bool> start({bool screen = false}) async {
     if (!isAndroid()) return false;
     try {
       _init();
-      if (await FlutterForegroundTask.isRunningService) return true;
-      for (final types in [
+      if (await FlutterForegroundTask.isRunningService) {
+        if (_withScreen == screen) return true;
+        await FlutterForegroundTask.stopService(); // the types are set when the service starts
+      }
+      final base = <List<ForegroundServiceTypes>>[
         [ForegroundServiceTypes.microphone, ForegroundServiceTypes.camera],
         [ForegroundServiceTypes.microphone],
-      ]) {
+      ];
+      for (final types in screen ? [for (final t in base) [...t, ForegroundServiceTypes.mediaProjection], [ForegroundServiceTypes.mediaProjection]] : base) {
         final r = await FlutterForegroundTask.startService(
           serviceId: 401,
           serviceTypes: types,
           notificationTitle: tr('Lesson in progress'),
-          notificationText: tr('Tap to go back to your lesson.'),
+          notificationText: screen ? tr('You are sharing your screen. Tap to go back to your lesson.') : tr('Tap to go back to your lesson.'),
           callback: lessonServiceCallback,
         );
-        if (r is ServiceRequestSuccess) return true;
+        if (r is ServiceRequestSuccess) {
+          _withScreen = screen;
+          return true;
+        }
       }
     } catch (_) {/* the lesson goes on; only the background is affected */}
+    _withScreen = null;
     return false;
   }
 
@@ -65,6 +76,7 @@ class LessonKeepAlive {
     try {
       if (await FlutterForegroundTask.isRunningService) await FlutterForegroundTask.stopService();
     } catch (_) {/* nothing to stop */}
+    _withScreen = null;
   }
 }
 

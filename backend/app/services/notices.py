@@ -36,6 +36,8 @@ TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
     "lesson.accepted": ("lesson", "bookings", "Your lesson was accepted", "Your {subject} lesson on {when} was accepted."),
     "lesson.accepted_pay": ("lesson", "bookings", "Your lesson was accepted",
                             "Your {subject} lesson on {when} was accepted. Please pay in Lessons to confirm it."),
+    "lesson.report": ("lesson", "bookings", "Lesson report", "{tutor} wrote a report on your {subject} lesson on {when}."),
+    "lesson.child_report": ("lesson", "family", "Lesson report", "{tutor} wrote a report on your child's {subject} lesson on {when}."),
     "lesson.child_accepted": ("lesson", "family", "A tutor accepted your child's lesson", "The {subject} lesson on {when} was accepted."),
     "lesson.child_accepted_pay": ("lesson", "family", "A tutor accepted your child's lesson",
                                   "The {subject} lesson on {when} was accepted. Please pay in Family to confirm it."),

@@ -15,6 +15,7 @@ import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/call_service.dart';
 import 'package:lisan_ai/screens/lesson_call.dart';
+import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/tutors.dart';
 import 'package:lisan_ai/whiteboard.dart';
@@ -55,7 +56,7 @@ Map<String, dynamic> lesson() {
     'id': 'B1', 'role': 'student', 'status': 'accepted', 'status_reason': '', 'start_at': start.toIso8601String(), 'end_at': start.add(const Duration(hours: 1)).toIso8601String(),
     'duration_minutes': 60, 'subject': 'Mathematics', 'note': '', 'price_amount': 400, 'currency': 'ETB', 'payment_status': 'paid', 'can_pay': false, 'meeting_url': null,
     'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
-    'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
+    'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
   };
 }
@@ -221,9 +222,14 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
             return json([
               {...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'requested', 'payment_status': 'not_required', 'student_name': 'Hana', 'subject': 'Physics', 'calls_available': false},
               {...lesson(), 'id': 'B1', 'role': 'tutor', 'student_name': 'Sara'},
+              {...lesson(), 'id': 'P1', 'role': 'tutor', 'status': 'completed', 'student_name': 'Abel', 'can_report': true,
+               'start_at': '2026-12-20T09:00:00Z', 'end_at': '2026-12-20T10:00:00Z'},
             ]);
           }
           return json([lesson()]);
+        case '/api/v1/bookings/P1/report':
+          final body = jsonDecode(req.body) as Map;
+          return json({...lesson(), 'id': 'P1', 'role': 'tutor', 'report': {...body, 'updated_at': '2026-12-28T10:00:00Z'}});
         case '/api/v1/bookings/R1/accept':
           return json({...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'accepted'});
         case '/api/v1/payments/earnings':
@@ -987,6 +993,7 @@ void main() {
     expect(find.textContaining('Student: Hana'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100)); // the list reloads after the change
     expect(seen.where((r) => r.url.path == '/api/v1/bookings/R1/accept'), hasLength(1));
     // The confirmed lesson: video room button, meeting link marked optional, cancel.
     expect(find.text('Meeting link (optional: video lessons work without one)'), findsOneWidget);
@@ -1093,6 +1100,53 @@ void main() {
     expect(sent.last, {'t': 'undo', 'id': (sent[1]['item'] as Map)['id']});
     await tester.pumpWidget(view(true));
     expect(find.text('Clear board'), findsOneWidget);
+  });
+
+  testWidgets('Share screen in the app: on Android only, never for parents', (tester) async {
+    final seen = <http.Request>[];
+    callServers = 'main';
+    lessonIn = const Duration(minutes: 5);
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    // A stand-in room: the connection is refused, so this checks the pre-join screen only.
+    Future<Room> unreachable(String url, String token) async => throw Exception('unreachable');
+    Widget app(Map<String, dynamic> b) => ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates, home: LessonCallScreen(b: b, connect: unreachable)));
+    await tester.pumpWidget(app(lesson()));
+    await tester.pump();
+    expect(find.text('Share screen'), findsNothing); // not in the room yet, and not Android here
+    expect(LessonKeepAlive.isAndroid(), isFalse);
+  });
+
+  testWidgets('lesson reports: the tutor writes one; the lesson card shows it', (tester) async {
+    final seen = <http.Request>[];
+    asTutor = true;
+    lessonIn = const Duration(hours: 5);
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates, home: const TeachingScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(find.text('Write a lesson report'), 200,
+        scrollable: find.descendant(of: find.byType(TeachingLessons), matching: find.byType(Scrollable)).first);
+    await tester.ensureVisible(find.text('Write a lesson report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Write a lesson report'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'What did you cover?'), 'Fractions');
+    await tester.enterText(find.widgetWithText(TextField, 'Homework (optional)'), 'Page 42');
+    await tester.tap(find.text('Doing well'));
+    await tester.pump();
+    await tester.tap(find.text('Save report'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/bookings/P1/report').body), {'covered': 'Fractions', 'homework': 'Page 42', 'how_it_went': 'doing_well'});
+    asTutor = false;
+    lessonIn = const Duration(minutes: 5);
+    // What the student or parent sees.
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LessonReportView(report: const {'covered': 'Fractions', 'homework': 'Page 42', 'how_it_went': 'excellent'}))));
+    expect(find.text('Covered: Fractions'), findsOneWidget);
+    expect(find.text('Homework: Page 42'), findsOneWidget);
+    expect(find.text('Excellent'), findsOneWidget);
   });
 }
 

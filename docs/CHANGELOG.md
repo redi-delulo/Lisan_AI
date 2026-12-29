@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc43 — Help Center for video lessons, screen sharing from Android, lesson reports (2026-12-28)
+
+- **Help Center** (English, Amharic, Arabic): booking a tutor now ends in Lisan's own video room; new answers "How do video lessons work?" and "What can I do in a video lesson?" (chat, whiteboard, screen sharing, camera off); safety answer covers no recording, contact details with under-18s and parents joining.
+- **Screen sharing from the Android app:** Share screen asks Android's own question, then the "Lesson in progress" service also covers screen capture (Android 14 order: consent, then service, then capture), and goes back to microphone and camera when sharing stops. iPhone: view only (needs a broadcast extension). Play Console declaration now includes media projection.
+- **Lesson reports:** after a lesson the tutor writes what was covered, homework and how it went (Needs more practice, Doing well, Excellent), for 7 days after the lesson (`PUT /bookings/{id}/report`, `lesson_reports`, migration 0031). The student and parent see it on the lesson, on the website and in the app (Teaching → Write a lesson report). One notice when it first arrives (adults; for children their parent). Contact details are refused in reports for under-18s. Privacy policy updated.
+- Fixed in the app: the shared list loader's reload gave setState a Future (an error in debug builds only).
+- Tests: backend 3 new (reports); app 41/41.
+
 ## 1.0.0-rc42 — Help Center review, Android lessons in the background, lesson whiteboard (2026-12-28)
 
 - **Help Center review:** a "Help Center" tab in the review Sheet with all 113 parts of the articles (titles, steps, questions, answers) in Amharic and Arabic. `scripts/help-review.mjs` imports corrections by part and rebuilds `lib/help-content-{am,ar}.ts` in the same layout (CI checks the rebuild changes nothing).

@@ -8,7 +8,7 @@ import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Video } 
 
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { money } from "@/components/screens/tutors"
-import { api, ApiError, Booking } from "@/lib/api"
+import { api, HowItWent, LessonReport, ApiError, Booking } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 
@@ -88,6 +88,75 @@ export function VideoJoin({ b }: { b: Booking }) {
   )
 }
 
+const HOW: Record<HowItWent, [string, string]> = {
+  needs_practice: ["Needs more practice", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
+  doing_well: ["Doing well", "bg-[var(--soft-blue)] text-[var(--navy)]"],
+  excellent: ["Excellent", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
+}
+
+/** The tutor's report after a lesson: shown to the tutor, the student and the parent; the tutor writes it. */
+export function LessonReportCard({ b }: { b: Booking }) {
+  const t = useT()
+  const [rep, setRep] = useState<LessonReport | null>(b.report)
+  const [open, setOpen] = useState(false)
+  const [covered, setCovered] = useState(b.report?.covered ?? "")
+  const [homework, setHomework] = useState(b.report?.homework ?? "")
+  const [how, setHow] = useState<HowItWent | null>(b.report?.how_it_went ?? null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!rep && !b.can_report) return null
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError(null)
+    try {
+      const out = await api.writeReport(b.id, { covered, homework, how_it_went: how })
+      setRep(out.report); setOpen(false)
+    } catch (err) { setError(errorText(err)) }
+    setBusy(false)
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+      {rep && !open && (
+        <div className="space-y-1 text-sm">
+          <p className="flex flex-wrap items-center gap-2 font-black text-[var(--navy)]">
+            {t("Lesson report")}
+            {rep.how_it_went && <span className={cn("rounded-full px-2 py-0.5 text-xs font-black", HOW[rep.how_it_went][1])}>{t(HOW[rep.how_it_went][0])}</span>}
+          </p>
+          <p dir="auto"><span className="font-bold">{t("Covered")}:</span> {rep.covered}</p>
+          {rep.homework && <p dir="auto"><span className="font-bold">{t("Homework")}:</span> {rep.homework}</p>}
+        </div>
+      )}
+      {b.can_report && !open && (
+        <button type="button" onClick={() => setOpen(true)} className="text-sm font-black text-[var(--orange-text)] underline">{t(rep ? "Change the report" : "Write a lesson report")}</button>
+      )}
+      {open && (
+        <form method="post" onSubmit={save} className="space-y-2">
+          <p className="text-sm font-black text-[var(--navy)]">{t("Lesson report")}</p>
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">{t(b.student_is_minor ? "The student and their parent will see this." : "The student will see this.")}</p>
+          <label className="block text-sm font-bold">{t("What did you cover?")}
+            <textarea required minLength={3} maxLength={1000} rows={3} value={covered} onChange={(e) => setCovered(e.target.value)} dir="auto" className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 font-normal" />
+          </label>
+          <label className="block text-sm font-bold">{t("Homework (optional)")}
+            <textarea maxLength={1000} rows={2} value={homework} onChange={(e) => setHomework(e.target.value)} dir="auto" className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 font-normal" />
+          </label>
+          <fieldset className="flex flex-wrap gap-2 text-sm">
+            <legend className="mb-1 font-bold">{t("How did it go? (optional)")}</legend>
+            {(Object.keys(HOW) as HowItWent[]).map((k) => (
+              <button key={k} type="button" aria-pressed={how === k} onClick={() => setHow(how === k ? null : k)}
+                className={cn("rounded-full border px-3 py-1 font-bold", how === k ? "border-[var(--navy)] bg-[var(--soft-blue)] text-[var(--navy)]" : "border-[var(--border)] text-[var(--text-secondary)]")}>{t(HOW[k][0])}</button>
+            ))}
+          </fieldset>
+          {error && <p className="text-sm font-bold text-[var(--error)]" role="alert">{t(error)}</p>}
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className="btn-primary min-h-0 px-4 py-2 text-sm">{t("Save report")}</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-secondary min-h-0 px-4 py-2 text-sm">{t("Cancel")}</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 export function BookingSummary({ b, children }: { b: Booking; children?: React.ReactNode }) {
   const t = useT()
   const [label, cls] = b.status === "accepted" && b.payment_status === "awaiting_payment"
@@ -108,6 +177,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-text)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
       <VideoJoin b={b} />
+      <LessonReportCard b={b} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}
