@@ -12,7 +12,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,9 +24,10 @@ from app.core.rate_limit import limiter
 from app.models.base import as_utc, utcnow
 from app.models.marketplace import Booking, LessonPackage, TutorProfile
 from app.models.membership import Subscription
-from app.models.payments import Payment, Payout, PayoutAccount
+from app.models.payments import DiscountCode, Payment, Payout, PayoutAccount
 from app.models.user import User
 from app.payments.providers import Payer, PaymentProvider, PaymentUnavailable, get_payment_provider
+from app.payments import discounts
 from app.payments.service import apply_verification, earnings, settle, split
 from app.rbac.deps import AuthContext, current_auth, require_permission, require_recent_password
 from app.services import audit, family
@@ -56,6 +57,19 @@ def _birr(cents: int) -> str:
 
 
 # --- Checkout ------------------------------------------------------------------------------------
+class CheckoutIn(StrictModel):
+    code: str | None = Field(default=None, max_length=24)  # a discount code, if the person has one
+
+
+def priced(db: Session, user: User, code: str | None, purpose: discounts.Purpose, full_cents: int, tutor_share: bool = True) -> dict:
+    """The Payment amount fields for a checkout, with a discount code taken off. Lisan pays a lesson discount from its share."""
+    c, cut = discounts.apply(db, user.id, code, purpose, full_cents)
+    paid = full_cents - cut
+    tutor_part = split(full_cents)[1] if tutor_share else 0
+    return {"amount_cents": paid, "platform_fee_cents": paid - tutor_part, "tutor_amount_cents": tutor_part,
+            "discount_code_id": c.id if c else None, "discount_cents": cut}
+
+
 class PaymentOut(BaseModel):
     id: str
     purpose: str
@@ -63,6 +77,7 @@ class PaymentOut(BaseModel):
     subscription_id: str | None
     status: str
     amount_cents: int
+    discount_cents: int = 0
     currency: str
     checkout_url: str | None
     failure_reason: str
@@ -70,7 +85,7 @@ class PaymentOut(BaseModel):
 
 
 def _out(p: Payment) -> PaymentOut:
-    return PaymentOut(id=p.id, purpose=p.purpose, booking_id=p.booking_id, subscription_id=p.subscription_id, status=p.status, amount_cents=p.amount_cents, currency=p.currency,
+    return PaymentOut(id=p.id, purpose=p.purpose, booking_id=p.booking_id, subscription_id=p.subscription_id, status=p.status, amount_cents=p.amount_cents, discount_cents=p.discount_cents, currency=p.currency,
                       checkout_url=p.checkout_url if p.status == "initiated" else None, failure_reason=p.failure_reason, created_at=as_utc(p.created_at))
 
 
@@ -92,8 +107,8 @@ def payments_config(provider: PaymentProvider | None = Depends(provider_dep)) ->
 
 
 @router.post("/payments/bookings/{booking_id}/checkout", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
-def checkout(booking_id: str, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db),
-             provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
+def checkout(booking_id: str, request: Request, body: CheckoutIn | None = Body(default=None), ctx: AuthContext = Depends(current_auth),
+             db: Session = Depends(get_db), provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
     b = db.get(Booking, booking_id)
     if b is None or not _may_pay(db, ctx.user, b):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
@@ -104,11 +119,10 @@ def checkout(booking_id: str, request: Request, ctx: AuthContext = Depends(curre
         raise HTTPException(status.HTTP_409_CONFLICT, "An email address is needed to pay.")
     if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many payment attempts. Please wait a little.")
-    amount = b.price_amount * 100
-    fee, tutor_part = split(amount)
+    money = priced(db, ctx.user, body.code if body else None, "lesson", b.price_amount * 100)
+    amount = money["amount_cents"]
     names = (ctx.user.profile.full_name or "Lisan User").split()
-    p = Payment(booking_id=b.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}", amount_cents=amount,
-                currency=b.currency, platform_fee_cents=fee, tutor_amount_cents=tutor_part)
+    p = Payment(booking_id=b.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}", currency=b.currency, **money)
     db.add(p)
     db.flush()
     s = get_settings()
@@ -122,7 +136,7 @@ def checkout(booking_id: str, request: Request, ctx: AuthContext = Depends(curre
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The payment service is not available right now. Please try again.") from None
     p.checkout_url = co.checkout_url
     audit.record(db, "payment.initiated", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
-                 details={"amount_cents": amount, "booking_id": b.id})
+                 details={"amount_cents": amount, "booking_id": b.id, "discount_cents": p.discount_cents})
     db.commit()
     return _out(p)
 
@@ -369,6 +383,7 @@ class FinancePaymentOut(PaymentOut):
     refund_reference: str | None
     paid_at: datetime | None
     refund_cents: int | None = None   # part refund (unused package lessons); None = the whole amount
+    discount_code: str | None = None  # a discount code used; discount_cents (in PaymentOut) is what it took off
 
 
 def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
@@ -382,7 +397,8 @@ def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
                              subject=b.subject if b else (f"{pk.size} × {pk.subject} (package)" if pk else f"{sub.plan_name} plan" if sub else ""),
                              lesson_at=as_utc(b.start_at) if b else as_utc(p.created_at), platform_fee_cents=p.platform_fee_cents,
                              tutor_amount_cents=p.tutor_amount_cents, provider_reference=p.provider_reference, refund_reason=p.refund_reason,
-                             refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None, refund_cents=p.refund_cents)
+                             refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None, refund_cents=p.refund_cents,
+                             discount_code=dc.code if (dc := db.get(DiscountCode, p.discount_code_id) if p.discount_code_id else None) else None)
 
 
 @router.get("/finance/summary")
@@ -400,6 +416,7 @@ def finance_summary(ctx: AuthContext = Depends(require_permission("finance:read"
         "payouts_requested_cents": total(Payout.amount_cents, Payout.status == "requested"),
         "payouts_paid_cents": total(Payout.amount_cents, Payout.status == "paid"),
         "membership_revenue_cents": total(Payment.amount_cents, Payment.status == "paid", Payment.purpose == "membership"),
+        "discounts_given_cents": total(Payment.discount_cents, Payment.status.in_(received)),
         "refunds_waiting": int(db.scalar(select(func.count(Payment.id)).where(Payment.status == "refund_pending")) or 0),
         "payouts_waiting": int(db.scalar(select(func.count(Payout.id)).where(Payout.status == "requested")) or 0),
     }

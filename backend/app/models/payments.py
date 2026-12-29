@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -40,6 +40,26 @@ class Payment(IdMixin, TimestampMixin, Base):
     refund_reference: Mapped[str | None] = mapped_column(String(128))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # A discount code used for this payment: amount_cents is what was paid, discount_cents what was taken off.
+    # For lessons Lisan pays the discount from its share: tutor_amount_cents is still worked out from the full price.
+    discount_code_id: Mapped[str | None] = mapped_column(ForeignKey("discount_codes.id", ondelete="RESTRICT"), index=True)
+    discount_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+
+
+class DiscountCode(IdMixin, TimestampMixin, Base):
+    """A code like WELCOME20 that takes a percentage off a payment. Each person can use a code once."""
+
+    __tablename__ = "discount_codes"
+
+    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)  # upper case
+    percent: Mapped[int] = mapped_column(Integer, nullable=False)
+    applies_to: Mapped[str] = mapped_column(String(12), nullable=False)  # lessons (lessons and packages) | membership | all
+    max_uses: Mapped[int | None] = mapped_column(Integer)  # None = no limit
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)  # for staff only
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class PayoutAccount(IdMixin, TimestampMixin, Base):

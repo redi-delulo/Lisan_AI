@@ -7,6 +7,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'groups_messages.dart';
 
 /// The tutor's approved intro video. Nothing is downloaded until the person taps it (saves mobile data).
 class TutorVideo extends StatefulWidget {
@@ -167,10 +168,8 @@ class PackagesList extends StatelessWidget {
           ].join(' · '), size: 12),
           Wrap(spacing: 6, children: [
             if (p['can_pay'] == true)
-              FilledButton(onPressed: () => act(() async {
-                final pay = await api.post('/payments/packages/${p['id']}/checkout');
-                if (pay['checkout_url'] != null) await launchUrl(Uri.parse(pay['checkout_url'] as String), mode: LaunchMode.externalApplication);
-              }, 'After paying, come back and pull down to refresh.'), child: Text(tr('Pay {amount}', {'amount': birr(p['price_amount'] as num)}))),
+              PayWithCode(amount: p['price_amount'] as num, purpose: 'package',
+                  pay: (code) async => (await api.post('/payments/packages/${p['id']}/checkout', {'code': ?code}))['checkout_url'] as String?),
             if (p['can_pay'] == true) TextButton(onPressed: () => act(() => api.delete('/packages/${p['id']}'), 'Package cancelled.'), child: Text(tr('Cancel'))),
             if (p['can_refund'] == true)
               TextButton(onPressed: () async {

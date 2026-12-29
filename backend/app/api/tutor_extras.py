@@ -15,12 +15,12 @@ import secrets
 from datetime import date, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.payments import PaymentOut, _out, _require, provider_dep
+from app.api.payments import CheckoutIn, PaymentOut, _out, _require, priced, provider_dep
 from app.api.marketplace import DURATIONS, TutorCard, _applicant, _approved, _card, _my_profile, _viewer_is_minor
 from app.api.schemas import StrictModel
 from app.core.config import get_settings
@@ -34,7 +34,7 @@ from app.models.payments import Payment
 from app.models.school import StoredFile
 from app.models.user import User
 from app.payments.providers import Payer, PaymentProvider, PaymentUnavailable
-from app.payments.service import package_left, package_payment, package_used, split
+from app.payments.service import package_left, package_payment, package_used
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
 from app.school.uploads import UploadRejected, safe_display_name, validate_upload
 from app.services import audit, family
@@ -463,8 +463,8 @@ def refund_unused(package_id: str, request: Request, ctx: AuthContext = Depends(
 
 # --- paying --------------------------------------------------------------------------------------
 @router.post("/payments/packages/{package_id}/checkout", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
-def package_checkout(package_id: str, request: Request, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db),
-                     provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
+def package_checkout(package_id: str, request: Request, body: CheckoutIn | None = Body(default=None), ctx: AuthContext = Depends(current_auth),
+                     db: Session = Depends(get_db), provider: PaymentProvider | None = Depends(provider_dep)) -> PaymentOut:
     pk = _payer_package(db, package_id, ctx.user)
     if pk.status != "awaiting_payment":
         raise HTTPException(status.HTTP_409_CONFLICT, "This package doesn't need a payment now.")
@@ -473,11 +473,11 @@ def package_checkout(package_id: str, request: Request, ctx: AuthContext = Depen
         raise HTTPException(status.HTTP_409_CONFLICT, "An email address is needed to pay.")
     if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many payment attempts. Please wait a little.")
-    amount = pk.price_amount * 100
-    fee, tutor_part = split(amount)
+    money = priced(db, ctx.user, body.code if body else None, "package", pk.price_amount * 100)
+    amount = money["amount_cents"]
     names = (ctx.user.profile.full_name or "Lisan User").split()
     p = Payment(purpose="package", package_id=pk.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}",
-                amount_cents=amount, currency=pk.currency, platform_fee_cents=fee, tutor_amount_cents=tutor_part)
+                currency=pk.currency, **money)
     db.add(p)
     db.flush()
     s = get_settings()

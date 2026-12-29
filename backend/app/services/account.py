@@ -27,7 +27,7 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageReco
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
-from app.models.marketplace import AvailabilitySlot, Booking, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilitySlot, Booking, CalendarFeed, GroupLesson, MessageThread, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
 from app.models.payments import Payment, Payout, PayoutAccount
@@ -62,6 +62,13 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
     tutor = db.scalar(select(TutorProfile).where(TutorProfile.user_id == user.id))
     roles = [r for r, in db.execute(select(Role.key).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id))]
     student = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
+    threads = []
+    th_cond = [MessageThread.user_id == user.id] + ([MessageThread.tutor_profile_id == tutor.id] if tutor else [])
+    for th in db.scalars(select(MessageThread).where(or_(*th_cond)).order_by(MessageThread.created_at)):
+        side = "user" if th.user_id == user.id else "tutor"
+        threads.append({"you_are": "student or parent" if side == "user" else "tutor", "started_at": _iso(th.created_at),
+                        "messages": [{"from": "you" if m.sender == side else "them", "text": m.body, "at": _iso(m.created_at)}
+                                     for m in db.scalars(select(TutorMessage).where(TutorMessage.thread_id == th.id).order_by(TutorMessage.created_at))]})
     return {
         "exported_at": utcnow().isoformat(),
         "account": {"email": user.email, "username": user.username, "created_at": _iso(user.created_at), "email_verified": user.email_verified_at is not None,
@@ -92,6 +99,11 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
             "status": tutor.status, "headline": tutor.headline, "bio": tutor.bio, "subjects": tutor.subjects, "hourly_rate": tutor.hourly_rate,
             "documents": [d.kind for d in db.scalars(select(TutorDocument).where(TutorDocument.tutor_profile_id == tutor.id))],
         },
+        "messages_with_tutors": threads,
+        "group_lessons_taught": [] if tutor is None else [
+            {"title": g.title, "subject": g.subject, "start_at": _iso(g.start_at), "seats": g.seats, "price": g.price_amount, "status": g.status}
+            for g in db.scalars(select(GroupLesson).where(GroupLesson.tutor_profile_id == tutor.id).order_by(GroupLesson.start_at))],
+        "calendar_link_on": db.scalar(select(CalendarFeed.id).where(CalendarFeed.user_id == user.id)) is not None,
         "children": [{"child_user_id": link.child_user_id, "status": link.status}
                      for link in db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id))],
     }
@@ -135,6 +147,12 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(delete(ClassMember).where(ClassMember.class_id == cid))
         db.execute(delete(Classroom).where(Classroom.id == cid))
     db.execute(delete(UserBadge).where(UserBadge.user_id == user.id))
+    db.execute(delete(CalendarFeed).where(CalendarFeed.user_id == user.id))
+    # Messages with tutors: the person's own conversations (and those about their children) go.
+    th_ids = list(db.scalars(select(MessageThread.id).where(or_(MessageThread.user_id == user.id, MessageThread.child_user_id == user.id))))
+    if th_ids:
+        db.execute(delete(TutorMessage).where(TutorMessage.thread_id.in_(th_ids)))
+        db.execute(delete(MessageThread).where(MessageThread.id.in_(th_ids)))
     # Cost records stay for provider billing, without the link to the person.
     db.query(AIUsageRecord).filter(AIUsageRecord.user_id == user.id).update({AIUsageRecord.user_id: None}, synchronize_session=False)
     for att_id, in db.execute(select(Attempt.id).where(Attempt.user_id == user.id)):
@@ -165,6 +183,13 @@ def delete_account(db: Session, user: User) -> None:
                     pass
                 db.delete(f)
         db.execute(delete(AvailabilitySlot).where(AvailabilitySlot.tutor_profile_id == tutor.id))
+        for g in db.scalars(select(GroupLesson).where(GroupLesson.tutor_profile_id == tutor.id, GroupLesson.status == "open")):
+            g.status, g.status_reason = "cancelled", "The tutor deleted their account."
+        # A tutor's answers in conversations go; the other person keeps their own messages.
+        tutor_threads = list(db.scalars(select(MessageThread.id).where(MessageThread.tutor_profile_id == tutor.id)))
+        if tutor_threads:
+            db.execute(delete(TutorMessage).where(TutorMessage.thread_id.in_(tutor_threads), TutorMessage.sender == "tutor"))
+            db.query(MessageThread).filter(MessageThread.id.in_(tutor_threads)).update({MessageThread.blocked_by: "tutor"}, synchronize_session=False)
         db.execute(delete(PayoutAccount).where(PayoutAccount.tutor_profile_id == tutor.id))
         tutor.status, tutor.headline, tutor.bio, tutor.subjects, tutor.date_of_birth, tutor.minors_cleared = "deleted", "", "", [], None, False
     # Payout snapshots keep amounts and references; remove the encrypted account number.

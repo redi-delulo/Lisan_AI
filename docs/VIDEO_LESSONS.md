@@ -16,6 +16,8 @@ can still use a meeting link from the tutor (Zoom, Meet, Jitsi), as before.
 - **Nothing is recorded.** The pass gives no recording or admin rights, and the backend stores only who joined
   and when (`lesson_joins`), for the lesson record and payout questions.
 
+**Group lessons** use one room for the whole group (`lisan-lesson-<group id>`): the tutor, every student with a confirmed seat and their parents. Students see each other by first name. The tutor opens the room through any confirmed seat (Teach → Group lessons → Open the lesson room). The closing job closes each group room once.
+
 ## Screen sharing
 
 On a computer, the tutor and the student can press **Share screen** and pick a whole screen, a window or a browser

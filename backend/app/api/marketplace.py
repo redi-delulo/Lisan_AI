@@ -28,7 +28,7 @@ from app.marketplace.service import (
 )
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
-from app.models.marketplace import AvailabilitySlot, Booking, FavouriteTutor, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilitySlot, Booking, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorProfile, TutorReview
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.models.user import User
@@ -469,6 +469,10 @@ class BookingOut(BaseModel):
     series_size: int               # lessons in the series; 1 for a single lesson
     series_waiting: int            # lessons in the series still waiting for this person's answer (tutor or guardian)
     package_id: str | None         # booked from a lesson package
+    group_id: str | None           # a seat in a group lesson
+    group_title: str | None
+    group_seats: int               # seats in the group (0 for a one-to-one lesson)
+    group_taken: int               # seats taken now
     on_time_off: bool              # for the tutor: this open lesson falls on a day they marked as time off
     report: dict | None            # the tutor's lesson report, for the tutor, the student and the parent
     can_report: bool               # the tutor can write or change the report now
@@ -489,7 +493,14 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     lesson_on = b.status == "accepted" and b.payment_status in ("paid", "not_required")
     opens, closes = call_window(b)
     came = set(db.scalars(select(LessonJoin.role).where(LessonJoin.booking_id == b.id).distinct())) if b.status in ("accepted", "completed") else set()
+    g = db.get(GroupLesson, b.group_id) if b.group_id else None
+    if g is not None and b.status in ("accepted", "completed") and db.scalar(
+            select(LessonJoin.id).join(Booking, Booking.id == LessonJoin.booking_id).where(Booking.group_id == g.id, LessonJoin.role == "tutor").limit(1)):
+        came.add("tutor")  # in a group the tutor joins once, through any seat
     joined = {"tutor": "tutor" in came, "student": "student" in came}
+    g_taken = 0
+    if g is not None:
+        g_taken = int(db.scalar(select(func.count(Booking.id)).where(Booking.group_id == g.id, Booking.status.in_(OPEN_BOOKING_STATUSES))) or 0)
     rep = db.scalar(select(LessonReport).where(LessonReport.booking_id == b.id)) if b.status in ("accepted", "completed") else None
     index, size, waiting = 1, 1, 0
     if b.series_id:
@@ -509,6 +520,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         needs_guardian=b.status == "pending_guardian", can_review=reviewer and rev is None and _review_open(b),
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and reviewer else None,
         series_id=b.series_id, series_index=index, series_size=size, series_waiting=waiting, package_id=b.package_id,
+        group_id=b.group_id, group_title=g.title if g else None, group_seats=g.seats if g else 0, group_taken=g_taken,
         on_time_off=role == "tutor" and b.status in ("requested", "accepted") and t is not None and as_utc(b.start_at) > utcnow()
         and on_time_off(days_off(db, t.id), zone(t.time_zone), as_utc(b.start_at), as_utc(b.end_at)),
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
@@ -637,11 +649,24 @@ def my_bookings(ctx: AuthContext = Depends(current_auth), db: Session = Depends(
         out.append(_booking_out(db, b, "student"))
     t = db.scalar(select(TutorProfile).where(TutorProfile.user_id == ctx.user.id))
     if t is not None:
-        for b in db.scalars(select(Booking).where(Booking.tutor_profile_id == t.id, Booking.status != "pending_guardian").order_by(Booking.start_at.desc()).limit(200)):
+        for b in db.scalars(select(Booking).where(Booking.tutor_profile_id == t.id, Booking.status != "pending_guardian", Booking.group_id.is_(None))
+                            .order_by(Booking.start_at.desc()).limit(200)):
             expire_stale(db, b)
             out.append(_booking_out(db, b, "tutor"))
     db.commit()
     return out
+
+
+@router.get("/bookings/{booking_id}", response_model=BookingOut)
+def one_booking(booking_id: str, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> BookingOut:
+    """One lesson, for its student, its tutor or the child's parent (the lesson room uses it for group lessons)."""
+    b = db.get(Booking, booking_id)
+    role = _call_role(db, b, ctx.user.id) if b else None
+    if b is None or role is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    expire_stale(db, b)
+    db.commit()
+    return _booking_out(db, b, role)
 
 
 def _as_tutor(db: Session, booking_id: str, user_id: str) -> Booking:
@@ -943,7 +968,8 @@ def join_call(booking_id: str, body: CallIn, request: Request, ctx: AuthContext 
     # Inside the room everyone sees the student's first name only, as tutors do everywhere else.
     # A parent shows by first name; the website and app add a "parent" label from the role in the pass.
     shown = {"student": first, "tutor": tutor_name, "guardian": _first_name(ctx.user)}[role]
-    token = calls.join_token(server, identity=f"{role}:{ctx.user.id}", name=shown, room=calls.room_name(b.id),
+    room = calls.room_name(b.group_id or b.id)  # everyone in a group lesson meets in one room
+    token = calls.join_token(server, identity=f"{role}:{ctx.user.id}", name=shown, room=room,
                              expires_at=int(closes.timestamp()), metadata={"role": role},
                              sources=calls.PARENT if role == "guardian" else calls.TUTOR_AND_STUDENT)
     first_time = db.scalar(select(LessonJoin.id).where(LessonJoin.booking_id == b.id, LessonJoin.user_id == ctx.user.id).limit(1)) is None
@@ -952,9 +978,10 @@ def join_call(booking_id: str, body: CallIn, request: Request, ctx: AuthContext 
         audit.record(db, "booking.call_joined", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id,
                      details={"role": role, "server": server.name}, request=request)
     db.commit()
-    return CallOut(url=server.url, token=token, room=calls.room_name(b.id), expires_at=closes, role=role, server=server.name,
+    g = db.get(GroupLesson, b.group_id) if b.group_id else None
+    return CallOut(url=server.url, token=token, room=room, expires_at=closes, role=role, server=server.name,
                    has_backup=len(found) > 1, subject=b.subject, tutor_name=tutor_name,
-                   student_name=st.profile.full_name if (st and role != "tutor") else first)
+                   student_name=g.title if (g and role == "tutor") else st.profile.full_name if (st and role != "tutor") else first)
 
 
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
@@ -1038,6 +1065,8 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
     t = db.get(TutorProfile, b.tutor_profile_id)
     if approve and (t is None or t.status != "approved" or not t.minors_cleared):
         raise HTTPException(status.HTTP_409_CONFLICT, "This tutor can't take the lesson any more.")
+    if b.group_id:
+        return _guardian_group_seat(db, parent, b, approve, reason, request)
     group = _series_of(db, b, "pending_guardian") if series else [b]
     for x in group:
         x.status = "requested" if approve else "declined"
@@ -1055,6 +1084,23 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
             notify(db, tutor_user, "lesson.new_series_approved", n=len(group), subject=first.subject, when=iso(first.start_at))
         else:
             notify(db, tutor_user, "lesson.new_request_approved", subject=first.subject, when=iso(first.start_at))
+    return _booking_out(db, b, "guardian")
+
+
+def _guardian_group_seat(db: Session, parent: User, b: Booking, approve: bool, reason: str, request: Request) -> BookingOut:
+    from app.api.groups import approve_seat, joined_seat
+
+    if approve:
+        approve_seat(db, b)
+    else:
+        b.status, b.status_reason, b.cancelled_by = "declined", reason or tx("Declined by parent or guardian."), "guardian"
+    b.guardian_user_id, b.guardian_decided_at = parent.id, utcnow()
+    audit.record(db, "booking.guardian_" + ("approved" if approve else "declined"), actor_user_id=parent.id, target_type="booking", target_id=b.id,
+                 request=request, details={"group_id": b.group_id})
+    db.commit()
+    g = db.get(GroupLesson, b.group_id)
+    if approve and g is not None:
+        joined_seat(db, g, b)
     return _booking_out(db, b, "guardian")
 
 

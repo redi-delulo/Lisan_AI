@@ -92,6 +92,70 @@ class LessonPackage(IdMixin, TimestampMixin, Base):
     refunded_lessons: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 
+class GroupLesson(IdMixin, TimestampMixin, Base):
+    """One lesson for 2 to 6 students at once, at a time the tutor chose. Each student who joins gets a booking of their own
+    (group_id set), paid, cancelled and reviewed on its own. Children's groups are only for children, adults' only for adults."""
+
+    __tablename__ = "group_lessons"
+    __table_args__ = (Index("ix_group_lessons_tutor_start", "tutor_profile_id", "start_at"),)
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), nullable=False)
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    subject: Mapped[str] = mapped_column(String(60), nullable=False)
+    title: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    seats: Mapped[int] = mapped_column(Integer, nullable=False)  # 2-6
+    price_amount: Mapped[int] = mapped_column(Integer, nullable=False)  # whole units, for one seat
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    audience: Mapped[str] = mapped_column(String(10), nullable=False)  # adults | children
+    status: Mapped[str] = mapped_column(String(12), default="open", server_default="open", nullable=False)  # open | cancelled | completed
+    status_reason: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+
+
+class MessageThread(IdMixin, Base):
+    """Questions to a tutor before (or between) lessons. An adult writes for themselves; a parent may write about a child.
+    Children can't message tutors. Tutors answer but can't start a thread. Contact details are not allowed."""
+
+    __tablename__ = "message_threads"
+    __table_args__ = (Index("ix_message_threads_user", "user_id", "last_message_at"), Index("ix_message_threads_tutor", "tutor_profile_id", "last_message_at"))
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)  # the adult student or the parent
+    child_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))  # when a parent writes about a child
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    user_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tutor_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    blocked_by: Mapped[str | None] = mapped_column(String(8))  # user | tutor | admin
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reported_by: Mapped[str | None] = mapped_column(String(8))  # user | tutor
+    report_reason: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+
+
+class TutorMessage(IdMixin, Base):
+    __tablename__ = "tutor_messages"
+    __table_args__ = (Index("ix_tutor_messages_thread", "thread_id", "created_at"),)
+
+    thread_id: Mapped[str] = mapped_column(ForeignKey("message_threads.id", ondelete="CASCADE"), nullable=False)
+    sender: Mapped[str] = mapped_column(String(8), nullable=False)  # user | tutor
+    sender_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class CalendarFeed(IdMixin, Base):
+    """A private link that calendar apps read to show someone's confirmed lessons. Only a hash of the secret is kept."""
+
+    __tablename__ = "calendar_feeds"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TutorDocument(IdMixin, Base):
     __tablename__ = "tutor_documents"
 
@@ -146,6 +210,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Booked from a lesson package (no payment of its own).
     package_id: Mapped[str | None] = mapped_column(ForeignKey("lesson_packages.id", ondelete="SET NULL"), index=True)
+    # A seat in a group lesson.
+    group_id: Mapped[str | None] = mapped_column(ForeignKey("group_lessons.id", ondelete="SET NULL"), index=True)
 
 
 class LessonReport(IdMixin, Base):

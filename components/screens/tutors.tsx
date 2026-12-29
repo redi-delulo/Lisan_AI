@@ -4,7 +4,7 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useEffect, useMemo, useState } from "react"
-import { ArrowLeft, BadgeCheck, CalendarDays, Film, GraduationCap, Heart, Languages, Loader2, Package, ShieldCheck, Star } from "lucide-react"
+import { ArrowLeft, BadgeCheck, CalendarDays, Film, GraduationCap, Heart, Languages, Loader2, Package, ShieldCheck, Star, Users } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { ReportButton } from "@/components/report-button"
@@ -12,6 +12,8 @@ import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components
 import { api, ApiError, Child, LessonPackage, TutorCard, TutorDetail, TutorSort } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
+import { DiscountField } from "@/components/screens/discount"
+import { AskTutor, GroupList, TutorGroups } from "@/components/screens/groups"
 
 export const LANG_NAMES: Record<string, string> = { en: "English", am: "Amharic", ar: "Arabic", om: "Afaan Oromo", ti: "Tigrinya", so: "Somali", sil: "Siltigna" }
 
@@ -45,7 +47,9 @@ function TutorList() {
   const [minRating, setMinRating] = useState(0)
   const [freeWeek, setFreeWeek] = useState(false)
   const [sort, setSort] = useState<TutorSort>("recommended")
-  const [saved, setSaved] = useState(false)
+  const params = useSearchParams()
+  const [view, setView] = useState<"all" | "saved" | "groups">(params?.get("view") === "groups" ? "groups" : "all")
+  const saved = view === "saved"
   const [list, setList] = useState<TutorCard[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,6 +62,7 @@ function TutorList() {
     }, 250)
     return () => window.clearTimeout(t)
   }, [subject, language, grade, maxRate, minRating, freeWeek, sort, saved])
+  // (the Group lessons tab loads its own list)
 
   const canTeach = user && (user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach"))
   return (
@@ -72,13 +77,12 @@ function TutorList() {
           {canTeach && <Link href="/teach" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><GraduationCap className="h-5 w-5" /> {tr("Teach on Lisan")}</Link>}
         </div>
       </header>
-      {user && (
-        <div className="flex gap-2" role="tablist" aria-label={tr("Find Tutors")}>
-          {([[false, tr("All tutors")], [true, tr("Saved tutors")]] as const).map(([k, l]) => (
-            <button key={String(k)} type="button" role="tab" aria-selected={saved === k} onClick={() => setSaved(k)} className={cn("inline-flex items-center gap-1 rounded-xl px-4 py-2 text-sm font-bold", saved === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{k && <Heart className="h-4 w-4" />} {l}</button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("Find Tutors")}>
+        {([["all", tr("All tutors")], ...(user ? [["saved", tr("Saved tutors")]] : []), ["groups", tr("Group lessons")]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k as typeof view)} className={cn("inline-flex items-center gap-1 rounded-xl px-4 py-2 text-sm font-bold", view === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{k === "saved" && <Heart className="h-4 w-4" />}{k === "groups" && <Users className="h-4 w-4" />} {l}</button>
+        ))}
+      </div>
+      {view === "groups" ? <GroupList /> : <>
       {!saved && <Card className="grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-bold text-[var(--navy)]">{tr("Subject")}<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={tr("e.g. Mathematics, English")} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm font-semibold" /></label>
         <label className="text-sm font-bold text-[var(--navy)]">{tr("Teaches in")}
@@ -139,6 +143,7 @@ function TutorList() {
           ))}
         </div>
       )}
+      </>}
     </div>
   )
 }
@@ -153,6 +158,7 @@ function PackageBuy({ t, onBought }: { t: TutorDetail; onBought: (p: LessonPacka
   const [kids, setKids] = useState<Child[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [code, setCode] = useState<{ code: string; percent: number } | null>(null)
   const parent = user?.permissions.includes("family:manage")
   useEffect(() => { if (parent && t.teaches_minors) api.children().then(setKids).catch(() => undefined) }, [parent, t.teaches_minors])
   const each = Math.round((t.hourly_rate * duration) / 60)
@@ -163,7 +169,7 @@ function PackageBuy({ t, onBought }: { t: TutorDetail; onBought: (p: LessonPacka
     try {
       const p = await api.buyPackage({ tutor_id: t.id, size, duration_minutes: duration, subject, child_id: forWho || undefined })
       onBought(p)
-      const pay = await api.packageCheckout(p.id)
+      const pay = await api.packageCheckout(p.id, code?.code)
       if (pay.checkout_url) window.location.assign(pay.checkout_url)
     } catch (e) { setError(errorText(e)); setBusy(false) }
   }
@@ -180,7 +186,10 @@ function PackageBuy({ t, onBought }: { t: TutorDetail; onBought: (p: LessonPacka
         {kids.length > 0 && <label className="text-sm font-bold text-[var(--navy)]">{tr("For")}<select value={forWho} onChange={(e) => setForWho(e.target.value)} className={sel}><option value="">{tr("Me")}</option>{kids.map((k) => <option key={k.id} value={k.id}>{k.full_name}</option>)}</select></label>}
       </div>
       <p className="font-black text-[var(--navy)]">{tr("{total} instead of {full}", { total: money(total, t.currency), full: money(each * size, t.currency) })}</p>
-      <button type="button" disabled={busy} onClick={() => void buy()} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {tr("Buy and pay with Chapa")}</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={busy} onClick={() => void buy()} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {tr("Buy and pay with Chapa")}</button>
+        <DiscountField purpose="package" onChange={setCode} />
+      </div>
     </Card>
   )
 }
@@ -274,6 +283,7 @@ function TutorProfileView({ id }: { id: string }) {
             </h1>
             <p className="font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
             <div className="mt-2 flex flex-wrap gap-3 text-sm"><Stars rating={t.rating} reviews={t.reviews} /><span className="font-bold text-[var(--text-secondary)]">{tr("{n} lessons completed", { n: t.lessons_completed })}</span></div>
+            <div className="mt-2"><AskTutor tutorId={t.id} name={t.name} teachesMinors={t.teaches_minors} /></div>
           </div>
           <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">{tr("per hour")}</span></p>
         </div>
@@ -289,6 +299,8 @@ function TutorProfileView({ id }: { id: string }) {
           {user && <ReportButton targetType="tutor" targetId={t.id} label={tr("Report this tutor")} />}
         </div>
       </Card>
+
+      <TutorGroups tutorId={t.id} />
 
       {t.package_discount > 0 && user && canBook && <PackageBuy t={t} onBought={(p) => setPkgs((l) => (p.mine ? [p, ...l] : l))} />}
 

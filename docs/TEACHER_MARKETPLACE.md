@@ -20,6 +20,12 @@ Approval grants the `teacher` role (`tutor:teach`). Editing a live profile hides
 - Lessons are 30, 60, 90 or 120 minutes; the subject must be one of the tutor's. Price is fixed on the booking (rate × length).
 - Limits: 5 requests waiting at once per student, 10 requests per hour, no double-booking for tutor or student.
 
+## Group lessons and messages
+
+- **Group lessons:** the tutor picks a time (not on time off, not over other lessons), 2–6 seats and a price per seat (at most the one-to-one price; 0 = free). A seat is a booking with `group_id`, accepted at once (no tutor answer); a child's seat waits for the parent when the family's controls ask for approval, then is accepted if a seat is still free. Children's and adults' groups never mix. Endpoints: `GET /groups`, `GET /tutors/{id}/groups`, `POST /groups/{id}/join`, `GET|POST /tutors/me/groups`, `POST /tutors/me/groups/{id}/cancel|complete`, `PUT /tutors/me/groups/{id}/report`. Seats don't appear in the tutor's `/bookings` list; the group shows them.
+- **Messages:** `POST /tutors/{id}/messages` (start or continue), `GET /messages`, `GET|POST /messages/{id}`, `/block`, `/unblock`, `/report`; staff: `GET /admin/messages/reported`, `GET /admin/messages/{id}` (reported only, audit-logged), `POST /admin/messages/{id}` (close / reopen). Children can't use messages; tutors can't start a conversation; contact details are refused; 30 messages an hour and 10 new conversations a day per person.
+- **Calendar:** `GET|POST|DELETE /calendar/feed`, the feed `GET /calendar/{token}.ics` (no sign-in; the token is the key), and `GET /bookings/{id}/calendar.ics`.
+
 ## Children and guardians
 
 - A minor needs an active guardian link to book.

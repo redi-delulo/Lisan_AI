@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
 from app.models.base import utcnow
-from app.models.marketplace import Booking, TutorProfile
+from app.models.marketplace import Booking, GroupLesson, TutorProfile
 from app.models.user import User
 from app.ops.jobs import track
 from app.services import family
@@ -36,7 +36,10 @@ def send_due(db: Session) -> int:
     due = db.scalars(select(Booking).where(Booking.status == "accepted", Booking.payment_status.in_(("paid", "not_required")),
                                            Booking.reminded_at.is_(None), Booking.start_at > now + TOO_LATE, Booking.start_at <= now + AHEAD)
                      .order_by(Booking.start_at)).all()
+    tutor_told: set[str] = set()  # group lessons: the tutor gets one reminder, not one per student
     for b in due:
+        already = b.group_id is not None and (b.group_id in tutor_told or db.scalar(select(Booking.id).where(
+            Booking.group_id == b.group_id, Booking.id != b.id, Booking.reminded_at.is_not(None)).limit(1)) is not None)
         b.reminded_at = now  # first, so a mail problem never sends twice
         db.commit()
         t = db.get(TutorProfile, b.tutor_profile_id)
@@ -44,7 +47,12 @@ def send_due(db: Session) -> int:
         student = db.get(User, b.student_user_id)
         tutor_name = tutor.profile.full_name if tutor and tutor.profile else ""
         when = iso(b.start_at)
-        notify(db, tutor, "lesson.tutor_reminder", subject=b.subject, student=first_name(student), when=when)
+        if b.group_id is None:
+            notify(db, tutor, "lesson.tutor_reminder", subject=b.subject, student=first_name(student), when=when)
+        elif not already:
+            tutor_told.add(b.group_id)
+            g = db.get(GroupLesson, b.group_id)
+            notify(db, tutor, "lesson.tutor_group_reminder", title=g.title if g else b.subject, when=when)
         if family.is_minor(db, b.student_user_id):
             if b.guardian_user_id:
                 notify(db, db.get(User, b.guardian_user_id), "lesson.child_reminder", name=first_name(student), subject=b.subject,

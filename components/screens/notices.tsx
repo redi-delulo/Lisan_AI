@@ -3,7 +3,7 @@
 /** Notices: lesson updates, payments, account changes and study reminders, newest first. */
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { Bell, BookOpen, CreditCard, Flame, ShieldCheck } from "lucide-react"
+import { Bell, BookOpen, CreditCard, Flame, MessageCircle, ShieldCheck } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { useI18n, useT } from "@/components/i18n-provider"
@@ -38,6 +38,20 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Thank you for your Siltigna"), t("A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
   t("About your Siltigna suggestion"), t("A reviewer did not use your Siltigna “{siltigna}” this time."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
+  t("Please approve a group lesson"),
+  t("{name} wants to join the group lesson “{title}” on {when}. Open Family to approve or decline it."),
+  t("A student joined your group lesson"),
+  t("{name} joined your group lesson “{title}” on {when}. {taken} of {seats} seats are taken."),
+  t("Please pay for a group lesson"),
+  t("{name} has a seat in the group lesson “{title}” on {when}. Please pay in Family to keep the seat."),
+  t("Group lesson cancelled"),
+  t("The group lesson “{title}” on {when} was cancelled by the tutor. If you paid, you get a full refund."),
+  t("Your child's group lesson “{title}” on {when} was cancelled by the tutor. If you paid, you get a full refund."),
+  t("New message"),
+  t("{name} sent you a message. Answer it in Messages."),
+  t("{tutor} answered your message."),
+  t("Your group lesson starts soon"),
+  t("Your group lesson “{title}” starts at {when}."),
   t("Package paid"), t("We received {amount} for {n} {subject} lessons with {tutor}. Book them from the tutor's page."), t("A package was bought"), t("{name} bought {n} {subject} lessons with you. Their bookings from it need no payment."), t("New free times"), t("{tutor} added new free times. Book a lesson before they are taken."), t("Your intro video is live"), t("Our team approved your intro video. It now shows on your page."), t("About your intro video"), t("Our team could not approve your intro video. See the note and upload a new one."),
   t("Your lesson starts soon"), t("Your {subject} lesson with {tutor} starts at {when}."),
   t("Your child's lesson starts soon"), t("{name}'s {subject} lesson with {tutor} starts at {when}."),
@@ -55,7 +69,7 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Your request for {n} weekly {subject} lessons, starting {when}, was declined by the tutor."),
 ]
 
-const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame } as const
+const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame, message: MessageCircle } as const
 
 /** Fill a translated notice text: lesson times in the reader's own time zone and language. */
 export function useNoticeText() {

@@ -8,6 +8,7 @@ import '../ui.dart';
 import 'lesson_call.dart';
 import 'lesson_rating.dart';
 import 'tutor_more.dart';
+import 'groups_messages.dart';
 import 'lesson_report.dart';
 import 'report.dart';
 
@@ -23,6 +24,7 @@ class _TutorsScreenState extends State<TutorsScreen> {
   bool _goodRating = false;
   bool _freeWeek = false;
   bool _saved = false;
+  bool _groups = false;
 
   String get _query {
     final q = <String, String>{'sort': _sort, if (_maxRate > 0) 'max_rate': '$_maxRate', if (_goodRating) 'min_rating': '4', if (_freeWeek) 'free_week': 'true'};
@@ -45,6 +47,8 @@ class _TutorsScreenState extends State<TutorsScreen> {
             ],
             onChanged: (v) => setState(() => _sort = v ?? 'recommended'),
           ),
+          const SizedBox(width: 8),
+          FilterChip(key: const Key('groups-chip'), avatar: const Icon(Icons.groups_outlined, size: 16), label: Text(tr('Group lessons')), selected: _groups, onSelected: (v) => setState(() => _groups = v)),
           const SizedBox(width: 8),
           FilterChip(avatar: const Icon(Icons.favorite, size: 16), label: Text(tr('Saved tutors')), selected: _saved, onSelected: (v) => setState(() => _saved = v)),
           const SizedBox(width: 8),
@@ -71,10 +75,12 @@ class _TutorsScreenState extends State<TutorsScreen> {
     final filtered = _maxRate > 0 || _goodRating || _freeWeek;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Find Tutors')), actions: [
+        IconButton(key: const Key('open-messages'), tooltip: tr('Messages'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen())), icon: const Icon(Icons.chat_bubble_outline)),
         TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())), icon: const Icon(Icons.event), label: Text(tr('My lessons'))),
       ]),
       body: Column(children: [
         _filters(),
+        if (_groups) const Expanded(child: GroupsList()) else
         Expanded(child: Loader<List<dynamic>>(
           key: ValueKey('$_saved$_query'),
           load: () async => await api.get(_saved ? '/tutors/favourites' : '/tutors?$_query') as List<dynamic>,
@@ -212,8 +218,10 @@ class _TutorScreenState extends State<TutorScreen> {
             const SizedBox(height: 8),
             Text('${tr('Identity checked by Lisan')}${t['teaches_minors'] == true ? ' · ${tr('background check done for students under 18')}' : ''}',
                 style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700)),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: AlignmentDirectional.centerStart, child: AskTutorButton(tutorId: widget.id, name: t['name'] as String))),
             Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => reportContent(context, 'tutor', widget.id),
                 icon: const Icon(Icons.flag_outlined, size: 16), label: Text(tr('Report this tutor')))),
+            TutorGroupsSection(tutorId: widget.id),
             if ((t['package_discount'] as int? ?? 0) > 0 && s.can('bookings:create')) ...[
               const SizedBox(height: 8),
               PackageBuyCard(t: t as Map<String, dynamic>, onBought: _loadPackages),
@@ -352,6 +360,13 @@ class BookingCard extends StatelessWidget {
           const SizedBox(width: 4),
           Text(tr('From a lesson package'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         ])),
+      if (b['group_id'] != null)
+        Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+          const Icon(Icons.groups_outlined, size: 14, color: Brand.navy),
+          const SizedBox(width: 4),
+          Flexible(child: Text(tr('Group lesson: {title} · {taken} of {seats} seats taken', {'title': b['group_title'] ?? '', 'taken': b['group_taken'], 'seats': b['group_seats']}),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+        ])),
       if (b['on_time_off'] == true)
         Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach."),
             style: const TextStyle(color: Brand.orangeDark, fontSize: 12, fontWeight: FontWeight.w800))),
@@ -365,19 +380,8 @@ class BookingCard extends StatelessWidget {
       Pill(label as String, color: awaiting || b['status'] == 'requested' || b['status'] == 'pending_guardian' ? Brand.orangeDark : Brand.navy),
       if ((b['status_reason'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(b['status_reason'] as String, size: 12)),
       if (b['can_pay'] == true)
-        Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton.icon(
-          icon: const Icon(Icons.payment),
-          label: Text(tr('Pay {amount}', {'amount': birr(b['price_amount'] as num)})),
-          onPressed: () async {
-            try {
-              final p = await api.post('/payments/bookings/${b['id']}/checkout');
-              await launchUrl(Uri.parse(p['checkout_url'] as String), mode: LaunchMode.externalApplication);
-              if (context.mounted) toast(context, 'After paying, come back and pull down to refresh.');
-            } catch (e) {
-              if (context.mounted) toast(context, errorText(e), error: true);
-            }
-          },
-        )),
+        PayWithCode(amount: b['price_amount'] as num, purpose: 'lesson',
+            pay: (code) async => (await api.post('/payments/bookings/${b['id']}/checkout', {'code': ?code}))['checkout_url'] as String?),
       VideoJoinButton(b: b),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
       LessonRating(b: b, onChanged: onChanged),
@@ -419,7 +423,9 @@ class LessonsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('My lessons'))),
+      appBar: AppBar(title: Text(tr('My lessons')), actions: [
+        IconButton(tooltip: tr('Messages'), icon: const Icon(Icons.chat_bubble_outline), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+      ]),
       body: Loader<(List<dynamic>, List<dynamic>)>(
         // Lessons I take, and my lesson packages. Tutors see the lessons they teach in Profile → Teaching.
         load: () async {
@@ -436,10 +442,11 @@ class LessonsScreen extends StatelessWidget {
           return RefreshIndicator(
             onRefresh: () async => reload(),
             child: list.isEmpty && packs.isEmpty
-                ? ListView(children: const [Empty('No lessons yet', 'Find a verified tutor and request a lesson.', icon: Icons.event_outlined)])
+                ? ListView(padding: const EdgeInsets.all(16), children: const [Empty('No lessons yet', 'Find a verified tutor and request a lesson.', icon: Icons.event_outlined), CalendarLinkCard()])
                 : ListView(padding: const EdgeInsets.all(16), children: [
                     if (packs.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: PackagesList(list: packs, onChanged: reload)),
                     for (final b in list) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b: b as Map<String, dynamic>, onChanged: reload)),
+                    const CalendarLinkCard(),
                   ]),
           );
         },

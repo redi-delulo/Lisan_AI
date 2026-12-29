@@ -100,6 +100,7 @@ export function LessonScreen() {
           if (b) break
         }
       }
+      if (!b) b = await api.booking(id).catch(() => null)  // a seat in a group lesson the tutor teaches
       if (b) setBooking(b)
       else setLoadError("Lesson not found.")
     }).catch((e) => setLoadError(e instanceof ApiError ? e.message : "Something went wrong. Please try again."))

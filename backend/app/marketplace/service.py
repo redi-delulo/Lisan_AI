@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.base import as_utc, utcnow
-from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilitySlot, Booking, TutorProfile, TutorTimeOff
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilitySlot, Booking, GroupLesson, TutorProfile, TutorTimeOff
 from app.i18n import tx
 
 DURATIONS = (30, 60, 90, 120)
@@ -67,7 +67,12 @@ def clashes(db: Session, *, tutor_id: str | None = None, student_id: str | None 
         cond.append(Booking.student_user_id == student_id)
     if ignore:
         cond.append(Booking.id != ignore)
-    return db.scalar(select(Booking.id).where(and_(*cond)).limit(1)) is not None
+    if db.scalar(select(Booking.id).where(and_(*cond)).limit(1)) is not None:
+        return True
+    if tutor_id:  # a group lesson the tutor offers takes the time even before anyone joins
+        return db.scalar(select(GroupLesson.id).where(GroupLesson.tutor_profile_id == tutor_id, GroupLesson.status == "open",
+                                                      GroupLesson.start_at < end, GroupLesson.end_at > start).limit(1)) is not None
+    return False
 
 
 def notice_window() -> tuple[datetime, datetime]:
@@ -84,6 +89,8 @@ def open_times(db: Session, tutor: TutorProfile, duration: int, days: int = 14) 
     horizon = min(latest, utcnow() + timedelta(days=days))
     busy = [(as_utc(b.start_at), as_utc(b.end_at)) for b in db.scalars(
         select(Booking).where(Booking.tutor_profile_id == tutor.id, Booking.status.in_(OPEN_BOOKING_STATUSES), Booking.end_at > earliest))]
+    busy += [(as_utc(g.start_at), as_utc(g.end_at)) for g in db.scalars(
+        select(GroupLesson).where(GroupLesson.tutor_profile_id == tutor.id, GroupLesson.status == "open", GroupLesson.end_at > earliest))]
     off = days_off(db, tutor.id)
     out: list[datetime] = []
     day = earliest.astimezone(tz).date()

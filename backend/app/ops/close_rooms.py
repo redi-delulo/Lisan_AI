@@ -37,8 +37,11 @@ def close_finished(db: Session, post=None) -> int:
     for b, server in rows:
         used.setdefault(b.id, (b, set()))[1].add(server)
     closed = 0
+    done_rooms: set[str] = set()  # the seats of a group lesson share one room
     for b, names in used.values():
-        if all(calls.close_room(found[n], calls.room_name(b.id), post=post) for n in names if n in found):
+        room = b.group_id or b.id
+        if room in done_rooms or all(calls.close_room(found[n], calls.room_name(room), post=post) for n in names if n in found):
+            done_rooms.add(room)
             b.call_room_closed_at = now
             closed += 1
     db.commit()

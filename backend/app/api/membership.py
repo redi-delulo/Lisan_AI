@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.payments import PaymentOut, _out, provider_dep
+from app.api.payments import PaymentOut, _out, priced, provider_dep
 from app.api.schemas import StrictModel
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -98,6 +98,7 @@ def my_membership(ctx: AuthContext = Depends(current_auth), db: Session = Depend
 class BuyIn(StrictModel):
     plan_key: str = Field(max_length=32)
     for_user_id: str | None = None
+    code: str | None = Field(default=None, max_length=24)  # a discount code
 
 
 @router.post("/membership/checkout", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
@@ -126,9 +127,10 @@ def buy(body: BuyIn, request: Request, ctx: AuthContext = Depends(current_auth),
                        ai_uses_per_day=plan.ai_uses_per_day, period_days=plan.period_days)
     db.add(sub)
     db.flush()
-    amount = plan.price_birr * 100
+    money = priced(db, ctx.user, body.code, "membership", plan.price_birr * 100, tutor_share=False)
+    amount = money["amount_cents"]
     p = Payment(purpose="membership", subscription_id=sub.id, payer_user_id=ctx.user.id, provider=provider.name, tx_ref=f"lisan-{secrets.token_hex(12)}",
-                amount_cents=amount, currency="ETB", platform_fee_cents=amount, tutor_amount_cents=0)
+                currency="ETB", **money)
     db.add(p)
     db.flush()
     s = get_settings()

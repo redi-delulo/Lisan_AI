@@ -7,7 +7,7 @@ import { Eye } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
-import { api, ApiError, FinancePayment, FinanceSummary, Payout, Plan } from "@/lib/api"
+import { api, ApiError, DiscountCode, FinancePayment, FinanceSummary, Payout, Plan } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 function errorText(e: unknown) {
@@ -19,7 +19,7 @@ export function FinanceScreen() {
   const t = useT()
   const birr = (cents: number) => t("{n} Birr", { n: (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
   const { can } = useAuth()
-  const [tab, setTab] = useState<"refunds" | "payouts" | "payments" | "plans">(can("finance:read") ? "payouts" : "plans")
+  const [tab, setTab] = useState<"refunds" | "payouts" | "payments" | "codes" | "plans">(can("finance:read") ? "payouts" : "plans")
   const [summary, setSummary] = useState<FinanceSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -42,19 +42,20 @@ export function FinanceScreen() {
       {!finance ? null : !summary ? <LoadingState /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[["Received", summary.gross_received_cents], ["Memberships", summary.membership_revenue_cents], ["Lisan fees (kept)", summary.platform_fees_cents], ["Tutors' share", summary.tutor_share_cents], ["Paid to tutors", summary.payouts_paid_cents],
-            ["Payouts to send", summary.payouts_requested_cents], ["Refunds to send", summary.refunds_pending_cents], ["Refunded", summary.refunded_cents]].map(([l, v]) => (
+            ["Payouts to send", summary.payouts_requested_cents], ["Refunds to send", summary.refunds_pending_cents], ["Refunded", summary.refunded_cents], ["Discount codes given", summary.discounts_given_cents ?? 0]].map(([l, v]) => (
             <Card key={String(l)} className="p-4"><p className="text-xl font-black text-[var(--navy)]">{birr(Number(v))}</p><p className="text-xs font-bold text-[var(--text-secondary)]">{t(String(l))}</p></Card>
           ))}
         </div>
       )}
       <div className="flex flex-wrap gap-2" role="tablist">
-        {([...(finance ? [["payouts", t("Payouts to send ({n})", { n: summary?.payouts_waiting ?? 0 })], ["refunds", t("Refunds to send ({n})", { n: summary?.refunds_waiting ?? 0 })], ["payments", t("All payments")]] as const : []), ...(can("plans:manage") ? [["plans", t("Plans")] as const] : [])] as const).map(([k, l]) => (
+        {([...(finance ? [["payouts", t("Payouts to send ({n})", { n: summary?.payouts_waiting ?? 0 })], ["refunds", t("Refunds to send ({n})", { n: summary?.refunds_waiting ?? 0 })], ["payments", t("All payments")], ["codes", t("Discount codes")]] as const : []), ...(can("plans:manage") ? [["plans", t("Plans")] as const] : [])] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", tab === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{l}</button>
         ))}
       </div>
       {tab === "payouts" && <Payouts key={tick} act={act} manage={can("finance:manage")} />}
       {tab === "refunds" && <Payments key={`r${tick}`} status="refund_pending" act={act} manage={can("finance:manage")} />}
       {tab === "payments" && <Payments key={`p${tick}`} act={act} manage={false} />}
+      {tab === "codes" && <Codes key={`c${tick}`} act={act} manage={can("finance:manage")} />}
       {tab === "plans" && <Plans act={act} />}
     </div>
   )
@@ -110,10 +111,64 @@ function Payments({ status, act, manage }: { status?: string; act: Act; manage: 
             <p className="font-black text-[var(--navy)]">{birr(p.amount_cents)} · {p.payer_name} → {p.tutor_name}</p>
             <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{t(p.status.replace("_", " "))}</span>
           </div>
-          <p className="font-semibold text-[var(--text-secondary)]">{t("{subject} lesson {date}", { subject: t(p.subject), date: new Date(p.lesson_at).toLocaleString() })} · {t("fee {amount}", { amount: birr(p.platform_fee_cents) })} · {t("tutor {amount}", { amount: birr(p.tutor_amount_cents) })}{p.provider_reference && ` · ${t("Chapa ref {ref}", { ref: p.provider_reference })}`}</p>
+          <p className="font-semibold text-[var(--text-secondary)]">{t("{subject} lesson {date}", { subject: t(p.subject), date: new Date(p.lesson_at).toLocaleString() })} · {t("fee {amount}", { amount: birr(p.platform_fee_cents) })} · {t("tutor {amount}", { amount: birr(p.tutor_amount_cents) })}{p.provider_reference && ` · ${t("Chapa ref {ref}", { ref: p.provider_reference })}`}{p.discount_code && ` · ${t("code {code}: {amount} off", { code: p.discount_code, amount: birr(p.discount_cents) })}`}</p>
           {p.refund_reason && <p className="font-semibold text-[var(--orange-text)]">{t("Refund: {reason}", { reason: p.refund_reason })}{p.refund_reference && ` · ${t("ref {ref}", { ref: p.refund_reference })}`}</p>}
           {p.failure_reason && <p className="font-semibold text-[var(--error)]">{p.failure_reason}</p>}
           {manage && p.status === "refund_pending" && <button type="button" onClick={() => { const r = window.prompt(t("Refund reference from Chapa")); if (r && r.trim().length >= 3) void act(() => api.markRefunded(p.id, r.trim()), t("Refund recorded. The payer was emailed.")) }} className="btn-primary mt-1 min-h-0 px-3 py-1.5 text-sm">{t("Record refund")}</button>}
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+const APPLIES: Record<DiscountCode["applies_to"], string> = { lessons: "Lessons and packages", membership: "Membership plans", all: "Everything" }
+
+function Codes({ act, manage }: { act: Act; manage: boolean }) {
+  const t = useT()
+  const birr = (cents: number) => t("{n} Birr", { n: (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
+  const [list, setList] = useState<DiscountCode[] | null>(null)
+  const [applies, setApplies] = useState<DiscountCode["applies_to"]>("lessons")
+  const load = useCallback(() => { api.discountCodes().then(setList).catch(() => setList([])) }, [])
+  useEffect(load, [load])
+  const top = applies === "membership" ? 90 : 25
+  if (!list) return <LoadingState />
+  return (
+    <div className="space-y-3">
+      <Card className="text-sm font-semibold text-[var(--text-secondary)]">{t("Each person can use a code once. For lessons Lisan pays the discount from its 25%, so lesson codes take at most 25% off and tutors still get their full share. Codes can't be deleted; switch them off instead.")}</Card>
+      {manage && (
+        <Card className="p-4">
+          <form method="post" onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            const form = e.currentTarget
+            const ends = String(f.get("ends") || "")
+            void act(() => api.createCode({ code: String(f.get("code")).trim(), percent: Number(f.get("percent")), applies_to: applies, max_uses: f.get("max") ? Number(f.get("max")) : null,
+              ends_at: ends ? new Date(`${ends}T23:59:00`).toISOString() : null, note: String(f.get("note") || "") }).then(() => { form.reset(); load() }), t("Discount code added."))
+          }} className="grid gap-2 sm:grid-cols-6">
+            <label className="text-xs font-bold text-[var(--navy)] sm:col-span-2">{t("Code")}<input name="code" required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9-]{2,23}" placeholder={"WELCOME20"} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-bold uppercase" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">{t("For")}
+              <select value={applies} onChange={(e) => setApplies(e.target.value as DiscountCode["applies_to"])} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm">
+                {(Object.keys(APPLIES) as DiscountCode["applies_to"][]).map((k) => <option key={k} value={k}>{t(APPLIES[k])}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-bold text-[var(--navy)]">{t("Percent off")}<input name="percent" type="number" min={5} max={top} step={5} defaultValue={Math.min(20, top)} required className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">{t("Uses in total (empty = no limit)")}<input name="max" type="number" min={1} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)]">{t("Last day (optional)")}<input name="ends" type="date" className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <label className="text-xs font-bold text-[var(--navy)] sm:col-span-5">{t("Note for staff (optional)")}<input name="note" maxLength={500} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm" /></label>
+            <div className="self-end"><button type="submit" className="btn-primary min-h-0 w-full px-4 py-1.5 text-sm">{t("Add code")}</button></div>
+          </form>
+        </Card>
+      )}
+      {list.length === 0 ? <Card><EmptyState title={t("No discount codes yet")} text={t("Codes you add appear here with how often they were used.")} /></Card> : list.map((c) => (
+        <Card key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+          <div>
+            <p className="font-black text-[var(--navy)]"><span className="font-mono">{c.code}</span> · {t("{n}% off", { n: c.percent })} · {t(APPLIES[c.applies_to])}</p>
+            <p className="font-semibold text-[var(--text-secondary)]">{t("Used {n} times", { n: c.uses })}{c.max_uses !== null && ` / ${c.max_uses}`} · {t("{amount} given", { amount: birr(c.discount_given_cents) })}{c.ends_at && ` · ${t("until {date}", { date: new Date(c.ends_at).toLocaleDateString() })}`}{c.note && ` · ${c.note}`}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", c.active ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : "bg-gray-100 text-gray-600")}>{t(c.active ? "On" : "Off")}</span>
+            {manage && <button type="button" onClick={() => void act(() => api.editCode(c.id, { active: !c.active }).then(load), t(c.active ? "Code switched off." : "Code switched on."))} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t(c.active ? "Switch off" : "Switch on")}</button>}
+          </div>
         </Card>
       ))}
     </div>

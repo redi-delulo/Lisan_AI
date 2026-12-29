@@ -18,6 +18,7 @@ import 'package:lisan_ai/screens/lesson_call.dart';
 import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
+import 'package:lisan_ai/screens/groups_messages.dart';
 import 'package:lisan_ai/screens/tutor_more.dart';
 import 'package:lisan_ai/screens/tutor_ratings.dart';
 import 'package:lisan_ai/screens/tutors.dart';
@@ -61,9 +62,19 @@ Map<String, dynamic> lesson() {
     'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
-    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false,
+    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false, 'group_id': null, 'group_title': null, 'group_seats': 0, 'group_taken': 0,
   };
 }
+
+Map<String, dynamic> groupLesson() => {'id': 'G1', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'title': 'Fractions together', 'description': 'Bring paper.', 'subject': 'Mathematics',
+      'start_at': '2027-01-10T09:00:00Z', 'end_at': '2027-01-10T10:00:00Z', 'duration_minutes': 60, 'seats': 4, 'seats_left': 2, 'price_amount': 150, 'currency': 'ETB',
+      'full_price': 400, 'audience': 'adults', 'status': 'open', 'my_booking_id': null};
+
+Map<String, dynamic> thread() => {'id': 'M1', 'role': 'user', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'other_name': 'Selam Ahmed', 'child_name': null,
+      'last_message': 'Do you teach algebra?', 'last_message_at': '2026-12-21T09:00:00Z', 'last_from_me': true, 'unread': 1, 'blocked': false, 'blocked_by_me': false,
+      'reported': false, 'can_send': true,
+      'messages': [{'id': 'x1', 'mine': true, 'sender': 'user', 'body': 'Do you teach algebra?', 'created_at': '2026-12-21T09:00:00Z'},
+                   {'id': 'x0', 'mine': false, 'sender': 'tutor', 'body': 'Yes, every evening.', 'created_at': '2026-12-21T09:30:00Z'}]};
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -289,6 +300,30 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return json({'url': backup ? 'wss://backup.example.com' : 'wss://call.example.com', 'token': backup ? 'pass-backup' : 'pass-main', 'room': 'lisan-lesson-B1',
                        'expires_at': DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String(), 'role': 'student', 'server': backup ? 'backup' : 'primary',
                        'has_backup': callServers == 'both', 'subject': 'Mathematics', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali'});
+        case '/api/v1/groups':
+          return json([groupLesson()]);
+        case '/api/v1/groups/G1/join':
+          return json({'booking_id': 'S1', 'status': 'accepted', 'payment_status': 'awaiting_payment'}, 201);
+        case '/api/v1/tutors/me/groups':
+          return json([{...groupLesson(), 'status_reason': '', 'students': [{'booking_id': 'S1', 'name': 'Sara', 'is_minor': false, 'status': 'accepted', 'payment_status': 'paid'}],
+                        'room_booking_id': null, 'can_cancel': true, 'can_complete': false, 'can_report': false, 'report': null, 'seats_left': 3}]);
+        case '/api/v1/tutors/me/groups/G1/cancel':
+          return json({...groupLesson(), 'status': 'cancelled'});
+        case '/api/v1/discounts/check':
+          final code = (jsonDecode(req.body) as Map)['code'];
+          return code == 'WELCOME20' ? json({'code': 'WELCOME20', 'percent': 20}) : json({'detail': "This discount code doesn't exist or isn't active."}, 404);
+        case '/api/v1/payments/bookings/B1/checkout':
+          return json({'id': 'PAY1', 'checkout_url': 'https://checkout.chapa.co/x'}, 201);
+        case '/api/v1/messages':
+          return json([thread()]);
+        case '/api/v1/messages/M1':
+          if (req.method == 'POST') return json({...thread(), 'messages': [...thread()['messages'] as List, {'id': 'x2', 'mine': true, 'sender': 'user', 'body': (jsonDecode(req.body) as Map)['body'], 'created_at': '2026-12-21T10:00:00Z'}]}, 201);
+          return json(thread());
+        case '/api/v1/tutors/T1/messages':
+          return json(thread(), 201);
+        case '/api/v1/calendar/feed':
+          return json({'active': true, 'created_at': '2026-12-21T10:00:00Z', 'last_used_at': null, 'url': 'https://api.example.com/api/v1/calendar/abc.ics',
+                       'webcal_url': 'webcal://api.example.com/api/v1/calendar/abc.ics', 'google_url': 'https://calendar.google.com/calendar/r?cid=webcal'});
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -1278,6 +1313,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters, {'sort': 'recommended'});
     expect(find.textContaining('Next free time'), findsNothing);
+    await tester.ensureVisible(find.text('Free this week'));
+    await tester.pump();
     await tester.tap(find.text('Free this week'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1368,6 +1405,90 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(seen.last.url.path, '/api/v1/tutors/favourites');
     expect(find.text('No saved tutors yet'), findsOneWidget);
+  });
+
+
+  testWidgets('group lessons: students see the seats and join one', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: GroupsList()))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fractions together'), findsOneWidget);
+    expect(find.text('2 of 4 seats left'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('join-G1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.where((r) => r.method == 'POST' && r.url.path == '/api/v1/groups/G1/join'), hasLength(1));
+    expect(find.text('You have a seat. See it in Lessons.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    // A seat shows on its lesson card.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'group_id': 'G1', 'group_title': 'Fractions together', 'group_seats': 4, 'group_taken': 3}, onChanged: () {}))))));
+    expect(find.text('Group lesson: Fractions together · 3 of 4 seats taken'), findsOneWidget);
+  });
+
+  testWidgets('tutors see who joined their group and can cancel it', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: MyGroupsView()))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Students: Sara'), findsOneWidget);
+    expect(find.text('1 of 4 seats taken', findRichText: true), findsNothing);
+    await tester.tap(find.text('Cancel group lesson'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel group lesson'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.where((r) => r.url.path == '/api/v1/tutors/me/groups/G1/cancel'), hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a discount code lowers the price before paying', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'can_pay': true, 'payment_status': 'awaiting_payment', 'price_amount': 400}, onChanged: () {}))))));
+    expect(find.text('Pay 400 Birr'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('have-code')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('code-field')), 'NOPE');
+    await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text("This discount code doesn't exist or isn't active."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.enterText(find.byKey(const Key('code-field')), 'WELCOME20');
+    await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('WELCOME20: 20% off'), findsOneWidget);
+    expect(find.text('Pay 320 Birr'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final co = seen.lastWhere((r) => r.url.path == '/api/v1/payments/bookings/B1/checkout');
+    expect(jsonDecode(co.body), {'code': 'WELCOME20'});
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('messages: list, read, send; calendar link', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: MessagesScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Selam Ahmed'), findsOneWidget);
+    await tester.tap(find.text('You: Do you teach algebra?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yes, every evening.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('message-field')), 'Great, thank you!');
+    await tester.tap(find.byKey(const Key('send-message')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Great, thank you!'), findsOneWidget);
+    expect(jsonDecode(seen.lastWhere((r) => r.method == 'POST' && r.url.path == '/api/v1/messages/M1').body), {'body': 'Great, thank you!'});
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const Scaffold(body: CalendarLinkCard()))));
+    await tester.tap(find.byKey(const Key('calendar-link')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Add to Google Calendar'), findsOneWidget);
+    expect(seen.last.method, 'POST');
   });
 
 }

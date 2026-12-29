@@ -11,6 +11,7 @@ import { useI18n } from "@/components/i18n-provider"
 import { Card, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { api, ApiError, MemberStatus, MyMembership, Plan } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { DiscountField, priceAfter } from "@/components/screens/discount"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
@@ -52,11 +53,13 @@ export function PricingScreen() {
     return () => { stop = true }
   }, [paymentId, user, loadMine])
 
+  const [code, setCode] = useState<{ code: string; percent: number } | null>(null)
+
   async function buy(plan: Plan) {
     setBusy(plan.key)
     setError(null)
     try {
-      const p = await api.buyPlan(plan.key, forId && mine && forId !== mine.me.user_id ? forId : undefined)
+      const p = await api.buyPlan(plan.key, forId && mine && forId !== mine.me.user_id ? forId : undefined, code?.code)
       if (p.checkout_url) window.location.assign(p.checkout_url)
     } catch (e) {
       setError(errorText(e))
@@ -93,6 +96,7 @@ export function PricingScreen() {
           {user && people.length === 0 && <p className="text-sm font-bold text-[var(--orange-text)]">{t("Ask your parent or guardian to choose a plan for you.")}</p>}
         </Card>
       )}
+      {canBuy && <div data-testid="plan-discount"><DiscountField purpose="membership" onChange={setCode} /></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((p) => {
           const current = target?.plan_key === p.key
@@ -117,7 +121,7 @@ export function PricingScreen() {
               ) : (
                 <button type="button" disabled={!canBuy || !!otherActive || busy !== null} onClick={() => void buy(p)} className="btn-primary mt-5 inline-flex items-center justify-center gap-2">
                   {busy === p.key && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {current ? t("Renew (+30 days)") : otherActive ? t("Available after {name} ends", { name: t(target?.plan_name ?? "") }) : t("Pay {amount}", { amount: birr(p.price_birr) })}
+                  {current ? t("Renew (+30 days)") : otherActive ? t("Available after {name} ends", { name: t(target?.plan_name ?? "") }) : t("Pay {amount}", { amount: birr(code ? priceAfter(p.price_birr, code.percent) : p.price_birr) })}
                 </button>
               )}
             </Card>

@@ -42,6 +42,9 @@ export function PrivacyScreen() {
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
         <li><strong>Tutors:</strong> profile, availability, days off (with an optional note only the tutor sees), an optional intro video (shown publicly on the tutor’s page only after our team approves it), and identity, qualification and police-clearance documents (seen only by our verification team).</li>
         <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown; the tutor may answer a rating once); lesson packages (how many lessons are left) and the tutors you saved; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
+        <li><strong>Messages with tutors:</strong> what you and a tutor write to each other on Lisan, and whether a conversation was closed or reported. Our team reads a conversation only when one side reports it, and each read is recorded. Children can’t send messages; a parent can write about their child.</li>
+        <li><strong>Group lessons and calendar:</strong> the group lessons tutors offer and who took a seat (other students in the group see your first name only). If you turn on the calendar link, we keep a one-way code of it so your calendar app can read your confirmed lesson times and subjects; anyone with the link can read them too, so keep it private and turn it off or make a new one at any time.</li>
+        <li><strong>Discount codes:</strong> which code you used on a payment and how much it took off.</li>
         <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video, chat messages or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
@@ -61,7 +64,7 @@ export function PrivacyScreen() {
         <li><strong>Chapa</strong> processes payments. <strong>Resend</strong> sends our emails. <strong>Railway</strong> hosts our servers and database.</li>
         <li><strong>Tutors</strong> see a student’s first name, the lesson note and (for under-18s) that the student is a child. Parents see their linked children’s activity and results.</li>
         <li><strong>Class teachers</strong> see the names of students in their class and their results on that class’s homework. If the student (adults, when joining) or their parent or guardian (children, when allowing the class) agrees, the teacher also sees how many days the student studied and their practice in that class’s subject. Teachers never see what a student asked the AI, or anything from other classes.</li>
-        <li><strong>Video lessons</strong> run on our own call server (MeliQ Tech, hosted on Oracle Cloud); if it is down, on LiveKit Cloud as a backup. Sound and video pass through the server live, protected in transit, and are not recorded. Only the tutor, the student and the student’s parent or guardian can join, and only during the lesson time.</li>
+        <li><strong>Video lessons</strong> run on our own call server (MeliQ Tech, hosted on Oracle Cloud); if it is down, on LiveKit Cloud as a backup. Sound and video pass through the server live, protected in transit, and are not recorded. Only the tutor, the student and the student’s parent or guardian can join (in a group lesson: the tutor, the students with a seat and their parents), and only during the lesson time.</li>
         <li><strong>Phone notifications</strong> (only if you turn them on): Google Firebase receives a code for your phone and the notice title (for example “Lesson update”), never names or details.</li>
         <li><strong>Speaking and listening.</strong> When you tap the microphone, your browser or phone turns your voice into text using its own speech service (for example Google or Apple), under that company’s privacy terms. Lisan receives only the words, never the audio. Read-aloud uses your device’s own voices.</li>
         <li>Authorities, only when the law requires it.</li>
@@ -110,6 +113,8 @@ export function TermsScreen() {
         <li>Paid plans last the number of days shown and do not renew automatically. Prices are in Ethiopian Birr and shown before you pay.</li>
         <li>Lessons are paid after the tutor accepts. Full refund if you cancel at least 24 hours before the lesson or if the tutor cancels; later cancellations are not refunded.</li>
         <li>Tutors receive 75% of the lesson price; Lisan keeps 25% for running the platform and payment costs.</li>
+        <li>Group lessons are paid per seat, with the same refund rules. If the tutor cancels a group lesson, everyone who paid gets a full refund. Children’s groups are only for students under 18 and adults’ groups only for adults.</li>
+        <li>Discount codes can be used once per person. For lessons, Lisan pays the discount from its share, so the tutor’s share does not change.</li>
         <li>Lesson packages are paid in advance. Lessons not booked yet can be refunded at any time; a lesson cancelled at least 24 hours before goes back into the package, a later cancellation uses it up.</li>
       </ul>
 
@@ -118,6 +123,7 @@ export function TermsScreen() {
         <li>Video lessons may not be recorded, filmed or screenshotted by anyone without the agreement of everyone in the lesson (for a child, the parent or guardian). A parent or guardian may join their child’s lessons at any time.</li>
         <li>Tutors may not share or ask for phone numbers, emails, social media or links with students under 18; in their lessons the chat does not send them. Arrange everything through Lisan.</li>
         <li>Tutors must be 18+, pass identity checks, and — to teach under-18s — provide a police clearance. Tutors are independent and responsible for their lessons.</li>
+        <li>Messages to tutors can’t contain links, phone numbers or email addresses. Tutors answer messages but can’t start a conversation.</li>
         <li>Keep all communication and payment on Lisan. Do not ask students for phone numbers, social media or payment outside Lisan. Breaking this can lead to suspension.</li>
       </ul>
 

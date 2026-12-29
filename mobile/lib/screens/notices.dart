@@ -94,6 +94,20 @@ const i18nServerTexts = [
   'Our team approved your intro video. It now shows on your page.',
   'About your intro video',
   'Our team could not approve your intro video. See the note and upload a new one.',
+  'Please approve a group lesson',
+  '{name} wants to join the group lesson “{title}” on {when}. Open Family to approve or decline it.',
+  'A student joined your group lesson',
+  '{name} joined your group lesson “{title}” on {when}. {taken} of {seats} seats are taken.',
+  'Please pay for a group lesson',
+  '{name} has a seat in the group lesson “{title}” on {when}. Please pay in Family to keep the seat.',
+  'Group lesson cancelled',
+  'The group lesson “{title}” on {when} was cancelled by the tutor. If you paid, you get a full refund.',
+  "Your child's group lesson “{title}” on {when} was cancelled by the tutor. If you paid, you get a full refund.",
+  'New message',
+  '{name} sent you a message. Answer it in Messages.',
+  '{tutor} answered your message.',
+  'Your group lesson starts soon',
+  'Your group lesson “{title}” starts at {when}.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.
@@ -113,6 +127,7 @@ IconData _icon(String kind) => switch (kind) {
       'payment' => Icons.payments_outlined,
       'account' => Icons.verified_user_outlined,
       'reminder' => Icons.local_fire_department,
+      'message' => Icons.chat_bubble_outline,
       _ => Icons.notifications_none,
     };
 

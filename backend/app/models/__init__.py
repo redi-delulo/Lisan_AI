@@ -8,9 +8,9 @@ from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
 from app.models.marketplace import (
-    AvailabilitySlot, Booking, FavouriteTutor, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorProfile, TutorReview, TutorTimeOff,
+    AvailabilitySlot, Booking, CalendarFeed, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
 )
-from app.models.payments import Payment, Payout, PayoutAccount
+from app.models.payments import DiscountCode, Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
 from app.models.moderation import Report
 from app.models.achievement import OfflineStudyDay, UserBadge
@@ -23,6 +23,11 @@ from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewReco
 
 __all__ = [
     "Base",
+    "GroupLesson",
+    "MessageThread",
+    "TutorMessage",
+    "CalendarFeed",
+    "DiscountCode",
     "UserBadge",
     "OfflineStudyDay",
     "Notice",

@@ -4,10 +4,12 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Package, Repeat, Video } from "lucide-react"
+import { CalendarDays, CalendarPlus, CheckCircle2, ExternalLink, MessageCircle, Package, Repeat, Users, Video } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { money } from "@/components/screens/tutors"
+import { CalendarLink } from "@/components/screens/calendar-link"
+import { PayWithCode } from "@/components/screens/discount"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -31,31 +33,11 @@ const PAY: Record<Booking["payment_status"], string> = {
   refunded: "Refunded", not_refunded: "Cancelled late — not refunded", returned: "Back in your package",
 }
 
-/** Sends the payer to the secure Chapa checkout page. */
+/** Sends the payer to the secure Chapa checkout page, with a discount code if they have one. */
 export function PayButton({ b }: { b: Booking }) {
   const t = useT()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  async function go() {
-    setBusy(true)
-    setError(null)
-    try {
-      const p = await api.checkout(b.id)
-      if (p.checkout_url) window.location.assign(p.checkout_url)
-    } catch (e) {
-      setError(errorText(e))
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="space-y-1">
-      <button type="button" disabled={busy} onClick={() => void go()} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Pay {money(b.price_amount, b.currency)}
-      </button>
-      <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.")}</p>
-      {error && <p className="text-sm font-bold text-[var(--error)]">{error}</p>}
-    </div>
-  )
+  return <PayWithCode amount={b.price_amount} currency={b.currency} purpose="lesson" pay={(code) => api.checkout(b.id, code)}
+    note={t("Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.")} />
 }
 
 export function when(b: Booking) {
@@ -172,6 +154,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{t(label)}</span>
       </div>
       {b.package_id && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Package className="h-3.5 w-3.5" /> {t("From a lesson package")}</p>}
+      {b.group_id && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Users className="h-3.5 w-3.5" /> {t("Group lesson: {title} · {taken} of {seats} seats taken", { title: b.group_title ?? "", taken: b.group_taken, seats: b.group_seats })}</p>}
       {b.on_time_off && <p className="text-sm font-black text-[var(--orange-text)]">{t("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach.")}</p>}
       {b.series_size > 1 && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Repeat className="h-3.5 w-3.5" /> {t("Weekly lesson {i} of {n}", { i: b.series_index, n: b.series_size })}</p>}
       {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
@@ -180,6 +163,9 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         <a href={b.meeting_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-sm font-black text-[var(--orange-text)] underline"><Video className="h-4 w-4" /> {t("Join the lesson")} <ExternalLink className="h-3.5 w-3.5" /></a>
       )}
       <VideoJoin b={b} />
+      {b.status === "accepted" && ["paid", "not_required"].includes(b.payment_status) && new Date(b.end_at).getTime() > Date.now() && (
+        <a href={api.lessonIcsUrl(b.id)} download className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--navy)] underline"><CalendarPlus className="h-4 w-4" /> {t("Add to my calendar")}</a>
+      )}
       <LessonReportCard b={b} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
@@ -200,10 +186,6 @@ function Packages({ reload }: { reload: number }) {
     setMsg(null)
     try { await fn(); if (done) setMsg(done); load() } catch (e) { setError(errorText(e)) }
   }
-  async function pay(p: LessonPackage) {
-    setError(null)
-    try { const r = await api.packageCheckout(p.id); if (r.checkout_url) window.location.assign(r.checkout_url) } catch (e) { setError(errorText(e)) }
-  }
   if (!list || list.length === 0) return error ? <ErrorState message={error} /> : null
   const state: Record<LessonPackage["status"], string> = { awaiting_payment: t("Waiting for payment"), active: t("Active"), refund_pending: t("Refund on its way"), refunded: t("Refunded"), cancelled: t("Cancelled") }
   return (
@@ -220,7 +202,7 @@ function Packages({ reload }: { reload: number }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {p.mine && p.status === "active" && p.left > 0 && <Link href={`/tutors?tutor=${p.tutor_id}`} className="btn-primary inline-flex min-h-0 items-center px-3 py-1.5 text-sm">{t("Book a lesson")}</Link>}
-              {p.can_pay && <button type="button" onClick={() => void pay(p)} className="btn-primary inline-flex min-h-0 items-center gap-1 px-3 py-1.5 text-sm"><CreditCard className="h-4 w-4" /> {t("Pay {amount}", { amount: money(p.price_amount, p.currency) })}</button>}
+              {p.can_pay && <PayWithCode amount={p.price_amount} currency={p.currency} purpose="package" pay={(code) => api.packageCheckout(p.id, code)} />}
               {p.can_pay && <button type="button" onClick={() => void act(() => api.cancelPackage(p.id), "Package cancelled.")} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Cancel")}</button>}
               {p.can_refund && <button type="button" onClick={() => { if (window.confirm(t("Refund the {n} lessons you haven't booked? Lessons already booked stay.", { n: p.left }))) void act(() => api.refundPackage(p.id), "Refund requested. Our finance team sends it back, and you get an email.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Refund unused lessons")}</button>}
             </div>
@@ -239,7 +221,7 @@ export function BookingsScreen() {
   const [pkgReload, setPkgReload] = useState(0)
   const [tab, setTab] = useState<"student" | "tutor">("student")
   const [error, setError] = useState<string | null>(null)
-  const [msg, setMsg] = useState<string | null>(created === "pending_guardian" ? "Request sent to your parent or guardian for approval." : created ? "Request sent. The tutor will answer soon." : null)
+  const [msg, setMsg] = useState<string | null>(created === "pending_guardian" ? "Request sent to your parent or guardian for approval." : created === "group" ? "You have a seat in the group lesson. If it isn't free, pay below to keep it." : created ? "Request sent. The tutor will answer soon." : null)
 
   const load = useCallback(() => { api.bookings().then((bs) => { setList(bs); if (!bs.some((b) => b.role === "student") && bs.some((b) => b.role === "tutor")) setTab("tutor") }).catch((e) => setError(errorText(e))) }, [])
   useEffect(load, [load])
@@ -284,6 +266,7 @@ export function BookingsScreen() {
       <header>
         <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><CalendarDays className="h-8 w-8 text-[var(--orange)]" /> {t("Lessons")}</h1>
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Times are shown in your device's time zone.")}</p>
+        <Link href="/messages" className="mt-2 inline-flex items-center gap-1.5 text-sm font-black text-[var(--orange-text)] underline"><MessageCircle className="h-4 w-4" /> {t("Messages with tutors")}</Link>
       </header>
       {isTutor && (
         <div className="flex flex-wrap gap-2" role="tablist">
@@ -300,6 +283,7 @@ export function BookingsScreen() {
           {tab === "student" ? <StudentActions b={b} act={act} /> : <TutorActions b={b} act={act} />}
         </BookingSummary>
       ))}
+      <CalendarLink />
     </div>
   )
 }

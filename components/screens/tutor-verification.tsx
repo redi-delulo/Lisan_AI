@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { AdminReviews } from "@/components/screens/tutor-reviews"
+import { ReportedMessages } from "@/components/screens/reported-messages"
 import { LANG_NAMES, money } from "@/components/screens/tutors"
 import { AdminTutor, api, ApiError } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,7 @@ export function TutorVerificationScreen() {
   const [list, setList] = useState<AdminTutor[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  const load = useCallback(() => { if (status === "ratings") return; setList(null); api.adminTutors(status || undefined).then(setList).catch((e) => setError(errorText(e))) }, [status])
+  const load = useCallback(() => { if (status === "ratings" || status === "messages") return; setList(null); api.adminTutors(status || undefined).then(setList).catch((e) => setError(errorText(e))) }, [status])
   useEffect(load, [load])
   if (!can("tutors:verify")) return <EmptyState title={t("Not available")} text={t("This page is for the tutor verification team.")} />
 
@@ -40,13 +41,13 @@ export function TutorVerificationScreen() {
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">{t("Tutor verification")}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["video", "Intro videos"], ["ratings", "Ratings"]].map(([k, l]) => (
+        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["video", "Intro videos"], ["ratings", "Ratings"], ...(can("moderation:manage") ? [["messages", "Reported messages"]] : [])].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={status === k} onClick={() => setStatus(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", status === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{t(l)}</button>
         ))}
       </div>
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
-      {status === "ratings" ? <AdminReviews /> : !list ? <LoadingState /> : list.length === 0 ? <Card><EmptyState title={t("Nothing here")} text={t("No tutor profiles with this status.")} /></Card> : list.map((t) => <TutorReviewCard key={t.id} t={t} act={act} />)}
+      {status === "messages" ? <ReportedMessages /> : status === "ratings" ? <AdminReviews /> : !list ? <LoadingState /> : list.length === 0 ? <Card><EmptyState title={t("Nothing here")} text={t("No tutor profiles with this status.")} /></Card> : list.map((t) => <TutorReviewCard key={t.id} t={t} act={act} />)}
     </div>
   )
 }
