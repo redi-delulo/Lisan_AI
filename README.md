@@ -2,76 +2,109 @@
 
 **Learn Smarter. Practice More. Achieve More.**
 
-Lisan AI Tutor is a multilingual learning platform. Students practise English, Arabic and Amharic with an AI tutor. Over the coming phases they will also study Ethiopian school subjects (Grades 1–12), prepare for exams, learn Siltigna, and book verified human tutors.
+Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. Students practise English, Arabic, Amharic and Siltigna with an AI tutor. They can also study school subjects, prepare for exams and book verified human tutors for video lessons. The website and the mobile app are both available in English, Amharic (አማርኛ) and Arabic (العربية).
 
-> **Status: Phases 1–10 are done — release candidate. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for what is left before going live.** Accounts, sign-in with 2-step verification, permissions, audit logging, the AI tutor with saved conversations, guardian consent, child accounts, parental controls, reviewed Siltigna data and Ethio School textbooks (upload → review → licence → publish → ask) and exam preparation (reviewed question bank, quizzes, timed mock exams, chapter practice, progress) and the verified tutor marketplace (applications, document checks, availability, bookings with guardian approval, reviews) and lesson payments with Chapa (25 %/75 % split, refunds, tutor payouts, finance dashboard) work end to end.
-> Screens for later modules are marked **"Coming soon"** and show no invented data. See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md).
+> **Status: release candidate 1.0.0-rc48. Everything is built and tested, but it has not been launched yet.**
+> Before going live it still needs a hosting choice, AI and payment keys, a review of the translations by native speakers and a lawyer's review of the legal pages. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
+> Features that need a missing key say **"unavailable"** instead of showing invented data. Every release is listed in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## What works today
 
+### For students
+
 | Feature | Notes |
 | --- | --- |
-| Sign up / sign in / sign out | Argon2id passwords, server-side sessions in HTTP-only cookies, CSRF protection |
-| Email verification and password reset | Single-use, expiring links; signing in again revokes old sessions |
-| Roles and permissions (RBAC) | 12 roles, deny by default, all checks on the backend ([matrix](docs/RBAC_PERMISSION_MATRIX.md)) |
-| Students and guardians | Age rules at sign-up, guardian consent by email, parent-created child accounts (username sign-in), My Family portal, parental controls enforced on the server ([details](docs/PARENTAL_CONTROLS.md)) |
-| 2-step verification | Authenticator-app codes and recovery codes; required for staff |
-| AI administration | Provider settings, fallback order, per-provider "allowed for under-18s" switch, budgets, cost estimates, test calls, usage report |
-| Practice | Vocabulary builder and grammar quiz (server-checked answers); read-aloud on the device |
-| AI quality | Multilingual evaluation suite: `python -m app.eval.run` |
-| Siltigna | Dictionary and proverbs importer, licence gate, reviewer workspace, native-speaker suggestions, learner page (search, cards, proverbs, quiz), AI answers grounded only in approved entries ([details](docs/SILTIGNA_DATA_INTEGRATION.md)) |
-| Admin portal | Search users, grant or remove roles, enable or disable accounts, read the audit log |
-| AI tutor | English, Arabic and Amharic practice with explanations in English, Amharic or Arabic. Gives structured feedback (correction, explanation, tip, follow-up question), saves history, falls back between Gemini, Groq, OpenRouter and OpenAI, and enforces rate and daily limits |
-| Responsive web app | Desktop navbar and mobile bottom navigation, matching `docs/design/` |
-| Mobile API | Bearer-token login for the upcoming Flutter app |
+| AI tutor | Explains in English, Amharic or Arabic and gives structured feedback. You can speak to it and it reads answers aloud. Conversations are saved. It switches to a backup provider if one fails. Daily limits depend on your plan |
+| Practice | Vocabulary, grammar quizzes, listening practice, streaks and badges. Answers are checked on the server |
+| Ethio School | Reviewed and licensed textbooks for Grades 1–12. You can ask questions about each chapter |
+| Exam preparation | A reviewed question bank, quizzes, timed mock exams, chapter practice and progress tracking ([details](docs/EXAM_PREPARATION.md)) |
+| Siltigna | Dictionary, proverbs, sounds and spelling, pronunciation and quizzes. AI answers use only entries a reviewer has approved ([details](docs/SILTIGNA_DATA_INTEGRATION.md)) |
+| Competitions and classrooms | Competitions, and classes run by teachers with reports |
+| Plans | Free, Standard, Premium and Platinum (0 / 100 / 200 / 300 Birr), paid with Chapa ([details](docs/PAYMENTS.md)) |
+| Offline | Learning in the app works without internet, and the website works offline too ([details](docs/OFFLINE_WEBSITE.md)) |
+| Notices | Notices in the app and phone notifications, such as daily study reminders and lesson reminders ([details](docs/PUSH_NOTIFICATIONS.md)) |
+
+### Tutor marketplace
+
+| Feature | Notes |
+| --- | --- |
+| Verified tutors | Tutors apply and have their documents checked. They set weekly hours, time off and extra free times. They can add an intro video and reply to ratings |
+| Booking | One-off and weekly lessons, lesson packages, group lessons, saved tutors, search filters and "Book again". A guardian approves lessons for children |
+| Video lessons | Video calls with a whiteboard and screen sharing (from the website, Android and iPhone), run on a self-hosted LiveKit server ([details](docs/VIDEO_LESSONS.md)) |
+| Around the lesson | Messages with tutors (with reporting), lesson files and worksheets, lesson reports, ratings, reminders and calendar export |
+| Money | The tutor gets 75 % and Lisan 25 %. Refunds, tutor payouts, a finance dashboard, discount codes and invite-a-friend rewards ([details](docs/TEACHER_MARKETPLACE.md)) |
+
+### Families, safety and administration
+
+| Feature | Notes |
+| --- | --- |
+| Accounts | Argon2id passwords, sessions in HTTP-only cookies, CSRF protection, email verification, password reset, 2-step verification (required for staff) |
+| Children and guardians | Age rules at sign-up and guardian consent by email. Parents can create child accounts, use the My Family portal and get a weekly report. Parental controls are enforced on the server ([details](docs/PARENTAL_CONTROLS.md)) |
+| Your data | Export or delete your account. Students and guardians decide what is shared. Privacy policy and terms are built in |
+| Roles and permissions | 12 roles. Everything is denied unless allowed, and every check runs on the server ([matrix](docs/RBAC_PERMISSION_MATRIX.md)) |
+| Admin portal | Users and roles, audit log, AI provider settings and budgets, content review, finance, reported messages, charts and system status ([details](docs/ADMIN_AND_REPORTS.md)) |
+| Translations | All screens, server messages and the Help Center in three languages, plus a review sheet for native speakers ([details](docs/TRANSLATIONS.md)) |
 
 ## Repository layout
 
 ```
-app/, components/, lib/   Next.js 15 web app (React 19, Tailwind)
-pub/                      Brand assets — source of truth (copied to public/ at build)
+app/, components/, lib/   Next.js 15 website (React 19, Tailwind)
+pub/                      Brand assets (copied to public/ at build)
+scripts/                  Translation, Help Center and review-sheet tools
 backend/                  FastAPI + SQLAlchemy 2 + Alembic API
-  app/api/                HTTP routes (auth, me, admin, ai)
-  app/rbac/               Central role/permission matrix and checks
+  app/api/                HTTP routes
+  app/rbac/               Roles, permissions and checks
   app/ai/                 AI provider adapters and tutor logic
-  alembic/                Database migrations
+  app/i18n/               Server message translations
+  alembic/                Database migrations (0001–0036)
   tests/                  pytest suite
-mobile/                   Flutter app (Phase 9)
-docs/                     Architecture, security, API and process documentation
+mobile/                   Flutter app for iOS and Android
+docs/                     Architecture, security, API and process documents
 ```
 
 ## Quick start (local)
 
-Requirements: Python 3.12+, Node 20+ (22 recommended).
+You need Python 3.12+, Node 20+ (22 recommended) and PostgreSQL. SQLite also works for development. Flutter is only needed for the app.
 
 ```bash
 # 1. Backend API (http://127.0.0.1:8000)
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env              # add at least one AI provider key to use the tutor
+cp .env.example .env              # add AI, Chapa and LiveKit keys here only (never commit them)
 alembic upgrade head
 python -m app.cli create-superadmin --email you@example.com --name "Your Name"
 uvicorn app.main:app --reload
 
-# 2. Web app (http://localhost:3000), in a second terminal
+# 2. Website (http://localhost:3000), in a second terminal
 cd ..
 npm install
 cp .env.example .env.local
 npm run dev
+
+# 3. Mobile app (optional)
+cd mobile && flutter pub get && flutter run
 ```
 
-In development, verification and reset emails are printed in the backend terminal.
+In development, verification and reset emails are printed in the backend terminal. Features whose keys are missing show "unavailable".
 
 Full details: [docs/DEVELOPMENT_SETUP.md](docs/DEVELOPMENT_SETUP.md).
 
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q     # API, auth, RBAC, AI (mocked providers)
-npm run typecheck && npm run build    # web app
+cd backend && python -m pytest -q      # API tests (SQLite; set TEST_DATABASE_URL to use PostgreSQL)
+npm run typecheck && npm run build     # website
+node scripts/i18n-check.mjs            # every website text is translated
+cd mobile && flutter analyze && flutter test
 ```
+
+CI runs the backend, website, mobile and security-audit checks on every push. Browser tests are described in [docs/TESTING.md](docs/TESTING.md).
+
+## Data and licences
+
+This repository is public. Copyrighted sources such as dictionaries, proverb collections and commercial textbooks are **never** committed. Siltigna data and textbooks go live only after they have been licensed and reviewed. See [docs/SILTIGNA_SOURCES.md](docs/SILTIGNA_SOURCES.md).
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/DEVELOPMENT_SETUP.md) · [API reference](docs/API_REFERENCE.md) · [RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) · [Parental controls](docs/PARENTAL_CONTROLS.md) · [Security](docs/SECURITY.md) · [AI providers](docs/AI_PROVIDER_INTEGRATION.md) · [Siltigna data](docs/SILTIGNA_DATA_INTEGRATION.md) · [UI design system](docs/UI_DESIGN_SYSTEM.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Changelog](docs/CHANGELOG.md)
+[Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/DEVELOPMENT_SETUP.md) · [API reference](docs/API_REFERENCE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) · [Parental controls](docs/PARENTAL_CONTROLS.md) · [Security](docs/SECURITY.md) · [AI providers](docs/AI_PROVIDER_INTEGRATION.md) · [Payments](docs/PAYMENTS.md) · [Tutor marketplace](docs/TEACHER_MARKETPLACE.md) · [Video lessons](docs/VIDEO_LESSONS.md) · [Exam preparation](docs/EXAM_PREPARATION.md) · [Siltigna data](docs/SILTIGNA_DATA_INTEGRATION.md) · [Translations](docs/TRANSLATIONS.md) · [UI design system](docs/UI_DESIGN_SYSTEM.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Operations](docs/OPERATIONS.md) · [Launch checklist](docs/LAUNCH_CHECKLIST.md) · [Changelog](docs/CHANGELOG.md)
