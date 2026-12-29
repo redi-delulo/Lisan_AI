@@ -2,7 +2,7 @@
 
 /** Teach page: time off, lesson packages and the intro video. */
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
-import { CalendarOff, Film, Package, Trash2, Upload } from "lucide-react"
+import { CalendarOff, Film, Gift, Package, Trash2, Upload } from "lucide-react"
 
 import { useT } from "@/components/i18n-provider"
 import { Card, ErrorState, LoadingState, SuccessState } from "@/components/shell"
@@ -96,6 +96,50 @@ export function PackagePanel({ me, onSaved }: { me: MyTutor; onSaved: (m: MyTuto
         </select>
       </label>
       {me.package_discount > 0 && <p className="text-sm font-semibold text-[var(--navy)]">{t("For 60-minute lessons: 5 lessons {five}, 10 lessons {ten}.", { five: price(5), ten: price(10) })}</p>}
+    </Card>
+  )
+}
+
+export function PromotionPanel({ me, onSaved }: { me: MyTutor; onSaved: (m: MyTutor) => void }) {
+  const t = useT()
+  const [kind, setKind] = useState<MyTutor["promo_kind"]>(me.promo_kind)
+  const [percent, setPercent] = useState(me.promo_percent || 20)
+  const [trial, setTrial] = useState(me.trial_price)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const half = Math.round(me.hourly_rate / 2)
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setMsg(null)
+    try {
+      const r = await api.setPromotion(kind, kind === "first_discount" ? percent : 0, kind === "trial" ? trial : 0)
+      onSaved({ ...me, promo_kind: r.promo_kind as MyTutor["promo_kind"], promo_percent: r.promo_percent, trial_price: r.trial_price })
+      setMsg(r.promo_kind === "none" ? t("No promotion now.") : t("Your promotion is on."))
+    } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+  }
+  return (
+    <Card className="space-y-3" data-testid="promotion">
+      <h2 className="flex items-center gap-2 text-xl font-black text-[var(--navy)]"><Gift className="h-5 w-5 text-[var(--orange)]" /> {t("Promotion for new students")}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Help new students try you. It is only for a student's first lesson with you, not for packages or group lessons. You pay for it: your share is worked out from the lower price.")}</p>
+      {error && <ErrorState message={error} />}
+      {msg && <SuccessState message={msg} />}
+      <form method="post" onSubmit={save} className="space-y-2">
+        <fieldset className="space-y-1.5">
+          <legend className="sr-only">{t("Promotion for new students")}</legend>
+          <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]"><input type="radio" name="promo" checked={kind === "none"} onChange={() => setKind("none")} className="accent-[var(--orange)]" /> {t("No promotion")}</label>
+          <label className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--navy)]"><input type="radio" name="promo" checked={kind === "first_discount"} onChange={() => setKind("first_discount")} className="accent-[var(--orange)]" /> {t("A discount on the first lesson")}
+            {kind === "first_discount" && <select name="percent" value={percent} onChange={(e) => setPercent(Number(e.target.value))} aria-label={t("Discount")} className="h-9 rounded-lg border border-[var(--border)] px-2 text-sm font-semibold">{[10, 15, 20, 25, 30, 35, 40, 45, 50].map((n) => <option key={n} value={n}>{t("{n}% off", { n })}</option>)}</select>}
+          </label>
+          <label className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--navy)]"><input type="radio" name="promo" checked={kind === "trial"} onChange={() => setKind("trial")} className="accent-[var(--orange)]" /> {t("A 30-minute trial lesson")}
+            {kind === "trial" && <input name="trial_price" type="number" min={0} max={Math.max(0, half - 1)} value={trial} onChange={(e) => setTrial(Number(e.target.value))} aria-label={t("Trial price (Birr, 0 = free)")} className="h-9 w-28 rounded-lg border border-[var(--border)] px-2 text-sm font-semibold" />}
+          </label>
+          {kind === "trial" && <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("Trial price (Birr, 0 = free). Your normal 30-minute price is {price}.", { price: money(half, me.currency) })}</p>}
+        </fieldset>
+        <button type="submit" disabled={busy} className="btn-primary min-h-0 px-4 py-2 text-sm">{t("Save promotion")}</button>
+      </form>
     </Card>
   )
 }

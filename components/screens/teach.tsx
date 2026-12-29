@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { MyReviews } from "@/components/screens/tutor-reviews"
-import { PackagePanel, TimeOffPanel, VideoPanel } from "@/components/screens/tutor-tools"
+import { PackagePanel, PromotionPanel, TimeOffPanel, VideoPanel } from "@/components/screens/tutor-tools"
 import { GroupsPanel } from "@/components/screens/tutor-groups"
 import { ExtraTimesPanel } from "@/components/screens/lesson-extras"
 import { CalendarLink } from "@/components/screens/calendar-link"
@@ -73,6 +73,7 @@ export function TeachScreen() {
       {me?.status === "approved" && <ExtraTimesPanel />}
       {me?.status === "approved" && <TimeOffPanel />}
       {me?.status === "approved" && <PackagePanel me={me} onSaved={setMe} />}
+      {me?.status === "approved" && <PromotionPanel me={me} onSaved={setMe} />}
       {me && <VideoPanel me={me} onChanged={setMe} />}
       {me?.status === "approved" && <CalendarLink />}
       {error && <ErrorState message={error} />}
@@ -107,6 +108,7 @@ function ProfileForm({ me, onSaved, onError }: { me: MyTutor | null; onSaved: (m
       const m = await api.saveMyTutor({
         headline: String(f.get("headline")), bio: String(f.get("bio")), subjects: String(f.get("subjects")).split(",").map((s) => s.trim()).filter(Boolean),
         languages: langs, grades, hourly_rate: Number(f.get("rate")), time_zone: String(f.get("tz")), date_of_birth: String(f.get("dob")), wants_to_teach_minors: f.get("minors") === "on",
+        years_experience: Number(f.get("years") || 0),
       })
       onSaved(m, t("Profile saved."))
     } catch (e) {
@@ -134,6 +136,7 @@ function ProfileForm({ me, onSaved, onError }: { me: MyTutor | null; onSaved: (m
         <label className="text-sm font-bold text-[var(--navy)]">{t("Price per hour (Birr)")}<input name="rate" type="number" required min={0} max={100000} defaultValue={me?.hourly_rate ?? 300} className={field} /></label>
         <label className="text-sm font-bold text-[var(--navy)]">{t("Your time zone")}<select name="tz" defaultValue={me?.time_zone ?? "Africa/Addis_Ababa"} className={field}>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="text-sm font-bold text-[var(--navy)]">{t("Date of birth (private)")}<input name="dob" type="date" required defaultValue={me?.date_of_birth ?? ""} className={field} /></label>
+        <label className="text-sm font-bold text-[var(--navy)]">{t("Years of teaching experience")}<input name="years" type="number" min={0} max={60} defaultValue={me?.years_experience ?? 0} className={field} /><span className="mt-1 block text-xs font-semibold text-[var(--text-secondary)]">{t("Students see this as what you say, not as something we checked.")}</span></label>
         <label className="flex items-center gap-2 self-end text-sm font-bold text-[var(--navy)]"><input type="checkbox" name="minors" defaultChecked={me?.wants_to_teach_minors} className="h-5 w-5 accent-[var(--orange)]" /> {t("I want to teach students under 18")}</label>
         <div className="sm:col-span-2"><button type="submit" disabled={busy || langs.length === 0} className="btn-primary min-h-0 px-5 py-2.5">{me ? t("Save profile") : t("Start my application")}</button></div>
       </form>
@@ -144,10 +147,12 @@ function ProfileForm({ me, onSaved, onError }: { me: MyTutor | null; onSaved: (m
 function Documents({ me, onUploaded, onError }: { me: MyTutor; onUploaded: (d: TutorDocument) => void; onError: (e: string) => void }) {
   const t = useT()
   const [busy, setBusy] = useState<string | null>(null)
+  const [title, setTitle] = useState("")
   async function upload(kind: TutorDocument["kind"], file?: File) {
     if (!file) return
+    if (kind === "qualification" && title.trim().length < 3) { onError(t("First write what the qualification is.")); return }
     setBusy(kind)
-    try { onUploaded(await api.uploadTutorDocument(kind, file)) } catch (e) { onError(errorText(e)) } finally { setBusy(null) }
+    try { onUploaded(await api.uploadTutorDocument(kind, file, kind === "qualification" ? title.trim() : "")); if (kind === "qualification") setTitle("") } catch (e) { onError(errorText(e)) } finally { setBusy(null) }
   }
   return (
     <Card className="space-y-3">
@@ -164,7 +169,12 @@ function Documents({ me, onUploaded, onError }: { me: MyTutor; onUploaded: (d: T
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" aria-label={t("Upload {what}", { what: t(label) })} onChange={(e) => void upload(kind, e.target.files?.[0])} />
               </label>
             </div>
-            {docs.map((d) => <p key={d.id} className="mt-2 flex items-center gap-2 text-sm font-semibold text-[var(--navy)]"><FileCheck2 className="h-4 w-4 text-[var(--green)]" /> {d.file_name} <span className="text-xs text-[var(--text-secondary)]">· {t(d.status)}</span></p>)}
+            {kind === "qualification" && (
+              <label className="mt-2 block text-xs font-bold text-[var(--navy)]">{t("What is it? (shown on your badge once our team accepts it)")}
+                <input name="qualification_title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} dir="auto" placeholder={t("e.g. BEd Mathematics, Addis Ababa University")} className="mt-1 h-9 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold" />
+              </label>
+            )}
+            {docs.map((d) => <p key={d.id} className="mt-2 flex items-center gap-2 text-sm font-semibold text-[var(--navy)]"><FileCheck2 className="h-4 w-4 text-[var(--green)]" /> {d.title ? `${d.title} · ` : ""}{d.file_name} <span className="text-xs text-[var(--text-secondary)]">· {t(d.status)}</span></p>)}
           </div>
         )
       })}

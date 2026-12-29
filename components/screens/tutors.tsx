@@ -9,7 +9,7 @@ import { ArrowLeft, BadgeCheck, CalendarDays, Film, GraduationCap, Heart, Langua
 import { useAuth } from "@/components/auth-provider"
 import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
-import { api, ApiError, Child, LessonPackage, TutorCard, TutorDetail, TutorSort } from "@/lib/api"
+import { api, ApiError, Child, LessonPackage, TutorBadge, TutorCard, TutorDetail, TutorPromo, TutorSort } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 import { DiscountField } from "@/components/screens/discount"
@@ -19,6 +19,40 @@ export const LANG_NAMES: Record<string, string> = { en: "English", am: "Amharic"
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : "Something went wrong. Please try again."
+}
+
+const BADGE_TEXT: Record<TutorBadge["key"], string> = {
+  id_checked: "ID checked",
+  background_checked: "Background checked",
+  qualification: "Qualification checked",
+  lessons_taught: "Experienced on Lisan",
+}
+
+/** Only what our team checked, or what Lisan's own records show. Years of experience are the tutor's own words. */
+export function Badges({ badges, years, full = false }: { badges: TutorBadge[]; years: number; full?: boolean }) {
+  const tr = useT()
+  const shown = full ? badges : badges.filter((b) => b.key !== "id_checked")
+  if (shown.length === 0 && !(full && years > 0)) return null
+  return (
+    <div className="flex flex-wrap gap-1.5" data-testid="badges" aria-label={tr("Checked by Lisan")}>
+      {shown.map((b, i) => (
+        <span key={`${b.key}${i}`} className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-xs font-black text-[var(--green-dark)]">
+          {b.key === "qualification" ? <GraduationCap className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+          {b.key === "lessons_taught" ? tr("{n} lessons on Lisan", { n: b.detail }) : tr(BADGE_TEXT[b.key])}
+          {b.key === "qualification" && b.detail && full && <span dir="auto" className="font-semibold">· {b.detail}</span>}
+        </span>
+      ))}
+      {full && years > 0 && <span className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{tr(years === 1 ? "Says: 1 year of teaching" : "Says: {n} years of teaching", { n: years })}</span>}
+    </div>
+  )
+}
+
+export function PromoChip({ promo, currency }: { promo: TutorPromo | null; currency: string }) {
+  const tr = useT()
+  if (!promo) return null
+  const text = promo.kind === "first_discount" ? tr("New students: {n}% off the first lesson", { n: promo.percent })
+    : promo.price === 0 ? tr("New students: free 30-minute trial") : tr("New students: 30-minute trial for {price}", { price: money(promo.price, currency) })
+  return <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-text)]">{text}</span>
 }
 
 export function money(amount: number, currency: string) {
@@ -132,7 +166,9 @@ function TutorList() {
                   {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{s}</span>)}
                   {t.package_discount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-text)]"><Package className="h-3.5 w-3.5" /> {tr("Packages: {n}% off", { n: t.package_discount })}</span>}
                   {t.has_video && <span className="inline-flex items-center gap-1 rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]"><Film className="h-3.5 w-3.5" /> {tr("Intro video")}</span>}
+                  <PromoChip promo={t.promo} currency={t.currency} />
                 </div>
+                <Badges badges={t.badges} years={t.years_experience} />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1"><Languages className="h-4 w-4" /> {t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}</span>
                   <Stars rating={t.rating} reviews={t.reviews} />
@@ -283,6 +319,7 @@ function TutorProfileView({ id }: { id: string }) {
             </h1>
             <p className="font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
             <div className="mt-2 flex flex-wrap gap-3 text-sm"><Stars rating={t.rating} reviews={t.reviews} /><span className="font-bold text-[var(--text-secondary)]">{tr("{n} lessons completed", { n: t.lessons_completed })}</span></div>
+            <div className="mt-2 space-y-1.5"><Badges badges={t.badges} years={t.years_experience} full /><PromoChip promo={t.promo} currency={t.currency} /></div>
             <div className="mt-2"><AskTutor tutorId={t.id} name={t.name} teachesMinors={t.teaches_minors} /></div>
           </div>
           <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">{tr("per hour")}</span></p>

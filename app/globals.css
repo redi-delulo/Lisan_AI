@@ -173,3 +173,11 @@ html[data-text-size="xlarge"] { font-size: 125%; }
     font-size: 15px;
   }
 }
+
+/* Printing a certificate: only the certificate is printed. */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; }
+  .no-print { display: none !important; }
+}

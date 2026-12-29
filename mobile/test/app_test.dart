@@ -20,6 +20,7 @@ import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/groups_messages.dart';
+import 'package:lisan_ai/screens/badges_certs.dart';
 import 'package:lisan_ai/screens/homework_plan.dart';
 import 'package:lisan_ai/ui.dart' show birr;
 import 'package:lisan_ai/screens/lesson_extras.dart';
@@ -267,8 +268,16 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
           return json([
             {'id': 'T1', 'name': 'Selam Ahmed', 'headline': 'Maths', 'bio': '', 'subjects': ['Mathematics'], 'languages': ['en'], 'grades': [], 'hourly_rate': 400,
              'currency': 'ETB', 'time_zone': 'UTC', 'teaches_minors': true, 'rating': 4.5, 'reviews': 2, 'lessons_completed': 3,
-             'next_open': free ? '2026-12-30T09:00:00Z' : null},
+             'next_open': free ? '2026-12-30T09:00:00Z' : null,
+             'badges': [{'key': 'id_checked', 'label': 'ID checked', 'detail': ''}, {'key': 'qualification', 'label': 'Qualification checked', 'detail': 'BEd Mathematics'}],
+             'years_experience': 6, 'promo': {'kind': 'first_discount', 'percent': 20}},
           ]);
+        case '/api/v1/certificates/me':
+          return json([{'code': 'ABCD-EFGH-JKLM', 'kind': 'streak', 'title': '30-day learning streak', 'detail': '', 'holder_name': 'Sara Ali',
+                        'issued_at': '2026-12-20T10:00:00Z', 'revoked': false, 'streak_days': 30}]);
+        case '/api/v1/bookings/B1/my-note':
+          final text = (jsonDecode(req.body)['text'] as String).trim();
+          return json({'text': text, 'updated_at': text.isEmpty ? null : '2026-12-29T10:00:00Z'});
         case '/api/v1/packages':
           return json([
             {'id': 'K1', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'for_child': false, 'size': 5, 'duration_minutes': 60,
@@ -1733,6 +1742,42 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const GiftsScreen())));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Your gift money: 500 Birr'), findsOneWidget);
+  });
+
+  testWidgets('tutor badges and promotion; private lesson note; certificates', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const TutorsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('New students: 20% off the first lesson'), findsOneWidget);
+    expect(find.text('Qualification checked'), findsOneWidget);  // the list shows the badge; the detail page adds what it is
+    expect(find.text('ID checked'), findsNothing);  // every tutor has it, so the list doesn't repeat it
+    // A private note on a lesson.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'my_note': null, 'promo': 'first_discount'}, onChanged: () {}))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('First-lesson discount for new students'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('note-B1')));
+    await tester.tap(find.byKey(const Key('note-B1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('lesson-note')), 'Ask about common denominators.');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save note'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final put = seen.lastWhere((r) => r.url.path == '/api/v1/bookings/B1/my-note');
+    expect(put.method, 'PUT');
+    expect(find.text('My note: Ask about common denominators.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    // The tutor's card has no note.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'role': 'tutor', 'my_note': null}, onChanged: () {}))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('note-B1')), findsNothing);
+    // Certificates.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const CertificatesScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('30-day learning streak'), findsOneWidget);
+    expect(find.textContaining('ABCD-EFGH-JKLM'), findsOneWidget);
   });
 
 }

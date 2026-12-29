@@ -13,6 +13,7 @@ import { PayWithCode } from "@/components/screens/discount"
 import { LessonFiles } from "@/components/screens/lesson-extras"
 import { HomeworkToDo, LessonHomework, LessonTimeTools } from "@/components/screens/homework"
 import { DisputeTools } from "@/components/screens/disputes"
+import { LessonNote } from "@/components/screens/certificates"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -157,6 +158,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{t(label)}</span>
       </div>
       {b.package_id && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Package className="h-3.5 w-3.5" /> {t("From a lesson package")}</p>}
+      {b.promo && <p className="text-xs font-black text-[var(--orange-text)]">{b.promo === "trial" ? t("Trial lesson for new students") : t("First-lesson discount for new students")}</p>}
       {b.group_id && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Users className="h-3.5 w-3.5" /> {t("Group lesson: {title} · {taken} of {seats} seats taken", { title: b.group_title ?? "", taken: b.group_taken, seats: b.group_seats })}</p>}
       {b.on_time_off && <p className="text-sm font-black text-[var(--orange-text)]">{t("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach.")}</p>}
       {b.series_size > 1 && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Repeat className="h-3.5 w-3.5" /> {t("Weekly lesson {i} of {n}", { i: b.series_index, n: b.series_size })}</p>}
@@ -172,6 +174,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       <LessonReportCard b={b} />
       <LessonFiles initial={b.files ?? []} upload={b.role === "tutor" && !b.group_id && ["accepted", "completed"].includes(b.status) && ["paid", "not_required"].includes(b.payment_status) ? (f) => api.shareLessonFile(b.id, f) : undefined} />
       <LessonHomework b={b} />
+      <LessonNote b={b} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}

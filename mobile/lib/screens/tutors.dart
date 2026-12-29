@@ -9,6 +9,7 @@ import 'lesson_call.dart';
 import 'lesson_rating.dart';
 import 'tutor_more.dart';
 import 'groups_messages.dart';
+import 'badges_certs.dart';
 import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'lesson_report.dart';
@@ -118,7 +119,9 @@ class _TutorsScreenState extends State<TutorsScreen> {
                             for (final s in t['subjects'] as List) Pill(tr(s as String)),
                             if ((t['package_discount'] as int? ?? 0) > 0) Pill(tr('Packages: {n}% off', {'n': t['package_discount']}), color: Brand.orangeDark),
                             if (t['has_video'] == true) Pill(tr('Intro video')),
+                            PromoPill(promo: t['promo'] as Map<String, dynamic>?),
                           ]),
+                          TutorBadges(t: t as Map<String, dynamic>),
                           const SizedBox(height: 6),
                           Muted(t['rating'] == null ? tr('New tutor · no reviews yet') : '★ ${t['rating']} (${tr('{n} reviews', {'n': t['reviews']})})', size: 12),
                           if (t['next_open'] != null)
@@ -214,6 +217,8 @@ class _TutorScreenState extends State<TutorScreen> {
             Muted(t['headline'] as String),
             const SizedBox(height: 6),
             Text(tr('{price} per hour', {'price': birr(t['hourly_rate'] as num)}), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            TutorBadges(t: t as Map<String, dynamic>, full: true),
+            if (t['promo'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: PromoPill(promo: t['promo'] as Map<String, dynamic>?)),
             const SizedBox(height: 10),
             if (t['has_video'] == true) Padding(padding: const EdgeInsets.only(bottom: 10), child: TutorVideo(tutorId: widget.id)),
             Text(t['bio'] as String, style: const TextStyle(height: 1.5)),
@@ -226,7 +231,7 @@ class _TutorScreenState extends State<TutorScreen> {
             TutorGroupsSection(tutorId: widget.id),
             if ((t['package_discount'] as int? ?? 0) > 0 && s.can('bookings:create')) ...[
               const SizedBox(height: 8),
-              PackageBuyCard(t: t as Map<String, dynamic>, onBought: _loadPackages),
+              PackageBuyCard(t: t, onBought: _loadPackages),
             ],
             const Divider(height: 28),
             const H('Request a lesson'),
@@ -369,6 +374,9 @@ class BookingCard extends StatelessWidget {
           Flexible(child: Text(tr('Group lesson: {title} · {taken} of {seats} seats taken', {'title': b['group_title'] ?? '', 'taken': b['group_taken'], 'seats': b['group_seats']}),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
         ])),
+      if (b['promo'] != null)
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text(b['promo'] == 'trial' ? tr('Trial lesson for new students') : tr('First-lesson discount for new students'),
+            style: const TextStyle(color: Brand.orangeDark, fontSize: 12, fontWeight: FontWeight.w800))),
       if (b['on_time_off'] == true)
         Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach."),
             style: const TextStyle(color: Brand.orangeDark, fontSize: 12, fontWeight: FontWeight.w800))),
@@ -390,6 +398,7 @@ class BookingCard extends StatelessWidget {
           && ['paid', 'not_required'].contains(b['payment_status']) ? '/bookings/${b['id']}/files' : null),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
       LessonHomeworkList(key: ValueKey('hw-${b['id']}'), b: b),
+      LessonNoteBox(key: ValueKey('notebox-${b['id']}'), b: b),
       LessonTimeTools(b: b, onChanged: onChanged),
       DisputeTools(b: b, onChanged: onChanged),
       LessonRating(b: b, onChanged: onChanged),

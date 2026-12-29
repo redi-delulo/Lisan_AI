@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. Students practise English, Arabic, Amharic and Siltigna with an AI tutor. They can also study school subjects, prepare for exams and book verified human tutors for video lessons. The website and the mobile app are both available in English, Amharic (አማርኛ) and Arabic (العربية).
 
-> **Status: release candidate 1.0.0-rc50. Everything is built and tested, but it has not been launched yet.**
+> **Status: release candidate 1.0.0-rc51. Everything is built and tested, but it has not been launched yet.**
 > Before going live it still needs a hosting choice, AI and payment keys, a review of the translations by native speakers and a lawyer's review of the legal pages. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
 > Features that need a missing key say **"unavailable"** instead of showing invented data. Every release is listed in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -17,7 +17,7 @@ Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. S
 | AI tutor | Explains in English, Amharic or Arabic and gives structured feedback. You can speak to it and it reads answers aloud. Conversations are saved. It switches to a backup provider if one fails. Daily limits depend on your plan |
 | Practice | Vocabulary, grammar quizzes, listening practice, streaks and badges. Answers are checked on the server |
 | Ethio School | Reviewed and licensed textbooks for Grades 1–12. You can ask questions about each chapter |
-| Exam preparation | A reviewed question bank, quizzes, timed mock exams, chapter practice, progress tracking and a study plan that picks each day's practice from your results ([details](docs/EXAM_PREPARATION.md)) |
+| Exam preparation | A reviewed question bank, quizzes, timed mock exams, chapter practice, progress tracking, a study plan that picks each day's practice from your results, and certificates for passed mock exams and long learning streaks that anyone can check ([details](docs/EXAM_PREPARATION.md)) |
 | Siltigna | Dictionary, proverbs, sounds and spelling, pronunciation and quizzes. AI answers use only entries a reviewer has approved ([details](docs/SILTIGNA_DATA_INTEGRATION.md)) |
 | Competitions and classrooms | Competitions, and classes run by teachers with reports |
 | Plans | Free, Standard, Premium and Platinum (0 / 100 / 200 / 300 Birr), paid with Chapa ([details](docs/PAYMENTS.md)) |
@@ -28,10 +28,10 @@ Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. S
 
 | Feature | Notes |
 | --- | --- |
-| Verified tutors | Tutors apply and have their documents checked. They set weekly hours, time off and extra free times. They can add an intro video and reply to ratings |
+| Verified tutors | Tutors apply and have their documents checked, and their pages show badges for what was checked. They set weekly hours, time off and extra free times. They can add an intro video, reply to ratings and offer new students a first-lesson discount or a trial lesson |
 | Booking | One-off and weekly lessons, lesson packages, group lessons with waiting lists, gift lessons, saved tutors, search filters and "Book again". A guardian approves lessons for children |
 | Video lessons | Video calls with a whiteboard and screen sharing (from the website, Android and iPhone), run on a self-hosted LiveKit server ([details](docs/VIDEO_LESSONS.md)) |
-| Around the lesson | Messages with tutors (with reporting), homework that is handed in and marked, lesson files and worksheets, lesson reports, ratings, reminders and calendar export. Lessons can be moved if both sides agree, and a full refund if the tutor doesn't come (tutors can dispute it, and finance staff decide) |
+| Around the lesson | Private lesson notes, messages with tutors (with reporting), homework that is handed in and marked, lesson files and worksheets, lesson reports, ratings, reminders and calendar export. Lessons can be moved if both sides agree, and a full refund if the tutor doesn't come (tutors can dispute it, and finance staff decide) |
 | Money | The tutor gets 75 % and Lisan 25 %. Refunds, tutor payouts, earnings by month with a yearly statement, a finance dashboard, discount codes and invite-a-friend rewards ([details](docs/TEACHER_MARKETPLACE.md)) |
 
 ### Families, safety and administration
@@ -56,7 +56,7 @@ backend/                  FastAPI + SQLAlchemy 2 + Alembic API
   app/rbac/               Roles, permissions and checks
   app/ai/                 AI provider adapters and tutor logic
   app/i18n/               Server message translations
-  alembic/                Database migrations (0001–0038)
+  alembic/                Database migrations (0001–0039)
   tests/                  pytest suite
 mobile/                   Flutter app for iOS and Android
 docs/                     Architecture, security, API and process documents

@@ -41,7 +41,7 @@ export function TutorVerificationScreen() {
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">{t("Tutor verification")}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["video", "Intro videos"], ["ratings", "Ratings"], ...(can("moderation:manage") ? [["messages", "Reported messages"]] : [])].map(([k, l]) => (
+        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["video", "Intro videos"], ["documents", "New documents"], ["ratings", "Ratings"], ...(can("moderation:manage") ? [["messages", "Reported messages"]] : [])].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={status === k} onClick={() => setStatus(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", status === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{t(l)}</button>
         ))}
       </div>
@@ -86,6 +86,7 @@ function TutorReviewCard({ t, act }: { t: AdminTutor; act: (fn: () => Promise<un
         {t.documents.map((d) => (
           <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] p-2 text-sm">
             <span className="font-bold text-[var(--navy)]">{tr(KIND[d.kind])}</span>
+            {d.title && <span className="font-semibold text-[var(--navy)]" dir="auto">“{d.title}”</span>}
             <a href={api.tutorDocumentUrl(d.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--orange-text)] underline">{d.file_name} <ExternalLink className="h-3.5 w-3.5" /></a>
             <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", d.status === "accepted" ? "bg-[var(--success-bg)] text-[var(--green-dark)]" : d.status === "rejected" ? "bg-red-50 text-[var(--error)]" : "bg-[var(--warning-bg)] text-[var(--orange-text)]")}>{tr(d.status)}</span>
             <span className="ms-auto flex gap-1">

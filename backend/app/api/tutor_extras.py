@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.payments import CheckoutIn, PaymentOut, _out, _require, priced, provider_dep
-from app.api.marketplace import DURATIONS, TutorCard, _applicant, _approved, _card, _my_profile, _viewer_is_minor
+from app.api.marketplace import DURATIONS, TutorCard, _applicant, _approved, _call_role, _card, _my_profile, _viewer_is_minor
 from app.api.schemas import StrictModel
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -29,7 +29,7 @@ from app.core.rate_limit import limiter
 from app.i18n import message_of, tx
 from app.marketplace.service import days_off, on_time_off, price_for, zone
 from app.models.base import as_utc, utcnow
-from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilityExtra, Booking, FavouriteTutor, LessonPackage, TutorProfile, TutorTimeOff
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilityExtra, Booking, LessonNote, FavouriteTutor, LessonPackage, TutorProfile, TutorTimeOff
 from app.models.payments import Payment
 from app.models.school import StoredFile
 from app.models.user import User
@@ -585,3 +585,72 @@ def package_checkout(package_id: str, request: Request, body: CheckoutIn | None 
                  details={"amount_cents": amount, "package_id": pk.id})
     db.commit()
     return _out(p)
+
+
+# =============================================================================================
+# Promotions for new students
+# =============================================================================================
+class PromoIn(StrictModel):
+    kind: Literal["none", "first_discount", "trial"]
+    percent: int = 0
+    trial_price: int = Field(default=0, ge=0, le=100000)
+
+
+@router.put("/tutors/me/promotion")
+def set_promotion(body: PromoIn, request: Request, ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> dict:
+    """A first-lesson discount or a 30-minute trial lesson for new students. The tutor pays for it."""
+    t = _my_profile(db, ctx.user.id)
+    if body.kind == "first_discount" and (body.percent not in range(10, 55, 5)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a first-lesson discount of 10 to 50 percent, in steps of 5.")
+    if body.kind == "trial" and body.trial_price >= price_for(t, 30) > 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A trial lesson must cost less than your normal 30-minute price.")
+    t.promo_kind = body.kind
+    t.promo_percent = body.percent if body.kind == "first_discount" else 0
+    t.trial_price = body.trial_price if body.kind == "trial" else 0
+    audit.record(db, "tutor.promotion_set", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request,
+                 details={"kind": t.promo_kind, "percent": t.promo_percent, "trial_price": t.trial_price})
+    db.commit()
+    return {"promo_kind": t.promo_kind, "promo_percent": t.promo_percent, "trial_price": t.trial_price}
+
+
+# =============================================================================================
+# Private lesson notes (the student's or a parent's own; the tutor never sees them)
+# =============================================================================================
+class NoteIn(StrictModel):
+    text: str = Field(max_length=4000)
+
+
+@router.get("/bookings/{booking_id}/my-note")
+def get_my_note(booking_id: str, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    b = _note_booking(db, booking_id, ctx.user.id)
+    n = db.scalar(select(LessonNote).where(LessonNote.booking_id == b.id, LessonNote.user_id == ctx.user.id))
+    return {"text": n.text if n else "", "updated_at": as_utc(n.updated_at) if n else None}
+
+
+@router.put("/bookings/{booking_id}/my-note")
+def save_my_note(booking_id: str, body: NoteIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    b = _note_booking(db, booking_id, ctx.user.id)
+    if not limiter.hit(f"lessonnote:{ctx.user.id}", 120, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many changes. Please try again later.")
+    n = db.scalar(select(LessonNote).where(LessonNote.booking_id == b.id, LessonNote.user_id == ctx.user.id))
+    text = body.text.strip()
+    if not text:
+        if n is not None:
+            db.delete(n)
+            db.commit()
+        return {"text": "", "updated_at": None}
+    if n is None:
+        n = LessonNote(booking_id=b.id, user_id=ctx.user.id, text=text)
+        db.add(n)
+    else:
+        n.text = text
+    db.commit()
+    return {"text": n.text, "updated_at": as_utc(n.updated_at)}
+
+
+def _note_booking(db: Session, booking_id: str, user_id: str) -> Booking:
+    b = db.get(Booking, booking_id)
+    role = _call_role(db, b, user_id) if b else None
+    if b is None or role not in ("student", "guardian"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    return b

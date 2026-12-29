@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc51 — Tutor badges, certificates, private lesson notes, tutor promotions (2026-12-29)
+
+- **Tutor badges:** tutor cards and pages show only what our team checked (ID, background check, each qualification with what it is) and 50+ lessons taught on Lisan. Tutors add the qualification's title when they upload it; staff have a "New documents" tab for live tutors. Years of teaching are shown as what the tutor says. Website and app.
+- **Certificates:** passing a mock exam, or a learning streak of 30, 100 or 365 days, earns a certificate (Profile → Certificates). Open it to print or save as a PDF; anyone can check its code at /verify, which shows the first name only. Staff can take one back. Website; the app lists them and opens the printable page.
+- **Private lesson notes:** students and parents keep their own note on each lesson ("Add a private note"). The tutor never sees it. Website and app.
+- **Tutor promotions:** tutors can give new students a discount on the first lesson (10–50%) or a 30-minute trial lesson (low price or free) on the Teach page. Only the student's first lesson with that tutor; the tutor pays for it. Cards, pages and the lesson show it. Website and app.
+- Migration 0039. Help Center: 4 new questions in 3 languages. Privacy policy and terms updated.
+- Tests: backend 8 new; app 61/61; browser test `badges_notes.py`.
+
 ## 1.0.0-rc50 — Missed-lesson disputes, group waiting lists, homework reminders, gift lessons (2026-12-29)
 
 - **Missed-lesson disputes:** when a student says the tutor didn't come, the tutor can dispute it within 72 hours ("I did come: dispute"). The refund waits; finance staff see both notes and the video-room records under Finance → Refunds and decide: refund the student, or pay the tutor (the lesson counts as taught). Both sides are told the reason. Website and app (tutors dispute in both; staff decide on the website).

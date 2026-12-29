@@ -49,6 +49,12 @@ class TutorProfile(IdMixin, TimestampMixin, Base):
     video_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     # When people who saved this tutor were last told about new free times (at most once a day).
     times_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Years of teaching the tutor says they have (shown as "says", not as a checked badge).
+    years_experience: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # A promotion for new students: none | first_discount (promo_percent off the first lesson) | trial (a 30-minute first lesson for trial_price).
+    promo_kind: Mapped[str] = mapped_column(String(16), default="none", server_default="none", nullable=False)
+    promo_percent: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    trial_price: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 
 class TutorTimeOff(IdMixin, Base):
@@ -294,11 +300,42 @@ class GroupWaitlist(IdMixin, Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LessonNote(IdMixin, Base):
+    """A private note on a lesson: only the person who wrote it (the student, or a parent) sees it. Never the tutor."""
+
+    __tablename__ = "lesson_notes"
+    __table_args__ = (UniqueConstraint("booking_id", "user_id", name="uq_lesson_notes_pair"),)
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Certificate(IdMixin, Base):
+    """A certificate a learner earned from real results. Anyone with the code can check it on the website."""
+
+    __tablename__ = "certificates"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "subject_key", name="uq_certificates_once"),)
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)  # mock_exam | subject_practice | streak
+    subject_key: Mapped[str] = mapped_column(String(64), nullable=False)  # what it is for: an exam id, a grade subject id, "30"
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    detail: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    holder_name: Mapped[str] = mapped_column(String(150), nullable=False)  # as printed (a child's first name only)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TutorDocument(IdMixin, Base):
     __tablename__ = "tutor_documents"
 
     tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
     kind: Mapped[str] = mapped_column(String(24), nullable=False)  # id_document | qualification | background_check
+    # For a qualification: what it is, e.g. "BEd Mathematics, Addis Ababa University". Shown on the badge once accepted.
+    title: Mapped[str] = mapped_column(String(120), default="", server_default="", nullable=False)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)  # pending | accepted | rejected
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -354,6 +391,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     reschedule_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     # When the student (or parent) said the tutor didn't come (see app/api/lesson_moves.py).
     no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A tutor promotion used for this lesson: first_discount | trial (the price above already includes it).
+    promo: Mapped[str | None] = mapped_column(String(16))
 
 
 class LessonReport(IdMixin, Base):

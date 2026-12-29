@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.api.schemas import StrictModel
 from app.core.db import get_db
 from app.core.rate_limit import limiter
+from app.marketplace.badges import accepted_docs, badges_for, first_lesson_price, promo_info
 from app.marketplace.service import (
     DURATIONS, clashes, days_off, expire_stale, extras_of, in_extra, inside_availability, notice_window, on_time_off, open_times, price_for, slots_of, valid_zone, zone,
 )
@@ -65,6 +66,7 @@ class TutorIn(StrictModel):
     time_zone: str = Field(default="Africa/Addis_Ababa", max_length=64)
     date_of_birth: date
     wants_to_teach_minors: bool = False
+    years_experience: int = Field(default=0, ge=0, le=60)
 
     @field_validator("subjects")
     @classmethod
@@ -92,6 +94,7 @@ class TutorIn(StrictModel):
 class DocumentOut(BaseModel):
     id: str
     kind: str
+    title: str = ""
     file_name: str
     status: str
     created_at: datetime
@@ -123,11 +126,16 @@ class MyTutorOut(BaseModel):
     package_discount: int = 0
     video_status: str = "none"     # none | pending | approved | rejected
     video_note: str = ""
+    years_experience: int = 0
+    promo_kind: str = "none"       # none | first_discount | trial
+    promo_percent: int = 0
+    trial_price: int = 0
+    badges: list[dict] = []        # what new students see on the profile
 
 
 def _doc_out(db: Session, d: TutorDocument) -> DocumentOut:
     f = db.get(StoredFile, d.file_id)
-    return DocumentOut(id=d.id, kind=d.kind, file_name=f.original_name if f else "", status=d.status, created_at=as_utc(d.created_at))
+    return DocumentOut(id=d.id, kind=d.kind, title=d.title, file_name=f.original_name if f else "", status=d.status, created_at=as_utc(d.created_at))
 
 
 def _my_out(db: Session, t: TutorProfile) -> MyTutorOut:
@@ -138,7 +146,10 @@ def _my_out(db: Session, t: TutorProfile) -> MyTutorOut:
                       wants_to_teach_minors=t.wants_to_teach_minors, minors_cleared=t.minors_cleared, review_comment=t.review_comment,
                       documents=[_doc_out(db, d) for d in docs],
                       availability=[SlotIO(weekday=s.weekday, start_minute=s.start_minute, end_minute=s.end_minute) for s in slots],
-                      package_discount=t.package_discount, video_status=t.video_status, video_note=t.video_note)
+                      package_discount=t.package_discount, video_status=t.video_status, video_note=t.video_note,
+                      years_experience=t.years_experience, promo_kind=t.promo_kind, promo_percent=t.promo_percent, trial_price=t.trial_price,
+                      badges=badges_for([d for d in docs if d.status == "accepted"],
+                                        db.scalar(select(func.count(Booking.id)).where(Booking.tutor_profile_id == t.id, Booking.status == "completed")) or 0))
 
 
 def _applicant(ctx: AuthContext = Depends(require_permission("tutor:apply"))) -> AuthContext:
@@ -185,8 +196,10 @@ def save_my_tutor(body: TutorIn, request: Request, ctx: AuthContext = Depends(_a
 
 @router.post("/tutors/me/documents", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
 async def upload_document(request: Request, kind: Literal["id_document", "qualification", "background_check"] = Form(...), file: UploadFile = File(...),
-                          ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> DocumentOut:
+                          title: str = Form(default="", max_length=120), ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> DocumentOut:
     t = _my_profile(db, ctx.user.id)
+    if kind == "qualification" and len(title.strip()) < 3:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say what the qualification is, for example “BEd Mathematics, Addis Ababa University”.")
     if not limiter.hit(f"tutordoc:{ctx.user.id}", 20, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many uploads. Please try again later.")
     data = await file.read(10 * 1024 * 1024 + 1)
@@ -199,7 +212,7 @@ async def upload_document(request: Request, kind: Literal["id_document", "qualif
                         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), scan_status=checked.scan_status, uploaded_by=ctx.user.id)
     db.add(stored)
     db.flush()
-    doc = TutorDocument(tutor_profile_id=t.id, kind=kind, file_id=stored.id)
+    doc = TutorDocument(tutor_profile_id=t.id, kind=kind, file_id=stored.id, title=title.strip() if kind == "qualification" else "")
     db.add(doc)
     audit.record(db, "tutor.document_uploaded", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request, details={"kind": kind})
     db.commit()
@@ -270,6 +283,9 @@ class TutorCard(BaseModel):
     package_discount: int = 0           # lesson packages offered at this discount (0 = none)
     has_video: bool = False             # an approved intro video
     favourite: bool = False             # the signed-in person saved this tutor
+    badges: list[dict] = []             # checked by our team, or from Lisan's records: [{key, label, detail}]
+    years_experience: int = 0           # what the tutor says
+    promo: dict | None = None           # for new students: {kind: first_discount, percent} or {kind: trial, minutes, price}
 
 
 def _rating(db: Session, tutor_id: str) -> tuple[float | None, int]:
@@ -284,7 +300,8 @@ def _card(db: Session, t: TutorProfile) -> TutorCard:
     done = db.scalar(select(func.count(Booking.id)).where(Booking.tutor_profile_id == t.id, Booking.status == "completed")) or 0
     return TutorCard(id=t.id, name=u.profile.full_name if u else "", headline=t.headline, bio=t.bio, subjects=t.subjects, languages=t.languages,  # type: ignore[union-attr]
                      grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone, teaches_minors=t.minors_cleared,
-                     rating=rating, reviews=n, lessons_completed=done, package_discount=t.package_discount, has_video=t.video_status == "approved")
+                     rating=rating, reviews=n, lessons_completed=done, package_discount=t.package_discount, has_video=t.video_status == "approved",
+                     badges=badges_for(accepted_docs(db, [t.id]).get(t.id, []), done), years_experience=t.years_experience, promo=promo_info(t))
 
 
 def _viewer_is_minor(db: Session, ctx: AuthContext | None) -> bool:
@@ -344,6 +361,7 @@ def list_tutors(subject: str | None = Query(default=None, max_length=60), langua
     ratings, done = _ratings(db, ids), _completed(db, ids)
     faves = set(db.scalars(select(FavouriteTutor.tutor_profile_id).where(FavouriteTutor.user_id == ctx.user.id))) if ctx else set()
     users = {u.id: u for u in db.scalars(select(User).where(User.id.in_([t.user_id for t in picked])))} if picked else {}
+    docs = accepted_docs(db, ids)
     out = []
     for t in picked:
         avg, n = ratings.get(t.id, (None, 0))
@@ -360,7 +378,8 @@ def list_tutors(subject: str | None = Query(default=None, max_length=60), langua
                              languages=t.languages, grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone,
                              teaches_minors=t.minors_cleared, rating=round(avg, 1) if avg is not None else None, reviews=n,
                              lessons_completed=done.get(t.id, 0), next_open=nxt, package_discount=t.package_discount,
-                             has_video=t.video_status == "approved", favourite=t.id in faves))
+                             has_video=t.video_status == "approved", favourite=t.id in faves,
+                             badges=badges_for(docs.get(t.id, []), done.get(t.id, 0)), years_experience=t.years_experience, promo=promo_info(t)))
     if sort == "recommended":
         out.sort(key=lambda c: (-_score(c.rating, c.reviews), -c.lessons_completed))
     elif sort == "rating":
@@ -487,9 +506,11 @@ class BookingOut(BaseModel):
     move: dict | None              # an open request to move the lesson: {id, start_at, end_at, note, by_me, proposed_by}
     can_report_no_show: bool       # the student or parent can say the tutor didn't come
     dispute: dict | None           # a missed-lesson dispute: {status: can_dispute|open|refunded|tutor_paid, ...}
+    promo: str | None = None       # a tutor promotion used for this lesson: first_discount | trial
+    my_note: str | None = None     # the viewer's own private note on this lesson (students and parents; never shown to the tutor)
 
 
-def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
+def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"], viewer: str | None = None) -> BookingOut:
     from app.api import disputes, lesson_files, lesson_moves
 
     t = db.get(TutorProfile, b.tutor_profile_id)
@@ -539,8 +560,21 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         can_move=lesson_moves.can_move(b) and lesson_moves.pending(db, b) is None, moves_left=max(0, lesson_moves.MAX_MOVES - b.reschedule_count),
         move=lesson_moves.move_info(db, b, role) if b.status == "accepted" else None,
         can_report_no_show=role != "tutor" and lesson_moves.can_report_no_show(db, b),
-        dispute=disputes.dispute_info(db, b, role) if b.no_show_at else None,
+        dispute=disputes.dispute_info(db, b, role) if b.no_show_at else None, promo=b.promo,
+        my_note=_my_note(db, b, role, viewer),
     )
+
+
+def _my_note(db: Session, b: Booking, role: str, viewer: str | None) -> str | None:
+    """The private note of the person looking: the student's own, or a parent's own. Tutors never see notes."""
+    if role == "tutor":
+        return None
+    from app.models.marketplace import LessonNote
+
+    who = b.student_user_id if role == "student" else viewer
+    if who is None:
+        return None
+    return db.scalar(select(LessonNote.text).where(LessonNote.booking_id == b.id, LessonNote.user_id == who))
 
 
 def _review_open(b: Booking) -> bool:
@@ -630,13 +664,15 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
         c = family.controls_for(db, ctx.user.id)
         needs_guardian = c.require_tutor_approval or c.require_booking_approval
     series = str(uuid.uuid4()) if many else None
+    normal = price_for(t, body.duration_minutes)
+    first_price, promo = (normal, None) if pk else first_lesson_price(db, t, ctx.user.id, body.duration_minutes, normal)
     made = []
-    for s0 in starts:
+    for k, s0 in enumerate(starts):
         made.append(Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=s0, end_at=s0 + timedelta(minutes=body.duration_minutes),
                             duration_minutes=body.duration_minutes, subject=body.subject, note=body.note,
                             status="pending_guardian" if needs_guardian else "requested", guardian_user_id=guardian.id if guardian else None,
-                            price_amount=pk.price_amount // pk.size if pk else price_for(t, body.duration_minutes), currency=t.currency,
-                            series_id=series, package_id=pk.id if pk else None))
+                            price_amount=pk.price_amount // pk.size if pk else (first_price if k == 0 else normal), currency=t.currency,
+                            series_id=series, package_id=pk.id if pk else None, promo=promo if k == 0 else None))
     db.add_all(made)
     db.flush()
     b = made[0]
@@ -1069,7 +1105,7 @@ def guardian_bookings(db: Session, parent_id: str, child_id: str) -> list[Bookin
     out = []
     for b in db.scalars(select(Booking).where(Booking.student_user_id == child_id).order_by(Booking.start_at.desc()).limit(50)):
         expire_stale(db, b)
-        out.append(_booking_out(db, b, "guardian"))
+        out.append(_booking_out(db, b, "guardian", parent_id))
     db.commit()
     return out
 
@@ -1105,7 +1141,7 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
             notify(db, tutor_user, "lesson.new_series_approved", n=len(group), subject=first.subject, when=iso(first.start_at))
         else:
             notify(db, tutor_user, "lesson.new_request_approved", subject=first.subject, when=iso(first.start_at))
-    return _booking_out(db, b, "guardian")
+    return _booking_out(db, b, "guardian", parent.id)
 
 
 def _guardian_group_seat(db: Session, parent: User, b: Booking, approve: bool, reason: str, request: Request) -> BookingOut:
@@ -1126,7 +1162,7 @@ def _guardian_group_seat(db: Session, parent: User, b: Booking, approve: bool, r
         from app.api.groups import seat_freed
 
         seat_freed(db, b.group_id)
-    return _booking_out(db, b, "guardian")
+    return _booking_out(db, b, "guardian", parent.id)
 
 
 def guardian_review(db: Session, parent: User, booking_id: str, rating: int, comment: str) -> BookingOut:
@@ -1136,7 +1172,7 @@ def guardian_review(db: Session, parent: User, booking_id: str, rating: int, com
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
     family.active_link(db, parent.id, b.student_user_id)
     _save_review(db, b, rating, comment, by_guardian=True)
-    return _booking_out(db, b, "guardian")
+    return _booking_out(db, b, "guardian", parent.id)
 
 
 # =============================================================================================
@@ -1156,12 +1192,14 @@ def _admin_out(db: Session, t: TutorProfile) -> AdminTutorOut:
 
 
 @router.get("/admin/tutors", response_model=list[AdminTutorOut])
-def admin_tutors(status_: str | None = Query(default=None, alias="status", pattern="^(draft|submitted|approved|rejected|suspended|video)$"),
+def admin_tutors(status_: str | None = Query(default=None, alias="status", pattern="^(draft|submitted|approved|rejected|suspended|video|documents)$"),
                  ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> list[AdminTutorOut]:
     """status=video: tutors whose intro video waits for a check."""
     stmt = select(TutorProfile).order_by(TutorProfile.submitted_at.desc().nullslast(), TutorProfile.created_at.desc()).limit(200)
     if status_ == "video":
         stmt = stmt.where(TutorProfile.video_status == "pending")
+    elif status_ == "documents":  # live tutors who added a document (a qualification, say) that waits for a check
+        stmt = stmt.where(TutorProfile.status == "approved", TutorProfile.id.in_(select(TutorDocument.tutor_profile_id).where(TutorDocument.status == "pending")))
     elif status_:
         stmt = stmt.where(TutorProfile.status == status_)
     return [_admin_out(db, t) for t in db.scalars(stmt)]
