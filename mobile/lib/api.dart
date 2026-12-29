@@ -103,11 +103,16 @@ class Api {
   Future<dynamic> postFile(String path, List<int> bytes, String filename) => putFile(path, bytes, filename, method: 'POST');
 
   /// Upload a file as multipart field "file" (PUT), e.g. a profile photo.
-  Future<dynamic> putFile(String path, List<int> bytes, String filename, {String method = 'PUT'}) async {
+  Future<dynamic> putFile(String path, List<int> bytes, String filename, {String method = 'PUT'}) =>
+      sendForm(method, path, const {}, bytes: bytes, filename: filename);
+
+  /// Send a multipart form: text fields and, if given, one file as field "file" (e.g. a homework answer with a photo).
+  Future<dynamic> sendForm(String method, String path, Map<String, String> fields, {List<int>? bytes, String? filename}) async {
     final req = http.MultipartRequest(method, _uri(path))
       ..headers['Accept'] = 'application/json'
       ..headers['X-Lisan-Lang'] = Lang.instance.code
-      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+      ..fields.addAll(fields);
+    if (bytes != null) req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename ?? 'file'));
     if (_token != null) req.headers['Authorization'] = 'Bearer $_token';
     late http.Response res;
     try {

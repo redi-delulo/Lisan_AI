@@ -2,12 +2,12 @@
 
 /** Tutor earnings: 75 % of each paid lesson, payout account, payout requests. */
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { Banknote, Wallet } from "lucide-react"
+import { BarChart3, Banknote, Download, Wallet } from "lucide-react"
 
 import { useI18n } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { useReauth } from "@/components/screens/family"
-import { api, ApiError, Earnings } from "@/lib/api"
+import { api, ApiError, EarningMonths, Earnings } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 function errorText(e: unknown) {
@@ -95,6 +95,8 @@ export function EarningsScreen() {
         </Card>
       )}
 
+      <ByMonth money={money} />
+
       <Card className="space-y-2">
         <h2 className="text-lg font-black text-[var(--navy)]">{t("Paid lessons")}</h2>
         {e.lines.length === 0 ? <EmptyState title={t("No paid lessons yet")} text={t("When a student pays for a lesson it appears here.")} /> : (
@@ -126,5 +128,70 @@ export function EarningsScreen() {
         </Card>
       )}
     </div>
+  )
+}
+
+/** Earnings by month: a bar for each of the last 12 months (the tutor's share of lessons taught), a table, and a yearly statement. */
+function ByMonth({ money }: { money: (cents: number) => string }) {
+  const { locale, t } = useI18n()
+  const [m, setM] = useState<EarningMonths | null>(null)
+  const [hover, setHover] = useState<number | null>(null)
+  const [year, setYear] = useState<number | null>(null)
+  useEffect(() => { api.earningsMonths().then((x) => { setM(x); setYear(x.years[0] ?? null) }).catch(() => setM(null)) }, [])
+  if (!m) return null
+  const label = (k: string, style: "short" | "long" = "short") => new Date(`${k}-01T12:00:00`).toLocaleDateString(locale, { month: style, year: style === "long" ? "numeric" : "2-digit" })
+  const max = Math.max(...m.months.map((x) => x.earned_cents), 1)
+  const total = m.months.reduce((a, x) => a + x.earned_cents, 0)
+  const W = 640, H = 180, pad = 24, bw = (W - pad * 2) / m.months.length
+  return (
+    <Card className="space-y-3" data-testid="earnings-months">
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><BarChart3 className="h-5 w-5" /> {t("By month")}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Your share of lessons taught in the last 12 months: {amount}.", { amount: money(total) })}</p>
+      {total > 0 && (
+        <div className="relative">
+          <svg viewBox={`0 0 ${W} ${H + 22}`} className="w-full" role="img" aria-label={t("Your share of lessons taught in the last 12 months: {amount}.", { amount: money(total) })} onMouseLeave={() => setHover(null)}>
+            <line x1={pad} x2={W - pad} y1={H} y2={H} stroke="var(--border)" strokeWidth={1} />
+            {m.months.map((x, i) => {
+              const h = Math.round((x.earned_cents / max) * (H - 20))
+              const cx = pad + i * bw
+              return (
+                <g key={x.month} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} aria-label={`${label(x.month, "long")}: ${money(x.earned_cents)}`}>
+                  <rect x={cx} y={0} width={bw} height={H} fill="transparent" />
+                  {h > 0 && <path d={`M${cx + bw * 0.25},${H} V${H - h + 4} q0,-4 4,-4 H${cx + bw * 0.75 - 4} q4,0 4,4 V${H} Z`} fill={hover === i ? "var(--orange)" : "var(--navy)"} />}
+                  <text x={cx + bw / 2} y={H + 16} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--text-secondary)">{label(x.month)}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {hover !== null && (
+            <div className="pointer-events-none absolute top-0 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--navy)] shadow" style={{ insetInlineStart: `${Math.min(80, (hover / m.months.length) * 100)}%` }}>
+              <p className="font-black">{label(m.months[hover].month, "long")}</p>
+              <p>{t("{n} lessons", { n: m.months[hover].lessons })} · {money(m.months[hover].earned_cents)}</p>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("By month")}>
+        <table className="w-full min-w-[520px] text-start text-sm">
+          <thead><tr className="text-xs text-[var(--text-secondary)]"><th className="py-1">{t("Month")}</th><th className="text-end">{t("Lessons")}</th><th className="text-end">{t("Paid")}</th><th className="text-end">{t("Lisan fee")}</th><th className="text-end">{t("You")}</th><th className="text-end">{t("Paid to you")}</th></tr></thead>
+          <tbody>
+            {[...m.months].reverse().filter((x) => x.lessons || x.upcoming_cents || x.paid_out_cents).map((x) => (
+              <tr key={x.month} className="border-t border-[var(--border)] font-semibold text-[var(--navy)]">
+                <td className="py-2">{label(x.month, "long")}{x.upcoming_cents > 0 && <span className="block text-xs text-[var(--text-secondary)]">{t("{amount} more after upcoming lessons", { amount: money(x.upcoming_cents) })}</span>}</td>
+                <td className="text-end">{x.lessons}</td><td className="text-end">{money(x.paid_cents)}</td><td className="text-end">{money(x.platform_fee_cents)}</td>
+                <td className="text-end font-black">{money(x.earned_cents)}</td><td className="text-end">{money(x.paid_out_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {m.years.length > 0 && year !== null && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-bold text-[var(--navy)]">{t("Year")}<select value={year} onChange={(e) => setYear(Number(e.target.value))} className="mt-1 h-10 rounded-lg border border-[var(--border)] px-3 text-sm font-semibold">{m.years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
+          <a href={api.earningsStatementUrl(year)} download className="btn-secondary inline-flex min-h-0 items-center gap-1.5 px-4 py-2 text-sm"><Download className="h-4 w-4" /> {t("Download statement (CSV)")}</a>
+          <p className="w-full text-xs font-semibold text-[var(--text-secondary)]">{t("Each lesson taught or cancelled late, and each payout, for your records or taxes. Opens in Excel or Google Sheets.")}</p>
+        </div>
+      )}
+    </Card>
   )
 }

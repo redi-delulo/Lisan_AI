@@ -119,9 +119,25 @@ TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
                           "A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
     "siltigna.not_used": ("account", "siltigna", "About your Siltigna suggestion",
                           "A reviewer did not use your Siltigna “{siltigna}” this time."),
+    # Homework from tutors
+    "tutor_homework.new": ("homework", "bookings", "New homework", "{tutor} set homework for your {subject} lesson: “{title}”. Hand it in by {when}."),
+    "tutor_homework.child_new": ("homework", "family", "New homework", "{tutor} set homework for {name}'s {subject} lesson: “{title}”. It's due {when}."),
+    "tutor_homework.submitted": ("homework", "bookings", "Homework handed in", "{student} handed in “{title}”. Open Lessons to mark it."),
+    "tutor_homework.marked": ("homework", "bookings", "Homework marked", "{tutor} marked your homework “{title}”."),
+    "tutor_homework.child_marked": ("homework", "family", "Homework marked", "{tutor} marked {name}'s homework “{title}”."),
+    # Moving a lesson, and a tutor who didn't come
+    "lesson.move_request": ("lesson", "bookings", "Request to move a lesson", "{who} asked to move the {subject} lesson to {when}. Open Lessons to accept or decline."),
+    "lesson.child_move_request": ("lesson", "family", "Request to move a lesson", "{who} asked to move {name}'s {subject} lesson to {when}. Open Family to accept or decline."),
+    "lesson.moved": ("lesson", "bookings", "Lesson moved", "The {subject} lesson is now on {when}."),
+    "lesson.child_moved": ("lesson", "family", "Lesson moved", "{name}'s {subject} lesson is now on {when}."),
+    "lesson.move_declined": ("lesson", "bookings", "Lesson time not changed", "The request to move the {subject} lesson to {when} was declined. The lesson keeps its time."),
+    "lesson.child_move_declined": ("lesson", "family", "Lesson time not changed", "The request to move {name}'s {subject} lesson to {when} was declined. The lesson keeps its time."),
+    "lesson.no_show": ("lesson", "bookings", "A lesson was marked as missed",
+                       "{student} said you didn't come to the {subject} lesson on {when}. The money goes back to the student. If this is wrong, contact support."),
     # Study reminders
     "reminder.streak": ("reminder", "learn", "Time to learn", "A few minutes today keeps your {streak}-day streak going."),
     "reminder.start": ("reminder", "learn", "Time to learn", "A few minutes of learning today starts a new streak."),
+    "reminder.plan": ("reminder", "study-plan", "Your study plan for today", "{n} practice tasks are waiting. {days} days until {exam}."),
 }
 
 

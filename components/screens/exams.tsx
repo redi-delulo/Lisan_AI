@@ -7,7 +7,7 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, CheckCircle2, ClipboardCheck, Clock, Loader2, Trophy, XCircle } from "lucide-react"
+import { ArrowLeft, CheckCircle2, ClipboardCheck, Clock, Loader2, Trophy, XCircle, Target } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
@@ -62,6 +62,7 @@ function ExamHome() {
       <header>
         <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><ClipboardCheck className="h-8 w-8 text-[var(--orange)]" /> {t("Exam practice")}</h1>
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Quizzes and mock exams written and checked by teachers. Chapter practice is inside each textbook chapter.")}</p>
+        <Link href="/study-plan" className="mt-2 inline-flex items-center gap-1.5 text-sm font-black text-[var(--orange-text)] underline"><Target className="h-4 w-4" /> {t("My study plan")}</Link>
       </header>
       <div className="flex flex-wrap gap-2" role="tablist">
         {([["exams", t("Exams")], ["results", t("My results")]] as const).map(([k, l]) => (

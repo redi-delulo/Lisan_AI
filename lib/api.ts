@@ -335,7 +335,21 @@ export type TutorDetail = TutorCard & { recent_reviews: TutorReview[] }
 export type TutorSort = "recommended" | "rating" | "price_low" | "price_high"
 export type MyReview = TutorReview & { subject: string; lesson_at: string; hidden: boolean; can_reply: boolean }
 export type AdminReview = TutorReview & { tutor_id: string; tutor_name: string; hidden: boolean; reports: number }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number; files: LessonFileInfo[] }
+export type LessonMove = { id: string; start_at: string; end_at: string; note: string; by_me: boolean; proposed_by: "student" | "tutor" }
+export type TutorHomeworkSubmission = { id: string; student_name: string; text: string; file_name: string | null; submitted_at: string; late: boolean; score: number | null; feedback: string; marked_at: string | null }
+export type TutorHomework = { id: string; title: string; instructions: string; due_at: string; created_at: string; subject: string; tutor_name: string; lesson_start: string | null; booking_id: string | null; for_group: boolean; overdue: boolean; can_submit: boolean; mine: TutorHomeworkSubmission | null; submissions: TutorHomeworkSubmission[]; seats: number }
+export type EarningMonth = { month: string; lessons: number; paid_cents: number; platform_fee_cents: number; earned_cents: number; upcoming_cents: number; paid_out_cents: number }
+export type EarningMonths = { currency: string; months: EarningMonth[]; years: number[] }
+export type PlanTask = { kind: "practice" | "mock"; id: string; title: string; subject: string; grade: number; reason?: "new" | "weak" | "review" | "mock"; last_percent?: number | null; percent?: number | null; done: boolean }
+export type PlanDay = { date: string; study_day: boolean; planned: number; done: number }
+export type PlanOption = { grade_subject_id: string; grade: number; subject: string; chapters: number; mock_exams: number }
+export type StudyPlanView = {
+  plan: null | { exam_name: string; exam_date: string; grade_subject_ids: string[]; subjects: { grade_subject_id: string; grade: number; subject: string }[]; minutes_per_day: number; days: string; tasks_per_day: number; created_at: string }
+  reminder: { on: boolean; hour: number }
+  today?: string; tasks?: PlanTask[]; pending?: number; study_day?: boolean; week?: PlanDay[]; days_left?: number; no_material?: boolean; practised_chapters?: number; chapters?: number
+}
+export type ChildPlan = { exam_name: string; exam_date: string; days_left: number; planned: number; done: number }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number; files: LessonFileInfo[]; free_cancel_until: string | null; can_move: boolean; moves_left: number; move: LessonMove | null; can_report_no_show: boolean }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
 export type CallInfo = { url: string; token: string; room: string; expires_at: string; role: "student" | "tutor" | "guardian"; server: "primary" | "backup"; has_backup: boolean; subject: string; tutor_name: string; student_name: string }
@@ -560,7 +574,7 @@ export const api = {
   submitAttempt: (id: string) => request<AttemptView>("POST", `/exams/attempts/${encodeURIComponent(id)}/submit`),
   myAttempts: () => request<AttemptSummary[]>("GET", "/exams/attempts"),
   examProgress: () => request<ExamProgress>("GET", "/exams/progress"),
-  childExams: (childId: string) => request<{ progress: ExamProgress; attempts: AttemptSummary[] }>("GET", `/family/children/${encodeURIComponent(childId)}/exams`),
+  childExams: (childId: string) => request<{ progress: ExamProgress; attempts: AttemptSummary[]; plan?: ChildPlan | null }>("GET", `/family/children/${encodeURIComponent(childId)}/exams`),
 
   // Exams (content team)
   questions: (params: { grade_subject_id?: string; chapter_id?: string; review_status?: string } = {}) => {
@@ -662,6 +676,32 @@ export const api = {
   removeLessonFile: (id: string) => request<void>("DELETE", `/lesson-files/${encodeURIComponent(id)}`),
   lessonFileUrl: (id: string) => `${BASE}/lesson-files/${encodeURIComponent(id)}`,
   myReferrals: () => request<MyReferrals>("GET", "/referrals/me"),
+  // Moving a lesson, and a tutor who didn't come
+  moveLesson: (id: string, start_at: string, note = "") => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/move`, { start_at, note }),
+  answerMove: (id: string, requestId: string, decision: "accept" | "decline" | "withdraw") => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/move/${encodeURIComponent(requestId)}/${decision}`),
+  tutorNoShow: (id: string, note = "") => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/no-show`, { note }),
+  // Homework from tutors
+  lessonHomework: (bookingId: string) => request<TutorHomework[]>("GET", `/bookings/${encodeURIComponent(bookingId)}/homework`),
+  setLessonHomework: (bookingId: string, body: { title: string; instructions: string; due_at: string }) => request<TutorHomework>("POST", `/bookings/${encodeURIComponent(bookingId)}/homework`, body),
+  groupHomework: (groupId: string) => request<TutorHomework[]>("GET", `/tutors/me/groups/${encodeURIComponent(groupId)}/homework`),
+  setGroupHomework: (groupId: string, body: { title: string; instructions: string; due_at: string }) => request<TutorHomework>("POST", `/tutors/me/groups/${encodeURIComponent(groupId)}/homework`, body),
+  removeHomework: (id: string) => request<void>("DELETE", `/homework/${encodeURIComponent(id)}`),
+  markHomework: (id: string, submissionId: string, score: number | null, feedback: string) => request<TutorHomework>("POST", `/homework/${encodeURIComponent(id)}/submissions/${encodeURIComponent(submissionId)}/mark`, { score, feedback }),
+  myHomework: () => request<TutorHomework[]>("GET", "/homework"),
+  childHomework: (childId: string) => request<TutorHomework[]>("GET", `/family/children/${encodeURIComponent(childId)}/homework`),
+  handInHomework: (id: string, text: string, file?: File | null, removeFile = false) => {
+    const f = new FormData(); f.append("text", text); if (file) f.append("file", file); if (removeFile) f.append("remove_file", "true")
+    return request<TutorHomework>("PUT", `/homework/${encodeURIComponent(id)}/submission`, f)
+  },
+  homeworkFileUrl: (submissionId: string) => `${BASE}/homework-submissions/${encodeURIComponent(submissionId)}/file`,
+  // Earnings by month
+  earningsMonths: () => request<EarningMonths>("GET", "/payments/earnings/months"),
+  earningsStatementUrl: (year: number) => `${BASE}/payments/earnings/statement?year=${year}`,
+  // Study plan
+  studyPlan: () => request<StudyPlanView>("GET", "/study-plan"),
+  studyPlanOptions: () => request<PlanOption[]>("GET", "/study-plan/options"),
+  saveStudyPlan: (body: { exam_name: string; exam_date: string; grade_subject_ids: string[]; minutes_per_day: number; days: string; reminder_hour: number | null }) => request<StudyPlanView>("PUT", "/study-plan", body),
+  removeStudyPlan: () => request<void>("DELETE", "/study-plan"),
   lessonIcsUrl: (bookingId: string) => `${BASE}/bookings/${encodeURIComponent(bookingId)}/calendar.ics`,
   // Discount codes
   checkCode: (code: string, purpose: "lesson" | "package" | "membership") => request<{ code: string; percent: number }>("POST", "/discounts/check", { code, purpose }),

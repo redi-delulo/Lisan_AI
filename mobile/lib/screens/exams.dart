@@ -7,6 +7,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'homework_plan.dart';
 
 class ExamsScreen extends StatefulWidget {
   const ExamsScreen({super.key});
@@ -20,7 +21,10 @@ class _ExamsScreenState extends State<ExamsScreen> {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Exam practice'))),
+      appBar: AppBar(title: Text(tr('Exam practice')), actions: [
+        IconButton(key: const Key('open-study-plan'), tooltip: tr('My study plan'), icon: const Icon(Icons.event_note_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyPlanScreen()))),
+      ]),
       body: Loader<List<dynamic>>(
         key: ValueKey(_v),
         load: () async => await api.get('/exams/assessments') as List<dynamic>,

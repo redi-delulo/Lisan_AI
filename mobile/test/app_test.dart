@@ -20,6 +20,8 @@ import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/groups_messages.dart';
+import 'package:lisan_ai/screens/homework_plan.dart';
+import 'package:lisan_ai/ui.dart' show birr;
 import 'package:lisan_ai/screens/lesson_extras.dart';
 import 'package:lisan_ai/screens/tutor_more.dart';
 import 'package:lisan_ai/screens/tutor_ratings.dart';
@@ -65,12 +67,21 @@ Map<String, dynamic> lesson() {
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
     'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false, 'group_id': null, 'group_title': null, 'group_seats': 0, 'group_taken': 0, 'files': [],
+    'free_cancel_until': start.subtract(const Duration(hours: 24)).toIso8601String(), 'can_move': false, 'moves_left': 2, 'move': null, 'can_report_no_show': false,
   };
 }
 
 Map<String, dynamic> groupLesson() => {'id': 'G1', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'title': 'Fractions together', 'description': 'Bring paper.', 'subject': 'Mathematics',
       'start_at': '2027-01-10T09:00:00Z', 'end_at': '2027-01-10T10:00:00Z', 'duration_minutes': 60, 'seats': 4, 'seats_left': 2, 'price_amount': 150, 'currency': 'ETB',
       'full_price': 400, 'audience': 'adults', 'status': 'open', 'my_booking_id': null};
+
+Map<String, dynamic> homework({Map<String, dynamic>? mine, List<Map<String, dynamic>> subs = const []}) => {
+      'id': 'H1', 'title': 'Fractions page 12', 'instructions': 'Questions 1 to 5.', 'due_at': '2027-01-05T15:00:00Z', 'created_at': '2026-12-28T10:00:00Z',
+      'subject': 'Mathematics', 'tutor_name': 'Selam Ahmed', 'lesson_start': '2026-12-28T09:00:00Z', 'booking_id': 'B1', 'for_group': false, 'overdue': false,
+      'can_submit': mine?['marked_at'] == null, 'mine': mine, 'submissions': subs, 'seats': 1};
+
+Map<String, dynamic> handIn({bool marked = false}) => {'id': 'HS1', 'student_name': 'Sara', 'text': 'My answers', 'file_name': null, 'submitted_at': '2026-12-29T10:00:00Z',
+      'late': false, 'score': marked ? 85 : null, 'feedback': marked ? 'Good work' : '', 'marked_at': marked ? '2026-12-29T12:00:00Z' : null};
 
 Map<String, dynamic> thread() => {'id': 'M1', 'role': 'user', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'other_name': 'Selam Ahmed', 'child_name': null,
       'last_message': 'Do you teach algebra?', 'last_message_at': '2026-12-21T09:00:00Z', 'last_from_me': true, 'unread': 1, 'blocked': false, 'blocked_by_me': false,
@@ -341,6 +352,33 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
         case '/api/v1/referrals/me':
           return json({'code': 'K7M2Q9PX', 'link': 'https://lisan.example/signup?ref=K7M2Q9PX', 'invited': 3, 'rewarded': 1, 'reward_percent': 10,
                        'rewards': [{'code': 'THANKS-ABC234', 'percent': 10, 'ends_at': '2027-03-01T00:00:00Z', 'used': false, 'expired': false}]});
+        case '/api/v1/bookings/B1/homework':
+          return json([homework()]);
+        case '/api/v1/bookings/R1/homework':
+          return json([homework(subs: [handIn()])]);
+        case '/api/v1/homework/H1/submission':
+          return json(homework(mine: handIn()));
+        case '/api/v1/homework/H1/submissions/HS1/mark':
+          return json(homework(subs: [handIn(marked: true)]));
+        case '/api/v1/bookings/B1/move/MV1/accept':
+          return json({...lesson(), 'start_at': '2027-01-07T09:00:00Z'});
+        case '/api/v1/bookings/B1/no-show':
+          return json({...lesson(), 'status': 'cancelled', 'payment_status': 'refund_pending'});
+        case '/api/v1/payments/earnings/months':
+          return json({'currency': 'ETB', 'years': [2026], 'months': [
+            {'month': '2026-11', 'lessons': 0, 'paid_cents': 0, 'platform_fee_cents': 0, 'earned_cents': 0, 'upcoming_cents': 0, 'paid_out_cents': 0},
+            {'month': '2026-12', 'lessons': 2, 'paid_cents': 80000, 'platform_fee_cents': 20000, 'earned_cents': 60000, 'upcoming_cents': 30000, 'paid_out_cents': 0}]});
+        case '/api/v1/study-plan':
+          if (req.method == 'PUT') return json({'plan': null, 'reminder': {'on': true, 'hour': 17}});
+          return json({'plan': {'exam_name': 'Grade 8 national exam', 'exam_date': '2027-02-01', 'grade_subject_ids': ['GS1'], 'subjects': [{'grade_subject_id': 'GS1', 'grade': 8, 'subject': 'Mathematics'}],
+                                'minutes_per_day': 30, 'days': '01234', 'tasks_per_day': 2, 'created_at': '2026-12-20T09:00:00Z'},
+                       'reminder': {'on': true, 'hour': 17}, 'today': '2026-12-29', 'study_day': true, 'pending': 1, 'days_left': 34, 'no_material': false, 'practised_chapters': 3, 'chapters': 9,
+                       'tasks': [{'kind': 'practice', 'id': 'CH1', 'title': 'Whole Numbers', 'subject': 'Mathematics', 'grade': 8, 'percent': 80, 'done': true},
+                                 {'kind': 'practice', 'id': 'CH2', 'title': 'Fractions', 'subject': 'Mathematics', 'grade': 8, 'reason': 'weak', 'last_percent': 40, 'done': false}],
+                       'week': [for (final (i, d) in ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'].indexed)
+                         {'date': d, 'study_day': i < 5, 'planned': i < 5 ? 2 : 0, 'done': i == 1 ? 1 : 0}]});
+        case '/api/v1/exams/chapters/CH2/practice':
+          return json({'id': 'A1'}, 201);
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -1552,6 +1590,93 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Copied'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+
+  testWidgets('homework: the student hands it in, the tutor marks it', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: lesson(), onChanged: () {}))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fractions page 12'), findsOneWidget);
+    expect(find.byKey(const Key('set-homework')), findsNothing);  // students don't set homework
+    await tester.enterText(find.byKey(const Key('hw-answer-H1')), 'My answers');
+    await tester.ensureVisible(find.byKey(const Key('hand-in-H1')));
+    await tester.tap(find.byKey(const Key('hand-in-H1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final put = seen.lastWhere((r) => r.url.path == '/api/v1/homework/H1/submission');
+    expect(put.method, 'PUT');
+    expect(put.body, contains('My answers'));
+    expect(find.textContaining('Handed in'), findsWidgets);
+    await tester.pump(const Duration(seconds: 5));
+    // The tutor sees the hand-in and marks it.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'id': 'R1', 'role': 'tutor'}, onChanged: () {}))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1 of 1 handed in'), findsOneWidget);
+    expect(find.byKey(const Key('set-homework')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('mark-HS1')));
+    await tester.tap(find.byKey(const Key('mark-HS1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('hw-score')), '85');
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final mark = seen.lastWhere((r) => r.url.path == '/api/v1/homework/H1/submissions/HS1/mark');
+    expect(jsonDecode(mark.body)['score'], 85);
+    expect(find.textContaining('85 out of 100'), findsOneWidget);
+  });
+
+  testWidgets('moving a lesson and the tutor-did-not-come button', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    var changed = 0;
+    final b = {...lesson(), 'free_cancel_until': DateTime.now().toUtc().add(const Duration(days: 2)).toIso8601String(), 'move': {'id': 'MV1', 'start_at': '2027-01-07T09:00:00Z', 'end_at': '2027-01-07T10:00:00Z', 'note': '', 'by_me': false, 'proposed_by': 'tutor'}};
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: b, onChanged: () => changed++))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Free cancellation until'), findsOneWidget);
+    expect(find.textContaining('Asked to move this lesson to'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('accept-move')));
+    await tester.tap(find.byKey(const Key('accept-move')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.last.url.path, '/api/v1/bookings/B1/move/MV1/accept');
+    expect(changed, 1);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'can_report_no_show': true}, onChanged: () => changed++))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.text("The tutor didn't come"));
+    await tester.tap(find.text("The tutor didn't come"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, "The tutor didn't come"));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.last.url.path, '/api/v1/bookings/B1/no-show');
+    expect(changed, 2);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('study plan shows today and the week; earnings by month', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const StudyPlanScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Grade 8 national exam'), findsOneWidget);
+    expect(find.text('34 days to go · 2027-02-01'), findsOneWidget);
+    expect(find.text('Practice: Fractions'), findsOneWidget);
+    expect(find.textContaining('Needs more practice'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.any((r) => r.method == 'POST' && r.url.path == '/api/v1/exams/chapters/CH2/practice'), isTrue);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: EarningsByMonth(money: (c) => birr(c / 100)))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('2 lessons · 300 Birr more after upcoming lessons'), findsOneWidget);
+    expect(find.text('600 Birr'), findsOneWidget);
   });
 
 }

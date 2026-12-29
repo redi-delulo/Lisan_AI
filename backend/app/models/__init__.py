@@ -8,7 +8,7 @@ from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
 from app.models.marketplace import (
-    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
+    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, LessonHomework, LessonHomeworkSubmission, RescheduleRequest, StudyPlan, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
 )
 from app.models.payments import DiscountCode, Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
@@ -27,6 +27,10 @@ __all__ = [
     "LessonFile",
     "Referral",
     "ReferralCode",
+    "LessonHomework",
+    "LessonHomeworkSubmission",
+    "RescheduleRequest",
+    "StudyPlan",
     "GroupLesson",
     "MessageThread",
     "TutorMessage",

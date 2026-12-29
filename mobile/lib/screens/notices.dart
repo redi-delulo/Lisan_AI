@@ -115,6 +115,27 @@ const i18nServerTexts = [
   'New lesson file',
   '{tutor} shared a file for your {subject} lesson on {when}.',
   "{tutor} shared a file for your child's {subject} lesson on {when}.",
+  'New homework',
+  '{tutor} set homework for your {subject} lesson: “{title}”. Hand it in by {when}.',
+  "{tutor} set homework for {name}'s {subject} lesson: “{title}”. It's due {when}.",
+  'Homework handed in',
+  '{student} handed in “{title}”. Open Lessons to mark it.',
+  'Homework marked',
+  '{tutor} marked your homework “{title}”.',
+  "{tutor} marked {name}'s homework “{title}”.",
+  'Request to move a lesson',
+  '{who} asked to move the {subject} lesson to {when}. Open Lessons to accept or decline.',
+  "{who} asked to move {name}'s {subject} lesson to {when}. Open Family to accept or decline.",
+  'Lesson moved',
+  'The {subject} lesson is now on {when}.',
+  "{name}'s {subject} lesson is now on {when}.",
+  'Lesson time not changed',
+  'The request to move the {subject} lesson to {when} was declined. The lesson keeps its time.',
+  "The request to move {name}'s {subject} lesson to {when} was declined. The lesson keeps its time.",
+  'A lesson was marked as missed',
+  "{student} said you didn't come to the {subject} lesson on {when}. The money goes back to the student. If this is wrong, contact support.",
+  'Your study plan for today',
+  '{n} practice tasks are waiting. {days} days until {exam}.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.
@@ -135,6 +156,7 @@ IconData _icon(String kind) => switch (kind) {
       'account' => Icons.verified_user_outlined,
       'reminder' => Icons.local_fire_department,
       'message' => Icons.chat_bubble_outline,
+      'homework' => Icons.assignment_turned_in_outlined,
       _ => Icons.notifications_none,
     };
 

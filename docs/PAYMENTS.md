@@ -32,6 +32,10 @@ Edge cases handled: wrong amount → failed; payment arriving after the lesson w
 
 **Discount codes** (`discount_codes`, Finance → Discount codes, `finance:manage` to add or switch off): a percentage off one payment, once per person, with an optional total number of uses and last day. `payments.amount_cents` is what was paid and `payments.discount_cents` what the code took off. For lessons and packages Lisan pays the discount from its share: `tutor_amount_cents` is still 75% of the full price, and `platform_fee_cents` = paid − tutor share, so lesson codes are limited to 25%. Membership codes can go up to 90%. Refunds return what was paid. A use counts once a payment is made, so a few people paying at the same moment can pass the use limit by a little. The finance summary shows `discounts_given_cents`.
 
+**Earnings by month and statements:** `GET /payments/earnings/months` gives the last 12 months in the tutor's time zone (lessons taught or cancelled late, paid, Lisan fee, the tutor's share, upcoming, payouts sent). `GET /payments/earnings/statement?year=` downloads a CSV of every such lesson and payout that year (cells that start with = + - @ are quoted so a spreadsheet never runs them).
+
+**Missed lessons:** when a student says the tutor didn't come (TEACHER_MARKETPLACE.md), the lesson payment is marked `refund_pending` for a full refund, like a cancellation by the tutor.
+
 **Invite rewards** (`referral_codes`, `referrals`): adults get an invite code (`GET /referrals/me`); a friend who signs up with `?ref=` is linked. When the friend's first paid lesson (or package lesson, or a lesson they paid for their child) is marked done, both get a personal `DiscountCode` (`owner_user_id` set, `THANKS-…`, 10%, lessons, one use, 90 days). Personal codes work only for their owner and are not listed on Finance → Discount codes; their uses show on payments. At most 20 rewards a year per inviter.
 
 Refunds are marked `refund_pending`. Finance sends them from the **Chapa dashboard**, then records the reference in **Finance → Refunds to send**; the payer is emailed.

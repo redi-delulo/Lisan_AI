@@ -11,6 +11,7 @@ import { money } from "@/components/screens/tutors"
 import { CalendarLink } from "@/components/screens/calendar-link"
 import { PayWithCode } from "@/components/screens/discount"
 import { LessonFiles } from "@/components/screens/lesson-extras"
+import { HomeworkToDo, LessonHomework, LessonTimeTools } from "@/components/screens/homework"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -169,6 +170,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
       )}
       <LessonReportCard b={b} />
       <LessonFiles initial={b.files ?? []} upload={b.role === "tutor" && !b.group_id && ["accepted", "completed"].includes(b.status) && ["paid", "not_required"].includes(b.payment_status) ? (f) => api.shareLessonFile(b.id, f) : undefined} />
+      <LessonHomework b={b} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}
@@ -278,6 +280,7 @@ export function BookingsScreen() {
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       {payMsg && (payMsg.ok ? <SuccessState message={payMsg.text} /> : <ErrorState message={payMsg.text} />)}
+      {tab === "student" && <HomeworkToDo />}
       {tab === "student" && <Packages reload={pkgReload} />}
       {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">{t("Find Tutors")}</Link> : undefined} /></Card>}
       {shown.map((b) => (
@@ -298,6 +301,7 @@ function StudentActions({ b, act }: { b: Booking; act: Act }) {
   const future = new Date(b.start_at).getTime() > Date.now()
   return (
     <div className="space-y-2">
+      <LessonTimeTools b={b} act={act} />
       {["pending_guardian", "requested", "accepted"].includes(b.status) && future && (
         <button type="button" onClick={() => { const r = window.prompt(t("Cancel this lesson? You can add a short reason (optional).")); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel")}</button>
       )}
@@ -359,6 +363,7 @@ function TutorActions({ b, act }: { b: Booking; act: Act }) {
         </form>
       )}
       {b.status === "accepted" && ended && <button type="button" onClick={() => void act(() => api.completeBooking(b.id), "Marked as completed.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Mark as completed")}</button>}
+      <div className="w-full"><LessonTimeTools b={b} act={act} /></div>
     </div>
   )
 }

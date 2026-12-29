@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_call.dart';
+import 'homework_plan.dart';
 import 'lesson_extras.dart';
 
 /// Group lessons, messages with tutors, the calendar link and discount codes (rc47).
@@ -206,6 +207,7 @@ class MyGroupsView extends StatelessWidget {
                   future: api.get('/tutors/me/groups/${g['id']}/files'),
                   builder: (context, snap) => snap.data is List ? LessonFilesList(files: snap.data as List, uploadPath: '/tutors/me/groups/${g['id']}/files') : const SizedBox.shrink(),
                 ),
+              if (g['status'] != 'cancelled') GroupHomeworkList(key: ValueKey('ghw-${g['id']}'), groupId: g['id'] as String),
               if (g['room_booking_id'] != null && g['status'] == 'open')
                 FutureBuilder<dynamic>(
                   future: api.get('/bookings/${g['room_booking_id']}'),

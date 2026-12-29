@@ -15,6 +15,7 @@ import { useI18n, useT } from "@/components/i18n-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { DeleteAccountDialog } from "@/components/delete-account"
 import { BookingSummary, ReviewForm } from "@/components/screens/bookings"
+import { ChildHomework, LessonTimeTools } from "@/components/screens/homework"
 import { ProgressView } from "@/components/screens/exams"
 import { AchievementsView } from "@/components/achievements"
 import { PhotoPicker } from "@/components/screens/account"
@@ -356,6 +357,7 @@ function ChildLessons({ child }: { child: Child }) {
     <div className="space-y-3">
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
+      <ChildHomework childId={child.id} />
       {list.length === 0 && <Card><EmptyState title={t("No tutor lessons")} text={`When ${child.full_name} requests a lesson with a tutor, you approve it here first (you can change this in Controls).`} /></Card>}
       {list.map((b) => (
         <BookingSummary key={b.id} b={b}>
@@ -372,6 +374,7 @@ function ChildLessons({ child }: { child: Child }) {
               <button type="button" onClick={() => void decide(b, "decline")} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Decline")}</button>
             </div>
           )}
+          <LessonTimeTools b={b} act={act} />
           {b.can_review && <ReviewForm b={b} act={act} send={(rating, comment) => api.reviewChildLesson(b.id, rating, comment)} />}
           {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">{t("Your rating:")} {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
         </BookingSummary>
@@ -381,12 +384,24 @@ function ChildLessons({ child }: { child: Child }) {
 }
 
 function ChildExams({ child }: { child: Child }) {
+  const t = useT()
+  const { locale } = useI18n()
   const [data, setData] = useState<Awaited<ReturnType<typeof api.childExams>> | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { api.childExams(child.id).then(setData).catch((e) => setError(errorText(e))) }, [child.id])
   if (error) return <ErrorState message={error} />
   if (!data) return <LoadingState />
-  return <ProgressView progress={data.progress} attempts={data.attempts} />
+  return (
+    <div className="space-y-4">
+      {data.plan && (
+        <Card className="space-y-1" data-testid="child-plan">
+          <h2 className="text-lg font-black text-[var(--navy)]">{t("Study plan: {exam}", { exam: data.plan.exam_name })}</h2>
+          <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("{n} days until the exam ({date}). This week: {done} of {planned} practice tasks done.", { n: data.plan.days_left, date: new Date(data.plan.exam_date + "T00:00:00").toLocaleDateString(locale), done: data.plan.done, planned: data.plan.planned })}</p>
+        </Card>
+      )}
+      <ProgressView progress={data.progress} attempts={data.attempts} />
+    </div>
+  )
 }
 
 function ActivityPanel({ child }: { child: Child }) {

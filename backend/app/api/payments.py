@@ -12,7 +12,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -320,6 +320,115 @@ def my_earnings(ctx: AuthContext = Depends(require_permission("tutor:teach")), d
                        min_payout_cents=get_settings().min_payout_birr * 100,
                        account=PayoutAccountOut(method=acc.method, bank_name=acc.bank_name, account_name=acc.account_name, account_last4=acc.account_last4) if acc else None,
                        lines=lines, payouts=[_payout_out(db, p) for p in payouts])
+
+
+def _earning_lines(db: Session, t: TutorProfile) -> list[EarningLine]:
+    """Every paid lesson of the tutor (direct payments and package lessons), newest first."""
+    from app.payments.service import package_lesson_share
+
+    fee_pct = get_settings().platform_fee_percent
+    lines = [EarningLine(booking_id=b.id, subject=b.subject, start_at=as_utc(b.start_at), booking_status=b.status, amount_cents=p.amount_cents,
+                         platform_fee_cents=p.platform_fee_cents, tutor_amount_cents=p.tutor_amount_cents)
+             for p, b in db.execute(select(Payment, Booking).join(Booking, Booking.id == Payment.booking_id)
+                                    .where(Booking.tutor_profile_id == t.id, Payment.status == "paid"))]
+    shares = package_lesson_share(db, t.id)
+    for b in db.scalars(select(Booking).where(Booking.id.in_(list(shares)))) if shares else []:
+        share = shares[b.id][1]
+        fee = share * fee_pct // (100 - fee_pct)
+        lines.append(EarningLine(booking_id=b.id, subject=b.subject, start_at=as_utc(b.start_at), booking_status=b.status, amount_cents=share + fee,
+                                 platform_fee_cents=fee, tutor_amount_cents=share))
+    lines.sort(key=lambda x: x.start_at, reverse=True)
+    return lines
+
+
+class MonthOut(BaseModel):
+    month: str               # YYYY-MM, in the tutor's time zone
+    lessons: int             # lessons taught (and late cancellations) that month
+    paid_cents: int          # what students paid for them
+    platform_fee_cents: int
+    earned_cents: int        # the tutor's share
+    upcoming_cents: int      # paid lessons later that month that haven't happened yet
+    paid_out_cents: int      # payouts sent that month
+
+
+class MonthsOut(BaseModel):
+    currency: str
+    months: list[MonthOut]   # the last 12 months, oldest first (months with nothing are included, as zeros)
+    years: list[int]         # years with lessons, for the statement
+
+
+def _months(db: Session, t: TutorProfile) -> MonthsOut:
+    from app.marketplace.service import zone
+
+    tz = zone(t.time_zone)
+    now = utcnow().astimezone(tz)
+    keys = []
+    y, m = now.year, now.month
+    for _ in range(12):
+        keys.append(f"{y:04d}-{m:02d}")
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    keys.reverse()
+    rows = {k: MonthOut(month=k, lessons=0, paid_cents=0, platform_fee_cents=0, earned_cents=0, upcoming_cents=0, paid_out_cents=0) for k in keys}
+    years: set[int] = set()
+    for line in _earning_lines(db, t):
+        local = line.start_at.astimezone(tz)
+        years.add(local.year)
+        r = rows.get(local.strftime("%Y-%m"))
+        if r is None:
+            continue
+        if line.booking_status in ("completed", "cancelled"):
+            r.lessons += 1
+            r.paid_cents += line.amount_cents
+            r.platform_fee_cents += line.platform_fee_cents
+            r.earned_cents += line.tutor_amount_cents
+        elif line.booking_status == "accepted":
+            r.upcoming_cents += line.tutor_amount_cents
+    for p in db.scalars(select(Payout).where(Payout.tutor_profile_id == t.id, Payout.status == "paid")):
+        r = rows.get(as_utc(p.processed_at or p.created_at).astimezone(tz).strftime("%Y-%m"))
+        if r is not None:
+            r.paid_out_cents += p.amount_cents
+    return MonthsOut(currency=t.currency, months=list(rows.values()), years=sorted(years, reverse=True))
+
+
+@router.get("/payments/earnings/months", response_model=MonthsOut)
+def my_months(ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> MonthsOut:
+    return _months(db, _tutor(db, ctx.user.id))
+
+
+def _csv_cell(v: object) -> str:
+    text = str(v)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):  # never let a spreadsheet run a cell as a formula
+        text = "'" + text
+    return '"' + text.replace('"', '""') + '"' if any(c in text for c in ',"\n') else text
+
+
+@router.get("/payments/earnings/statement")
+def statement(year: int = Query(ge=2020, le=2100), ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> Response:
+    """A CSV statement of one year: each paid lesson that was taught or cancelled late, and each payout sent."""
+    from app.marketplace.service import zone
+
+    t = _tutor(db, ctx.user.id)
+    tz = zone(t.time_zone)
+    rows = [["Date", "Type", "Subject", "Status", "Paid (Birr)", "Lisan fee (Birr)", "Your share (Birr)"]]
+    totals = [0, 0, 0]
+    money = lambda c: f"{c / 100:.2f}"  # noqa: E731
+    for line in reversed(_earning_lines(db, t)):
+        local = line.start_at.astimezone(tz)
+        if local.year != year or line.booking_status not in ("completed", "cancelled"):
+            continue
+        rows.append([local.strftime("%Y-%m-%d %H:%M"), "Lesson", line.subject, "Taught" if line.booking_status == "completed" else "Cancelled late",
+                     money(line.amount_cents), money(line.platform_fee_cents), money(line.tutor_amount_cents)])
+        totals = [totals[0] + line.amount_cents, totals[1] + line.platform_fee_cents, totals[2] + line.tutor_amount_cents]
+    rows.append(["", "Total", "", "", money(totals[0]), money(totals[1]), money(totals[2])])
+    rows.append([])
+    rows.append(["Date", "Type", "Reference", "", "", "", "Amount (Birr)"])
+    for p in db.scalars(select(Payout).where(Payout.tutor_profile_id == t.id, Payout.status == "paid").order_by(Payout.processed_at)):
+        local = as_utc(p.processed_at or p.created_at).astimezone(tz)
+        if local.year == year:
+            rows.append([local.strftime("%Y-%m-%d"), "Payout", p.reference or "", "", "", "", money(p.amount_cents)])
+    body = "\ufeff" + "\r\n".join(",".join(_csv_cell(c) for c in r) for r in rows) + "\r\n"
+    return Response(content=body.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="lisan-earnings-{year}.csv"', "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.put("/payments/payout-account", response_model=PayoutAccountOut)

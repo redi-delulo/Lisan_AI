@@ -9,6 +9,7 @@ import 'lesson_call.dart';
 import 'lesson_rating.dart';
 import 'tutor_more.dart';
 import 'groups_messages.dart';
+import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'lesson_report.dart';
 import 'report.dart';
@@ -387,6 +388,8 @@ class BookingCard extends StatelessWidget {
       LessonFilesList(files: (b['files'] as List?) ?? const [], uploadPath: b['role'] == 'tutor' && b['group_id'] == null && ['accepted', 'completed'].contains(b['status'])
           && ['paid', 'not_required'].contains(b['payment_status']) ? '/bookings/${b['id']}/files' : null),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
+      LessonHomeworkList(key: ValueKey('hw-${b['id']}'), b: b),
+      LessonTimeTools(b: b, onChanged: onChanged),
       LessonRating(b: b, onChanged: onChanged),
       if (b['role'] == 'student' && b['status'] == 'completed')
         Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(

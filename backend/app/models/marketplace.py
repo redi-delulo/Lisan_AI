@@ -201,6 +201,68 @@ class Referral(IdMixin, Base):
     rewarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LessonHomework(IdMixin, Base):
+    """Homework a tutor sets after a lesson, for one lesson or a whole group lesson."""
+
+    __tablename__ = "lesson_homework"
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
+    group_id: Mapped[str | None] = mapped_column(ForeignKey("group_lessons.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    instructions: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class LessonHomeworkSubmission(IdMixin, Base):
+    """A student's answer to homework: some text and, if they like, one file. The tutor marks it once."""
+
+    __tablename__ = "lesson_homework_submissions"
+    __table_args__ = (UniqueConstraint("homework_id", "student_user_id", name="uq_lesson_homework_submissions_student"),)
+
+    homework_id: Mapped[str] = mapped_column(ForeignKey("lesson_homework.id", ondelete="CASCADE"), index=True, nullable=False)
+    student_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    file_id: Mapped[str | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    score: Mapped[int | None] = mapped_column(Integer)  # 0–100, optional
+    feedback: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RescheduleRequest(IdMixin, Base):
+    """A request to move a confirmed lesson to another time. The other side accepts or declines."""
+
+    __tablename__ = "reschedule_requests"
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True, nullable=False)
+    proposed_by: Mapped[str] = mapped_column(String(16), nullable=False)  # student | tutor
+    by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)  # pending | accepted | declined | withdrawn | expired
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StudyPlan(IdMixin, Base):
+    """A student's own study plan towards an exam date: which subjects, how long a day and on which days.
+    The tasks are worked out each day from real practice results; nothing is stored about them."""
+
+    __tablename__ = "study_plans"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    exam_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    exam_date: Mapped[date] = mapped_column(Date, nullable=False)
+    grade_subject_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    minutes_per_day: Mapped[int] = mapped_column(Integer, nullable=False)
+    days: Mapped[str] = mapped_column(String(7), nullable=False)  # weekdays to study, Monday = "0" … Sunday = "6"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class TutorDocument(IdMixin, Base):
     __tablename__ = "tutor_documents"
 
@@ -257,6 +319,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     package_id: Mapped[str | None] = mapped_column(ForeignKey("lesson_packages.id", ondelete="SET NULL"), index=True)
     # A seat in a group lesson.
     group_id: Mapped[str | None] = mapped_column(ForeignKey("group_lessons.id", ondelete="SET NULL"), index=True)
+    # How many times the lesson was moved to another time (at most 2).
+    reschedule_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 
 class LessonReport(IdMixin, Base):

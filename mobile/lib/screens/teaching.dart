@@ -8,6 +8,7 @@ import 'lesson_report.dart';
 import 'tutor_more.dart';
 import 'tutor_ratings.dart';
 import 'groups_messages.dart';
+import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'tutors.dart';
 
@@ -275,6 +276,8 @@ class _EarningsViewState extends State<EarningsView> {
               Muted(requested > 0 ? tr('You have a payout request waiting.')
                   : tr('Smallest payout: {amount}. Money becomes available after a lesson is marked completed.', {'amount': _money(minC)}), size: 12),
             ],
+            const SizedBox(height: 16),
+            EarningsByMonth(money: _money),
             const SizedBox(height: 16),
             H(tr('Paid lessons'), size: 16),
             const SizedBox(height: 6),

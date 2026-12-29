@@ -29,6 +29,7 @@ const LOAD = {
   competitions: () => import("@/components/screens/competitions"),
   content: () => import("@/components/screens/content"),
   earnings: () => import("@/components/screens/earnings"),
+  study_plan: () => import("@/components/screens/study-plan"),
   exams: () => import("@/components/screens/exams"),
   family: () => import("@/components/screens/family"),
   finance: () => import("@/components/screens/finance"),
@@ -74,6 +75,7 @@ const LessonScreen = dynamic(() => LOAD.lesson().then((m) => m.LessonScreen), { 
 const MessagesScreen = dynamic(() => LOAD.messages().then((m) => m.MessagesScreen), { loading: () => <LoadingState /> })
 const BookingsScreen = dynamic(() => LOAD.bookings().then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
 const EarningsScreen = dynamic(() => LOAD.earnings().then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
+const StudyPlanScreen = dynamic(() => LOAD.study_plan().then((m) => m.StudyPlanScreen), { loading: () => <LoadingState /> })
 const FinanceScreen = dynamic(() => LOAD.finance().then((m) => m.FinanceScreen), { loading: () => <LoadingState /> })
 const TeachScreen = dynamic(() => LOAD.teach().then((m) => m.TeachScreen), { loading: () => <LoadingState /> })
 const TutorVerificationScreen = dynamic(() => LOAD.tutor_verification().then((m) => m.TutorVerificationScreen), { loading: () => <LoadingState /> })
@@ -96,6 +98,7 @@ const SCREENS: Record<string, ScreenDef> = {
   "tutor-verification": { nav: "none", auth: true, load: LOAD.tutor_verification, render: () => <TutorVerificationScreen /> },
   earnings: { nav: "tutors", auth: true, load: LOAD.earnings, render: () => <EarningsScreen /> },
   progress: { nav: "none", auth: true, load: LOAD.progress, render: () => <ProgressScreen /> },
+  "study-plan": { nav: "school", auth: true, load: LOAD.study_plan, render: () => <StudyPlanScreen /> },
   notices: { nav: "none", auth: true, load: LOAD.notices, render: () => <NoticesScreen /> },
   classes: { nav: "none", auth: true, load: LOAD.classes, render: () => <ClassesScreen /> },
   competitions: { nav: "learn", auth: true, load: LOAD.competitions, render: () => <CompetitionsScreen /> },

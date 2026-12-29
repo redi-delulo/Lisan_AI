@@ -27,7 +27,7 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageReco
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
-from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
 from app.models.payments import Payment, Payout, PayoutAccount
@@ -107,6 +107,11 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "invite_code": db.scalar(select(ReferralCode.code).where(ReferralCode.user_id == user.id)),
         "friends_invited": len(db.scalars(select(Referral.id).where(Referral.referrer_user_id == user.id)).all()),
         "invited_by_a_friend": db.scalar(select(Referral.id).where(Referral.referred_user_id == user.id)) is not None,
+        "study_plan": next(({"exam_name": p.exam_name, "exam_date": p.exam_date.isoformat(), "minutes_per_day": p.minutes_per_day, "days": p.days}
+                            for p in db.scalars(select(StudyPlan).where(StudyPlan.user_id == user.id))), None),
+        "homework_handed_in": [{"homework": h.title, "text": hs.text, "submitted_at": _iso(hs.submitted_at), "score": hs.score, "feedback": hs.feedback}
+                               for hs, h in db.execute(select(LessonHomeworkSubmission, LessonHomework).join(LessonHomework, LessonHomework.id == LessonHomeworkSubmission.homework_id)
+                                                       .where(LessonHomeworkSubmission.student_user_id == user.id))],
         "children": [{"child_user_id": link.child_user_id, "status": link.status}
                      for link in db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id))],
     }
@@ -152,6 +157,16 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(UserBadge).where(UserBadge.user_id == user.id))
     db.execute(delete(CalendarFeed).where(CalendarFeed.user_id == user.id))
     db.execute(delete(ReferralCode).where(ReferralCode.user_id == user.id))
+    db.execute(delete(StudyPlan).where(StudyPlan.user_id == user.id))
+    for hs in db.scalars(select(LessonHomeworkSubmission).where(LessonHomeworkSubmission.student_user_id == user.id)).all():
+        f = db.get(StoredFile, hs.file_id) if hs.file_id else None
+        db.delete(hs)
+        if f is not None:
+            try:
+                storage.delete(f.storage_key)
+            except OSError:
+                pass
+            db.delete(f)
     # Messages with tutors: the person's own conversations (and those about their children) go.
     th_ids = list(db.scalars(select(MessageThread.id).where(or_(MessageThread.user_id == user.id, MessageThread.child_user_id == user.id))))
     if th_ids:

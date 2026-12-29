@@ -481,10 +481,15 @@ class BookingOut(BaseModel):
     call_opens_at: datetime
     call_closes_at: datetime
     joined: dict[str, bool]        # who has come to the video room: {"tutor": ..., "student": ...}
+    free_cancel_until: datetime | None  # the student can cancel for a full refund until then (paid or unpaid open lessons)
+    can_move: bool                 # this person can ask to move the lesson to another time now
+    moves_left: int
+    move: dict | None              # an open request to move the lesson: {id, start_at, end_at, note, by_me, proposed_by}
+    can_report_no_show: bool       # the student or parent can say the tutor didn't come
 
 
 def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
-    from app.api import lesson_files
+    from app.api import lesson_files, lesson_moves
 
     t = db.get(TutorProfile, b.tutor_profile_id)
     tu = db.get(User, t.user_id) if t else None
@@ -529,6 +534,10 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         and on_time_off(days_off(db, t.id), zone(t.time_zone), as_utc(b.start_at), as_utc(b.end_at)),
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
         report=_report_out(rep), can_report=role == "tutor" and _can_report(b),
+        free_cancel_until=lesson_moves.free_cancel_until(b) if b.status in ("pending_guardian", "requested", "accepted") else None,
+        can_move=lesson_moves.can_move(b) and lesson_moves.pending(db, b) is None, moves_left=max(0, lesson_moves.MAX_MOVES - b.reschedule_count),
+        move=lesson_moves.move_info(db, b, role) if b.status == "accepted" else None,
+        can_report_no_show=role != "tutor" and lesson_moves.can_report_no_show(db, b),
     )
 
 

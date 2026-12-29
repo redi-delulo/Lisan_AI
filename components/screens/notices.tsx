@@ -3,7 +3,7 @@
 /** Notices: lesson updates, payments, account changes and study reminders, newest first. */
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { Bell, BookOpen, CreditCard, Flame, MessageCircle, ShieldCheck } from "lucide-react"
+import { Bell, BookOpen, ClipboardCheck, CreditCard, Flame, MessageCircle, ShieldCheck } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { useI18n, useT } from "@/components/i18n-provider"
@@ -37,6 +37,27 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("New homework"), t("{teacher} set “{title}” in {class_name}. Please finish it by {when}."), t("{teacher} set “{title}” in {class_name}."),
   t("Thank you for your Siltigna"), t("A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
   t("About your Siltigna suggestion"), t("A reviewer did not use your Siltigna “{siltigna}” this time."),
+  t("New homework"),
+  t("{tutor} set homework for your {subject} lesson: “{title}”. Hand it in by {when}."),
+  t("{tutor} set homework for {name}'s {subject} lesson: “{title}”. It's due {when}."),
+  t("Homework handed in"),
+  t("{student} handed in “{title}”. Open Lessons to mark it."),
+  t("Homework marked"),
+  t("{tutor} marked your homework “{title}”."),
+  t("{tutor} marked {name}'s homework “{title}”."),
+  t("Request to move a lesson"),
+  t("{who} asked to move the {subject} lesson to {when}. Open Lessons to accept or decline."),
+  t("{who} asked to move {name}'s {subject} lesson to {when}. Open Family to accept or decline."),
+  t("Lesson moved"),
+  t("The {subject} lesson is now on {when}."),
+  t("{name}'s {subject} lesson is now on {when}."),
+  t("Lesson time not changed"),
+  t("The request to move the {subject} lesson to {when} was declined. The lesson keeps its time."),
+  t("The request to move {name}'s {subject} lesson to {when} was declined. The lesson keeps its time."),
+  t("A lesson was marked as missed"),
+  t("{student} said you didn't come to the {subject} lesson on {when}. The money goes back to the student. If this is wrong, contact support."),
+  t("Your study plan for today"),
+  t("{n} practice tasks are waiting. {days} days until {exam}."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
   t("A thank-you gift"),
   t("Thanks for your first lesson! Your code {code} takes {n}% off a lesson or package until {date}."),
@@ -76,7 +97,7 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Your request for {n} weekly {subject} lessons, starting {when}, was declined by the tutor."),
 ]
 
-const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame, message: MessageCircle } as const
+const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame, message: MessageCircle, homework: ClipboardCheck } as const
 
 /** Fill a translated notice text: lesson times in the reader's own time zone and language. */
 export function useNoticeText() {

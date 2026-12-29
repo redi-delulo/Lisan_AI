@@ -300,6 +300,15 @@ def child_bookings(child_id: str, ctx: AuthContext = Depends(_parent), db: Sessi
     return [b.model_dump(mode="json") for b in guardian_bookings(db, ctx.user.id, child_id)]
 
 
+@router.get("/children/{child_id}/homework")
+def child_homework(child_id: str, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> list:
+    """A linked child's homework from tutors: what was set, the hand-in and the mark."""
+    from app.api.homework import child_homework as homework_of
+
+    family.active_link(db, ctx.user.id, child_id)
+    return [h.model_dump(mode="json") for h in homework_of(db, child_id)]
+
+
 class ChildReviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rating: int = Field(ge=1, le=5)
@@ -318,8 +327,11 @@ def child_exams(child_id: str, ctx: AuthContext = Depends(_parent), db: Session 
     """A linked child's real exam and practice results (no answers, just scores)."""
     from app.api.exams import attempt_summaries, progress_for
 
+    from app.api.study_plan import child_plan
+
     family.active_link(db, ctx.user.id, child_id)
-    out = {"progress": progress_for(db, child_id).model_dump(), "attempts": [a.model_dump(mode="json") for a in attempt_summaries(db, child_id, 30)]}
+    out = {"progress": progress_for(db, child_id).model_dump(), "attempts": [a.model_dump(mode="json") for a in attempt_summaries(db, child_id, 30)],
+           "plan": child_plan(db, child_id)}
     db.commit()
     return out
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc49 — Homework from tutors, moving lessons, earnings by month, study plans (2026-12-29)
+
+- **Homework from tutors:** tutors set homework on a lesson or a group (title, what to do, due date). Students hand in text and a file or a photo, and can change it until it's marked; tutors mark it with a score and a comment. Parents see homework and marks in Family. "Homework to hand in" sits at the top of Lessons. Website and app.
+- **Moving lessons and missed lessons:** each lesson shows its free cancellation time. Students (or parents) and tutors can ask to move a confirmed lesson to another time until then, twice at most; the other side accepts or keeps the old time. If a tutor never joins a video lesson, the student can say so after 15 minutes and gets a full refund. Website and app.
+- **Earnings by month:** the Earnings page shows the last 12 months as a chart and a table, and downloads a yearly CSV statement. The app shows the months list.
+- **Study plan:** students set an exam date, subjects, time a day and study days. Each day's practice tasks come from their own results (weak chapters first, then new, then reviews; a mock exam each week near the exam). The daily reminder counts the tasks left. Parents see the plan in Family. Website (Exams → My study plan) and app.
+- Migration 0037. Help Center: 4 new questions in 3 languages. Privacy policy and terms updated.
+- Tests: backend 10 new; app 59/59; browser test `homework_plan.py`.
+
 ## 1.0.0-rc48 — Tutor tools in the app, invite rewards, lesson files, extra free times (2026-12-29)
 
 - **App for tutors:** make group lessons in the app (Teaching → Group lessons → New group lesson), share a photo of a worksheet on a lesson or group, extra free times next to time off, and an unread count on the Messages icon (Find Tutors, My lessons, Teaching).

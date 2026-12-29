@@ -4,7 +4,8 @@
     python -m app.reports.reminders --dry-run  # print, send nothing
 
 A learner who turned the reminder on gets one notice at their chosen hour (their own time zone) on days they
-have not learned yet, and an email too if they asked for it. Safe to run more than once an hour: at most one
+have not learned yet, and an email too if they asked for it. With a study plan, the reminder is about the
+plan's tasks still to do that day. Safe to run more than once an hour: at most one
 reminder per person per day. Learners turn it on or off on their Profile page.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from app.models.notice import Notice
 from app.models.user import Profile, User
 from app.reports.achievements import _zone, achievements
 from app.services.notices import notify
+from app.services.study_plan import pending_today
 
 
 def run(db: Session, now: datetime | None = None, dry_run: bool = False) -> int:
@@ -41,11 +43,20 @@ def run(db: Session, now: datetime | None = None, dry_run: bool = False) -> int:
                                                     Notice.created_at >= day_start).limit(1))
         if already:
             continue
+        email = p.study_reminder_email and user.email_verified_at is not None
+        # With a study plan: remind about today's plan tasks, even after some learning, while any are left.
+        left, plan, days = pending_today(db, user.id, now)
+        if plan is not None and left > 0:
+            if dry_run:
+                print(f"--- {user.id}: plan, {left} task(s) left, email {email}")
+            else:
+                notify(db, user, "reminder.plan", email=email, n=str(left), days=str(days), exam=plan.exam_name)
+            sent += 1
+            continue
         a = achievements(db, user.id)
         db.commit()  # badges seen for the first time are recorded
         if a.active_today:
             continue
-        email = p.study_reminder_email and user.email_verified_at is not None
         if dry_run:
             print(f"--- {user.id}: streak {a.current_streak}, email {email}")
         elif a.current_streak > 0:

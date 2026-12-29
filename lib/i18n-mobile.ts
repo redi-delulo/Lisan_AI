@@ -194,6 +194,11 @@ export const amM: Record<string, string> = {
   "File not found.": "ፋይሉ አልተገኘም።",
   "Saved on your phone. If it doesn't open, use the Lisan website to open it.": "በስልክዎ ላይ ተቀምጧል። ካልተከፈተ በሊሳን ድረ-ገጽ ይክፈቱት።",
   "Add a title and choose a day and time.": "ርዕስ ያክሉና ቀንና ሰዓት ይምረጡ።",
+  "File: {name}": "ፋይል፦ {name}",
+  "Add a photo": "ፎቶ ያክሉ",
+  "Photo added": "ፎቶ ታክሏል",
+  "Download a yearly statement (CSV) on the website, under Earnings.": "የዓመት መግለጫ (CSV) በድረ-ገጹ ላይ በ«ገቢ» ስር ያውርዱ።",
+  "Handed in.": "ተሰጥቷል።",
 }
 
 export const arM: Record<string, string> = {
@@ -386,4 +391,9 @@ export const arM: Record<string, string> = {
   "File not found.": "لم يتم العثور على الملف.",
   "Saved on your phone. If it doesn't open, use the Lisan website to open it.": "تم الحفظ على هاتفك. إن لم يُفتح، استخدم موقع لسان لفتحه.",
   "Add a title and choose a day and time.": "أضف عنوانًا واختر اليوم والوقت.",
+  "File: {name}": "الملف: {name}",
+  "Add a photo": "أضف صورة",
+  "Photo added": "تمت إضافة الصورة",
+  "Download a yearly statement (CSV) on the website, under Earnings.": "نزّل كشفًا سنويًا (CSV) من الموقع، ضمن الأرباح.",
+  "Handed in.": "تم التسليم.",
 }

@@ -38,3 +38,14 @@ Published exams can't be edited; archive and create a new one.
 ## Not included yet
 
 Essay questions and teacher marking; question images and maths formulas; past national exam (ESSLCE) papers — these need a licence first; class/teacher dashboards; re-linking questions when a new textbook version replaces chapter IDs.
+
+## Study plan
+
+`GET|PUT|DELETE /study-plan` and `GET /study-plan/options` (permission `exams:take`). A student sets an exam name and date (up to a year ahead), 1–6 grade subjects that have checked practice questions, minutes a day (steps of 15) and study days; `reminder_hour` turns on the daily study reminder. Nothing about tasks is stored: each day `app/services/study_plan.py` works them out from published chapters with approved questions and the student's closed attempts:
+
+- a chapter's level is the average of its last two practice scores; it comes back after 2 days below 60 %, 5 days below 80 % and 10 days otherwise;
+- order: weak chapters that are due, then chapters not practised yet (book order), then other due chapters, with subjects taking turns;
+- one practice set (5 questions) per 15 minutes; in the last 6 weeks, a published mock exam on the last study day of each week takes the place of two sets;
+- done = a practice set or mock exam finished that day in the student's time zone.
+
+The daily reminder (`app/reports/reminders.py`) says how many plan tasks are left that day. Parents see the plan and the week's numbers in `GET /family/children/{id}/exams` (`plan`).
