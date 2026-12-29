@@ -4,11 +4,11 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Repeat, Video } from "lucide-react"
+import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Package, Repeat, Video } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { money } from "@/components/screens/tutors"
-import { api, HowItWent, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
+import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 
@@ -28,7 +28,7 @@ const STATUS: Record<Booking["status"], [string, string]> = {
 
 const PAY: Record<Booking["payment_status"], string> = {
   not_required: "", awaiting_payment: "Payment needed to confirm", paid: "Paid", refund_pending: "Full refund on its way",
-  refunded: "Refunded", not_refunded: "Cancelled late — not refunded",
+  refunded: "Refunded", not_refunded: "Cancelled late — not refunded", returned: "Back in your package",
 }
 
 /** Sends the payer to the secure Chapa checkout page. */
@@ -171,6 +171,8 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         </div>
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{t(label)}</span>
       </div>
+      {b.package_id && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Package className="h-3.5 w-3.5" /> {t("From a lesson package")}</p>}
+      {b.on_time_off && <p className="text-sm font-black text-[var(--orange-text)]">{t("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach.")}</p>}
       {b.series_size > 1 && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Repeat className="h-3.5 w-3.5" /> {t("Weekly lesson {i} of {n}", { i: b.series_index, n: b.series_size })}</p>}
       {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
       {b.status_reason && <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.status_reason}</p>}
@@ -186,11 +188,55 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
   )
 }
 
+function Packages({ reload }: { reload: number }) {
+  const t = useT()
+  const [list, setList] = useState<LessonPackage[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const load = useCallback(() => { api.packages().then((l) => setList(l.filter((p) => p.status !== "refunded" || p.used > 0))).catch((e) => setError(errorText(e))) }, [])
+  useEffect(load, [load, reload])
+  async function act(fn: () => Promise<unknown>, done?: string) {
+    setError(null)
+    setMsg(null)
+    try { await fn(); if (done) setMsg(done); load() } catch (e) { setError(errorText(e)) }
+  }
+  async function pay(p: LessonPackage) {
+    setError(null)
+    try { const r = await api.packageCheckout(p.id); if (r.checkout_url) window.location.assign(r.checkout_url) } catch (e) { setError(errorText(e)) }
+  }
+  if (!list || list.length === 0) return error ? <ErrorState message={error} /> : null
+  const state: Record<LessonPackage["status"], string> = { awaiting_payment: t("Waiting for payment"), active: t("Active"), refund_pending: t("Refund on its way"), refunded: t("Refunded"), cancelled: t("Cancelled") }
+  return (
+    <Card className="space-y-3">
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Package className="h-5 w-5 text-[var(--orange)]" /> {t("Lesson packages")}</h2>
+      {error && <ErrorState message={error} />}
+      {msg && <SuccessState message={msg} />}
+      <ul className="divide-y divide-[var(--border)]">
+        {list.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <div>
+              <p className="font-black text-[var(--navy)]">{t("{n} × {subject}, {m} min", { n: p.size, subject: p.subject, m: p.duration_minutes })} · <Link href={`/tutors?tutor=${p.tutor_id}`} className="underline">{p.tutor_name}</Link></p>
+              <p className="font-semibold text-[var(--text-secondary)]">{p.for_child && `${t("For {name}", { name: p.student_name })} · `}{state[p.status]} · {money(p.price_amount, p.currency)}{p.status === "active" && ` · ${t("{left} of {n} left", { left: p.left, n: p.size })}`}{p.refunded_lessons > 0 && ` · ${t("{n} refunded", { n: p.refunded_lessons })}`}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {p.mine && p.status === "active" && p.left > 0 && <Link href={`/tutors?tutor=${p.tutor_id}`} className="btn-primary inline-flex min-h-0 items-center px-3 py-1.5 text-sm">{t("Book a lesson")}</Link>}
+              {p.can_pay && <button type="button" onClick={() => void pay(p)} className="btn-primary inline-flex min-h-0 items-center gap-1 px-3 py-1.5 text-sm"><CreditCard className="h-4 w-4" /> {t("Pay {amount}", { amount: money(p.price_amount, p.currency) })}</button>}
+              {p.can_pay && <button type="button" onClick={() => void act(() => api.cancelPackage(p.id), "Package cancelled.")} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Cancel")}</button>}
+              {p.can_refund && <button type="button" onClick={() => { if (window.confirm(t("Refund the {n} lessons you haven't booked? Lessons already booked stay.", { n: p.left }))) void act(() => api.refundPackage(p.id), "Refund requested. Our finance team sends it back, and you get an email.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Refund unused lessons")}</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 export function BookingsScreen() {
   const t = useT()
   const params = useSearchParams()
   const created = params?.get("created")
   const [list, setList] = useState<Booking[] | null>(null)
+  const [pkgReload, setPkgReload] = useState(0)
   const [tab, setTab] = useState<"student" | "tutor">("student")
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(created === "pending_guardian" ? "Request sent to your parent or guardian for approval." : created ? "Request sent. The tutor will answer soon." : null)
@@ -207,7 +253,7 @@ export function BookingsScreen() {
       try {
         const p = await api.paymentStatus(paymentId)
         if (stop) return
-        if (p.status === "paid") { setPayMsg({ text: "Payment received. Your lesson is confirmed.", ok: true }); load(); return }
+        if (p.status === "paid") { setPayMsg({ text: p.purpose === "package" ? "Payment received. Your package is ready: book its lessons from the tutor's page." : "Payment received. Your lesson is confirmed.", ok: true }); load(); setPkgReload((n) => n + 1); return }
         if (p.status === "failed") { setPayMsg({ text: `The payment did not go through. ${p.failure_reason}`, ok: false }); return }
         if (p.status === "refund_pending") { setPayMsg({ text: "The payment arrived after the lesson was closed, so it will be refunded.", ok: false }); load(); return }
         if (++tries < 6) window.setTimeout(() => void check(), 2500)
@@ -247,6 +293,7 @@ export function BookingsScreen() {
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       {payMsg && (payMsg.ok ? <SuccessState message={payMsg.text} /> : <ErrorState message={payMsg.text} />)}
+      {tab === "student" && <Packages reload={pkgReload} />}
       {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">{t("Find Tutors")}</Link> : undefined} /></Card>}
       {shown.map((b) => (
         <BookingSummary key={b.id} b={b}>

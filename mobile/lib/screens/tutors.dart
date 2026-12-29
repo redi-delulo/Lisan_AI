@@ -7,6 +7,7 @@ import '../session.dart';
 import '../ui.dart';
 import 'lesson_call.dart';
 import 'lesson_rating.dart';
+import 'tutor_more.dart';
 import 'lesson_report.dart';
 import 'report.dart';
 
@@ -21,6 +22,7 @@ class _TutorsScreenState extends State<TutorsScreen> {
   int _maxRate = 0;
   bool _goodRating = false;
   bool _freeWeek = false;
+  bool _saved = false;
 
   String get _query {
     final q = <String, String>{'sort': _sort, if (_maxRate > 0) 'max_rate': '$_maxRate', if (_goodRating) 'min_rating': '4', if (_freeWeek) 'free_week': 'true'};
@@ -43,6 +45,8 @@ class _TutorsScreenState extends State<TutorsScreen> {
             ],
             onChanged: (v) => setState(() => _sort = v ?? 'recommended'),
           ),
+          const SizedBox(width: 8),
+          FilterChip(avatar: const Icon(Icons.favorite, size: 16), label: Text(tr('Saved tutors')), selected: _saved, onSelected: (v) => setState(() => _saved = v)),
           const SizedBox(width: 8),
           FilterChip(label: Text(tr('Free this week')), selected: _freeWeek, onSelected: (v) => setState(() => _freeWeek = v)),
           const SizedBox(width: 8),
@@ -72,10 +76,12 @@ class _TutorsScreenState extends State<TutorsScreen> {
       body: Column(children: [
         _filters(),
         Expanded(child: Loader<List<dynamic>>(
-          key: ValueKey(_query),
-          load: () async => await api.get('/tutors?$_query') as List<dynamic>,
+          key: ValueKey('$_saved$_query'),
+          load: () async => await api.get(_saved ? '/tutors/favourites' : '/tutors?$_query') as List<dynamic>,
           builder: (context, list, reload) => list.isEmpty
-              ? (filtered
+              ? (_saved
+                  ? const Center(child: Empty('No saved tutors yet', 'Open a tutor and press Save. We tell you when they add new free times.', icon: Icons.favorite_border))
+                  : filtered
                   ? const Center(child: Empty('No tutors match yet', 'Try fewer filters.', icon: Icons.filter_alt_off_outlined))
                   : const Center(child: Empty('No tutors yet', 'We list tutors only after checking their identity.', icon: Icons.verified_user_outlined)))
               : RefreshIndicator(
@@ -93,13 +99,18 @@ class _TutorsScreenState extends State<TutorsScreen> {
                             CircleAvatar(backgroundColor: Brand.orange, foregroundColor: Colors.white, child: Text((t['name'] as String).isEmpty ? '?' : (t['name'] as String)[0])),
                             const SizedBox(width: 10),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Row(children: [Flexible(child: H(t['name'] as String, size: 16)), const SizedBox(width: 4), const Icon(Icons.verified, color: Brand.green, size: 18)]),
+                              Row(children: [Flexible(child: H(t['name'] as String, size: 16)), const SizedBox(width: 4), const Icon(Icons.verified, color: Brand.green, size: 18),
+                              if (t['favourite'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.favorite, color: Brand.orange, size: 16))]),
                               Muted(t['headline'] as String, size: 12),
                             ])),
                             Text(birr(t['hourly_rate'] as num), style: const TextStyle(fontWeight: FontWeight.w900)),
                           ]),
                           const SizedBox(height: 8),
-                          Wrap(spacing: 6, runSpacing: 6, children: [for (final s in t['subjects'] as List) Pill(tr(s as String))]),
+                          Wrap(spacing: 6, runSpacing: 6, children: [
+                            for (final s in t['subjects'] as List) Pill(tr(s as String)),
+                            if ((t['package_discount'] as int? ?? 0) > 0) Pill(tr('Packages: {n}% off', {'n': t['package_discount']}), color: Brand.orangeDark),
+                            if (t['has_video'] == true) Pill(tr('Intro video')),
+                          ]),
                           const SizedBox(height: 6),
                           Muted(t['rating'] == null ? tr('New tutor · no reviews yet') : '★ ${t['rating']} (${tr('{n} reviews', {'n': t['reviews']})})', size: 12),
                           if (t['next_open'] != null)
@@ -135,12 +146,39 @@ class _TutorScreenState extends State<TutorScreen> {
   String? _subject;
   final _note = TextEditingController();
   bool _busy = false;
+  bool? _fave;
+  List<dynamic> _pkgs = [];
+  Map<String, dynamic>? _pkg;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPackages();
+  }
+
+  void _loadPackages() {
+    context.read<Session>().api.get('/packages?tutor_id=${widget.id}').then((l) {
+      if (mounted) setState(() => _pkgs = (l as List).where((p) => p['mine'] == true && p['status'] == 'active' && (p['left'] as int) > 0).toList());
+    }).catchError((_) {});
+  }
+
+  Future<void> _toggleFave() async {
+    final api = context.read<Session>().api;
+    final now = _fave ?? false;
+    try {
+      now ? await api.delete('/tutors/${widget.id}/favourite') : await api.request('PUT', '/tutors/${widget.id}/favourite');
+      setState(() => _fave = !now);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    }
+  }
 
   Future<void> _book() async {
     if (_start == null) return;
     setState(() => _busy = true);
     try {
-      final b = await context.read<Session>().api.post('/bookings', {'tutor_id': widget.id, 'start_at': _start, 'duration_minutes': _duration, 'subject': _subject, 'note': _note.text, 'weeks': _weeks});
+      final b = await context.read<Session>().api.post('/bookings', {'tutor_id': widget.id, 'start_at': _start, 'duration_minutes': _duration, 'subject': _pkg?['subject'] ?? _subject, 'note': _note.text, 'weeks': _weeks,
+          if (_pkg != null) 'package_id': _pkg!['id']});
       if (!mounted) return;
       toast(context, b['status'] == 'pending_guardian' ? tr('Request sent to your parent or guardian for approval.') : tr('Request sent. The tutor will answer soon.'));
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LessonsScreen()));
@@ -154,10 +192,14 @@ class _TutorScreenState extends State<TutorScreen> {
   Widget build(BuildContext context) {
     final s = context.read<Session>();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Tutor'))),
+      appBar: AppBar(title: Text(tr('Tutor')), actions: [
+        IconButton(key: const Key('save-tutor'), tooltip: (_fave ?? false) ? tr('Saved') : tr('Save'), onPressed: _fave == null ? null : _toggleFave,
+            icon: Icon((_fave ?? false) ? Icons.favorite : Icons.favorite_border, color: Brand.orange)),
+      ]),
       body: Loader<dynamic>(
         load: () => s.api.get('/tutors/${widget.id}'),
         builder: (context, t, _) {
+          if (_fave == null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _fave == null) setState(() => _fave = t['favourite'] == true); });
           _subject ??= widget.subject != null && (t['subjects'] as List).contains(widget.subject) ? widget.subject : (t['subjects'] as List).first as String;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [Flexible(child: H(t['name'] as String, size: 22)), const SizedBox(width: 6), const Icon(Icons.verified, color: Brand.green)]),
@@ -165,19 +207,39 @@ class _TutorScreenState extends State<TutorScreen> {
             const SizedBox(height: 6),
             Text(tr('{price} per hour', {'price': birr(t['hourly_rate'] as num)}), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 10),
+            if (t['has_video'] == true) Padding(padding: const EdgeInsets.only(bottom: 10), child: TutorVideo(tutorId: widget.id)),
             Text(t['bio'] as String, style: const TextStyle(height: 1.5)),
             const SizedBox(height: 8),
             Text('${tr('Identity checked by Lisan')}${t['teaches_minors'] == true ? ' · ${tr('background check done for students under 18')}' : ''}',
                 style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700)),
             Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => reportContent(context, 'tutor', widget.id),
                 icon: const Icon(Icons.flag_outlined, size: 16), label: Text(tr('Report this tutor')))),
+            if ((t['package_discount'] as int? ?? 0) > 0 && s.can('bookings:create')) ...[
+              const SizedBox(height: 8),
+              PackageBuyCard(t: t as Map<String, dynamic>, onBought: _loadPackages),
+            ],
             const Divider(height: 28),
             const H('Request a lesson'),
             const SizedBox(height: 8),
             if (!s.can('bookings:create')) const Muted('This account can’t book lessons.')
             else ...[
+              if (_pkgs.isNotEmpty)
+                DropdownButtonFormField<String>(key: const Key('pay-how'), initialValue: _pkg?['id'] as String? ?? '', decoration: InputDecoration(labelText: tr('How to pay')),
+                    items: [
+                      DropdownMenuItem(value: '', child: Text(tr('Pay for this lesson'))),
+                      for (final p in _pkgs) DropdownMenuItem(value: p['id'] as String,
+                          child: Text(tr('From my package: {subject}, {n} min ({left} left)', {'subject': tr(p['subject'] as String), 'n': p['duration_minutes'], 'left': p['left']}))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _pkg = _pkgs.cast<Map<String, dynamic>?>().firstWhere((p) => p!['id'] == v, orElse: () => null);
+                      if (_pkg != null) {
+                        _duration = _pkg!['duration_minutes'] as int;
+                        _start = null;
+                        if (_weeks > (_pkg!['left'] as int)) _weeks = 1;
+                      }
+                    })),
               Wrap(spacing: 6, children: [
-                for (final d in [30, 60, 90, 120])
+                for (final d in _pkg != null ? [_pkg!['duration_minutes'] as int] : [30, 60, 90, 120])
                   ChoiceChip(label: Text('${tr('{n} min', {'n': d})} · ${birr(((t['hourly_rate'] as num) * d / 60).round())}'), selected: _duration == d, onSelected: (_) => setState(() {
                         _duration = d;
                         _start = null;
@@ -221,7 +283,7 @@ class _TutorScreenState extends State<TutorScreen> {
               DropdownButtonFormField<int>(key: const Key('weeks'), initialValue: _weeks, decoration: InputDecoration(labelText: tr('How often')),
                   items: [
                     DropdownMenuItem(value: 1, child: Text(tr('Just this lesson'))),
-                    for (var n = 2; n <= 8; n++) DropdownMenuItem(value: n, child: Text(tr('Every week for {n} weeks', {'n': n}))),
+                    for (var n = 2; n <= (_pkg != null ? (_pkg!['left'] as int).clamp(1, 8) : 8); n++) DropdownMenuItem(value: n, child: Text(tr('Every week for {n} weeks', {'n': n}))),
                   ],
                   onChanged: (v) => setState(() => _weeks = v ?? 1)),
               if (_weeks > 1) Padding(padding: const EdgeInsets.only(top: 6),
@@ -284,6 +346,15 @@ class BookingCard extends StatelessWidget {
         Expanded(child: H('${tr(b['subject'] as String)} · ${when(b['start_at'] as String)}', size: 15)),
       ]),
       Muted('${b['role'] == 'tutor' ? tr('Student: {name}', {'name': b['student_name']}) : tr('Tutor: {name}', {'name': b['tutor_name']})} · ${birr(b['price_amount'] as num)} · ${tr('{n} min', {'n': b['duration_minutes']})}', size: 12),
+      if (b['package_id'] != null)
+        Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+          const Icon(Icons.inventory_2_outlined, size: 14, color: Brand.navy),
+          const SizedBox(width: 4),
+          Text(tr('From a lesson package'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        ])),
+      if (b['on_time_off'] == true)
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr("This lesson is on a day you marked as time off. Decline or cancel it if you can't teach."),
+            style: const TextStyle(color: Brand.orangeDark, fontSize: 12, fontWeight: FontWeight.w800))),
       if ((b['series_size'] as int? ?? 1) > 1)
         Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
           const Icon(Icons.repeat, size: 14, color: Brand.navy),
@@ -349,26 +420,29 @@ class LessonsScreen extends StatelessWidget {
     final api = context.read<Session>().api;
     return Scaffold(
       appBar: AppBar(title: Text(tr('My lessons'))),
-      body: Loader<List<dynamic>>(
-        // Lessons I take. Tutors see the lessons they teach in Profile → Teaching.
+      body: Loader<(List<dynamic>, List<dynamic>)>(
+        // Lessons I take, and my lesson packages. Tutors see the lessons they teach in Profile → Teaching.
         load: () async {
           // Open lessons first, soonest first; then past ones, newest first (as on the website).
           bool open(dynamic b) => ['pending_guardian', 'requested', 'accepted'].contains(b['status']);
-          return (await api.get('/bookings') as List<dynamic>).where((b) => b['role'] == 'student').toList()
+          final lessons = (await api.get('/bookings') as List<dynamic>).where((b) => b['role'] == 'student').toList()
             ..sort((a, b) => open(a) != open(b) ? (open(a) ? -1 : 1)
                 : (open(a) ? (a['start_at'] as String).compareTo(b['start_at'] as String) : (b['start_at'] as String).compareTo(a['start_at'] as String)));
+          final packs = (await api.get('/packages') as List<dynamic>).where((p) => p['status'] != 'refunded' || (p['used'] as int) > 0).toList();
+          return (lessons, packs);
         },
-        builder: (context, list, reload) => RefreshIndicator(
-          onRefresh: () async => reload(),
-          child: list.isEmpty
-              ? ListView(children: const [Empty('No lessons yet', 'Find a verified tutor and request a lesson.', icon: Icons.event_outlined)])
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) => BookingCard(b: list[i] as Map<String, dynamic>, onChanged: reload),
-                ),
-        ),
+        builder: (context, data, reload) {
+          final (list, packs) = data;
+          return RefreshIndicator(
+            onRefresh: () async => reload(),
+            child: list.isEmpty && packs.isEmpty
+                ? ListView(children: const [Empty('No lessons yet', 'Find a verified tutor and request a lesson.', icon: Icons.event_outlined)])
+                : ListView(padding: const EdgeInsets.all(16), children: [
+                    if (packs.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: PackagesList(list: packs, onChanged: reload)),
+                    for (final b in list) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b: b as Map<String, dynamic>, onChanged: reload)),
+                  ]),
+          );
+        },
       ),
     );
   }

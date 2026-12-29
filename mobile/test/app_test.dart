@@ -18,6 +18,7 @@ import 'package:lisan_ai/screens/lesson_call.dart';
 import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
+import 'package:lisan_ai/screens/tutor_more.dart';
 import 'package:lisan_ai/screens/tutor_ratings.dart';
 import 'package:lisan_ai/screens/tutors.dart';
 import 'package:lisan_ai/whiteboard.dart';
@@ -60,7 +61,7 @@ Map<String, dynamic> lesson() {
     'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
-    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0,
+    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false,
   };
 }
 
@@ -242,6 +243,21 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'currency': 'ETB', 'time_zone': 'UTC', 'teaches_minors': true, 'rating': 4.5, 'reviews': 2, 'lessons_completed': 3,
              'next_open': free ? '2026-12-30T09:00:00Z' : null},
           ]);
+        case '/api/v1/packages':
+          return json([
+            {'id': 'K1', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'for_child': false, 'size': 5, 'duration_minutes': 60,
+             'subject': 'Mathematics', 'discount_percent': 10, 'price_amount': 1800, 'currency': 'ETB', 'status': 'active', 'used': 2, 'left': 3,
+             'refunded_lessons': 0, 'can_pay': false, 'can_refund': true, 'mine': true, 'created_at': '2026-12-20T10:00:00Z'},
+          ]);
+        case '/api/v1/packages/K1/refund':
+          return json({'id': 'K1', 'status': 'refund_pending'});
+        case '/api/v1/tutors/favourites':
+          return json([]);
+        case '/api/v1/tutors/me/time-off':
+          if (req.method == 'POST') return json({'id': 'O2', 'first_day': '2027-01-05', 'last_day': '2027-01-06', 'note': '', 'waiting_requests': 0, 'confirmed_lessons': 0}, 201);
+          return json([{'id': 'O1', 'first_day': '2027-01-10', 'last_day': '2027-01-12', 'note': 'Exams', 'waiting_requests': 1, 'confirmed_lessons': 0}]);
+        case '/api/v1/tutors/me/time-off/O1':
+          return http.Response('', 204);
         case '/api/v1/tutors/me/reviews':
           return json([
             {'id': 'V1', 'rating': 4, 'comment': 'Very clear', 'student': 'Sara', 'by_parent': false, 'created_at': '2026-12-20T10:00:00Z', 'reply': null,
@@ -1267,6 +1283,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters, {'sort': 'recommended', 'free_week': 'true'});
     expect(find.textContaining('Next free time'), findsOneWidget);
+    await tester.ensureVisible(find.text('4 stars or more'));
+    await tester.pump();
     await tester.tap(find.text('4 stars or more'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters['min_rating'], '4');
@@ -1306,6 +1324,50 @@ void main() {
     final other = last.add(const Duration(days: 8)).toIso8601String();
     expect(sameSlot([other, next], last.toIso8601String()), next);
     expect(sameSlot([other], last.toIso8601String()), isNull);
+  });
+
+
+  testWidgets('packages: Lessons lists them; unused lessons can be refunded', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: LessonsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Lesson packages'), findsOneWidget);
+    expect(find.textContaining('5 × Mathematics, 60 min'), findsOneWidget);
+    expect(find.textContaining('3 of 5 left'), findsOneWidget);
+    await tester.tap(find.text('Refund unused lessons'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Refund the 3 lessons you haven't booked?"), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Refund unused lessons'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.where((r) => r.url.path == '/api/v1/packages/K1/refund'), hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    // Lesson cards say when a lesson comes from a package, and warn tutors about time off.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'package_id': 'K1', 'role': 'tutor', 'on_time_off': true}, onChanged: () {}))))));
+    expect(find.text('From a lesson package'), findsOneWidget);
+    expect(find.textContaining('day you marked as time off'), findsOneWidget);
+  });
+
+  testWidgets('tutors see and remove their time off; saved tutors filter', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: TimeOffView()))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Exams'), findsOneWidget);
+    expect(find.text('1 waiting, 0 confirmed on these days'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove time off'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.where((r) => r.method == 'DELETE' && r.url.path == '/api/v1/tutors/me/time-off/O1'), hasLength(1));
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: TutorsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Saved tutors'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.last.url.path, '/api/v1/tutors/favourites');
+    expect(find.text('No saved tutors yet'), findsOneWidget);
   });
 
 }

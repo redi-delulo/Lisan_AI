@@ -41,6 +41,55 @@ class TutorProfile(IdMixin, TimestampMixin, Base):
     reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Lesson packages (5 or 10 lessons paid at once): the tutor's discount in percent; 0 = no packages.
+    package_discount: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # A short intro video, shown on the tutor's page only after our team approved it.
+    video_file_id: Mapped[str | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    video_status: Mapped[str] = mapped_column(String(16), default="none", server_default="none", nullable=False)  # none | pending | approved | rejected
+    video_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    # When people who saved this tutor were last told about new free times (at most once a day).
+    times_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TutorTimeOff(IdMixin, Base):
+    """Whole days the tutor can't teach (holidays, exams), in the tutor's own time zone, first and last day included."""
+
+    __tablename__ = "tutor_time_off"
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    first_day: Mapped[date] = mapped_column(Date, nullable=False)
+    last_day: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="", nullable=False)  # private to the tutor
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class FavouriteTutor(IdMixin, Base):
+    __tablename__ = "favourite_tutors"
+    __table_args__ = (UniqueConstraint("user_id", "tutor_profile_id", name="uq_favourite_tutor"),)
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class LessonPackage(IdMixin, TimestampMixin, Base):
+    """5 or 10 lessons with one tutor, one length and one subject, paid at once. Lessons booked from it need no payment.
+    A lesson cancelled in time goes back into the package; unused lessons can be refunded."""
+
+    __tablename__ = "lesson_packages"
+
+    student_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    payer_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # the student, or a child's parent
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)  # 5 | 10
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    subject: Mapped[str] = mapped_column(String(60), nullable=False)
+    discount_percent: Mapped[int] = mapped_column(Integer, nullable=False)
+    price_amount: Mapped[int] = mapped_column(Integer, nullable=False)  # whole units, for all the lessons
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    # awaiting_payment | active | refund_pending | refunded | cancelled (never paid)
+    status: Mapped[str] = mapped_column(String(20), default="awaiting_payment", nullable=False)
+    refunded_lessons: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 
 class TutorDocument(IdMixin, Base):
@@ -95,6 +144,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     series_id: Mapped[str | None] = mapped_column(String(36), index=True)
     # When the "starts soon" reminder went out (app/ops/lesson_reminders.py), so each lesson gets one.
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Booked from a lesson package (no payment of its own).
+    package_id: Mapped[str | None] = mapped_column(ForeignKey("lesson_packages.id", ondelete="SET NULL"), index=True)
 
 
 class LessonReport(IdMixin, Base):

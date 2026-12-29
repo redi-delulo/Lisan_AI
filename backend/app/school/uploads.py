@@ -109,14 +109,16 @@ def clamav_scan(data: bytes) -> str | None:
     raise OSError(f"unexpected clamd reply: {reply[:80]}")
 
 
-def validate_upload(data: bytes, *, allow_images: bool = False, allow_text: bool = True, max_mb: int | None = None) -> CheckedFile:
+def validate_upload(data: bytes, *, allow_images: bool = False, allow_text: bool = True, max_mb: int | None = None,
+                    known_type: tuple[str, str] | None = None) -> CheckedFile:
+    """known_type = (content type, suffix) when the caller already checked the format (videos); it is still size-checked and scanned."""
     settings = get_settings()
     if not data:
         raise UploadRejected("The file is empty.")
     limit = max_mb or settings.max_upload_mb
     if len(data) > limit * 1024 * 1024:
         raise UploadRejected(tx("The file is larger than {n} MB.", n=limit))
-    checked = detect(data, allow_images=allow_images, allow_text=allow_text)
+    checked = CheckedFile(known_type[0].split("/")[0], known_type[0], known_type[1], "not_scanned") if known_type else detect(data, allow_images=allow_images, allow_text=allow_text)
     if checked.kind == "pdf":
         check_pdf_active_content(data)
     if settings.clamav_host:

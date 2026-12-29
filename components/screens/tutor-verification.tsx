@@ -40,7 +40,7 @@ export function TutorVerificationScreen() {
     <div className="space-y-5">
       <h1 className="text-3xl font-black text-[var(--navy)]">{t("Tutor verification")}</h1>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["ratings", "Ratings"]].map(([k, l]) => (
+        {[["submitted", "Waiting"], ["approved", "Live"], ["rejected", "Needs changes"], ["suspended", "Suspended"], ["draft", "Drafts"], ["video", "Intro videos"], ["ratings", "Ratings"]].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={status === k} onClick={() => setStatus(k)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", status === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{t(l)}</button>
         ))}
       </div>
@@ -59,6 +59,17 @@ function TutorReviewCard({ t, act }: { t: AdminTutor; act: (fn: () => Promise<un
   const idOk = t.documents.some((d) => d.kind === "id_document" && d.status === "accepted")
   return (
     <Card className="space-y-3">
+      {t.video_status !== "none" && (
+        <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+          <p className="text-sm font-black text-[var(--navy)]">{tr("Intro video")}: {t.video_status === "pending" ? tr("Waiting for a check") : t.video_status === "approved" ? tr("Approved") : tr("Not approved")}</p>
+          <video controls preload="metadata" className="w-full max-w-md rounded-lg bg-black" src={api.adminVideoUrl(t.id)}><track kind="captions" /></video>
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">{tr("Approve only if it is the tutor, it is about teaching, under about 2 minutes, and shows no contact details.")}</p>
+          <div className="flex flex-wrap gap-2">
+            {t.video_status !== "approved" && <button type="button" onClick={() => void act(() => api.decideVideo(t.id, "approve"), "The video is live on the tutor's page.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{tr("Approve video")}</button>}
+            <button type="button" onClick={() => { const n = window.prompt(tr("What should the tutor change? (shown to them)")); if (n) void act(() => api.decideVideo(t.id, "reject", n), "The tutor was asked for a new video.") }} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{tr("Ask for a new video")}</button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-black text-[var(--navy)]">{t.name}</h2>

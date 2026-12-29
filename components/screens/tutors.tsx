@@ -4,12 +4,12 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useEffect, useMemo, useState } from "react"
-import { ArrowLeft, BadgeCheck, CalendarDays, GraduationCap, Languages, Loader2, ShieldCheck, Star } from "lucide-react"
+import { ArrowLeft, BadgeCheck, CalendarDays, Film, GraduationCap, Heart, Languages, Loader2, Package, ShieldCheck, Star } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
-import { api, ApiError, TutorCard, TutorDetail, TutorSort } from "@/lib/api"
+import { api, ApiError, Child, LessonPackage, TutorCard, TutorDetail, TutorSort } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 
@@ -45,17 +45,19 @@ function TutorList() {
   const [minRating, setMinRating] = useState(0)
   const [freeWeek, setFreeWeek] = useState(false)
   const [sort, setSort] = useState<TutorSort>("recommended")
+  const [saved, setSaved] = useState(false)
   const [list, setList] = useState<TutorCard[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     setList(null)
     const t = window.setTimeout(() => {
-      api.tutors({ subject: subject.trim() || undefined, language: language || undefined, grade: grade || undefined, max_rate: maxRate || undefined,
-        min_rating: minRating || undefined, free_week: freeWeek, sort }).then(setList).catch((e) => setError(errorText(e)))
+      const q = saved ? api.favouriteTutors() : api.tutors({ subject: subject.trim() || undefined, language: language || undefined, grade: grade || undefined,
+        max_rate: maxRate || undefined, min_rating: minRating || undefined, free_week: freeWeek, sort })
+      q.then(setList).catch((e) => setError(errorText(e)))
     }, 250)
     return () => window.clearTimeout(t)
-  }, [subject, language, grade, maxRate, minRating, freeWeek, sort])
+  }, [subject, language, grade, maxRate, minRating, freeWeek, sort, saved])
 
   const canTeach = user && (user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach"))
   return (
@@ -70,7 +72,14 @@ function TutorList() {
           {canTeach && <Link href="/teach" className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2"><GraduationCap className="h-5 w-5" /> {tr("Teach on Lisan")}</Link>}
         </div>
       </header>
-      <Card className="grid gap-3 p-4 sm:grid-cols-3">
+      {user && (
+        <div className="flex gap-2" role="tablist" aria-label={tr("Find Tutors")}>
+          {([[false, tr("All tutors")], [true, tr("Saved tutors")]] as const).map(([k, l]) => (
+            <button key={String(k)} type="button" role="tab" aria-selected={saved === k} onClick={() => setSaved(k)} className={cn("inline-flex items-center gap-1 rounded-xl px-4 py-2 text-sm font-bold", saved === k ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{k && <Heart className="h-4 w-4" />} {l}</button>
+          ))}
+        </div>
+      )}
+      {!saved && <Card className="grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-bold text-[var(--navy)]">{tr("Subject")}<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={tr("e.g. Mathematics, English")} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm font-semibold" /></label>
         <label className="text-sm font-bold text-[var(--navy)]">{tr("Teaches in")}
           <select value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value="">{tr("Any language")}</option>{Object.entries(LANG_NAMES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select>
@@ -96,9 +105,11 @@ function TutorList() {
         <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)] sm:col-span-3">
           <input type="checkbox" checked={freeWeek} onChange={(e) => setFreeWeek(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" /> {tr("Only tutors with free times in the next 7 days")}
         </label>
-      </Card>
+      </Card>}
       {error && <ErrorState message={error} />}
-      {!list ? <LoadingState /> : list.length === 0 ? (
+      {!list ? <LoadingState /> : list.length === 0 && saved ? (
+        <Card><EmptyState title={tr("No saved tutors yet")} text={tr("Open a tutor and press Save. We tell you when they add new free times.")} /></Card>
+      ) : list.length === 0 ? (
         <Card><EmptyState title={tr("No tutors match yet")} text={tr("We only list tutors after checking their identity. Lessons for children also need a background check and parent approval.")} action={<Link href="/ai-tutor" className="btn-primary inline-flex items-center px-6">{tr("Practise with the AI tutor")}</Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -108,13 +119,15 @@ function TutorList() {
                 <div className="flex items-start gap-3">
                   <Avatar name={t.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1 font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-4 w-4 text-[var(--green)]" aria-label={tr("Identity checked")} /></p>
+                    <p className="flex items-center gap-1 font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-4 w-4 text-[var(--green)]" aria-label={tr("Identity checked")} />{t.favourite && <Heart className="h-4 w-4 fill-[var(--orange)] text-[var(--orange)]" aria-label={tr("Saved")} />}</p>
                     <p className="text-sm font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
                   </div>
                   <p className="shrink-0 text-right font-black text-[var(--navy)]">{money(t.hourly_rate, t.currency)}<span className="block text-xs font-bold text-[var(--text-secondary)]">{tr("per hour")}</span></p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]">{s}</span>)}
+                  {t.package_discount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-black text-[var(--orange-text)]"><Package className="h-3.5 w-3.5" /> {tr("Packages: {n}% off", { n: t.package_discount })}</span>}
+                  {t.has_video && <span className="inline-flex items-center gap-1 rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-xs font-bold text-[var(--navy)]"><Film className="h-3.5 w-3.5" /> {tr("Intro video")}</span>}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1"><Languages className="h-4 w-4" /> {t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}</span>
@@ -127,6 +140,48 @@ function TutorList() {
         </div>
       )}
     </div>
+  )
+}
+
+function PackageBuy({ t, onBought }: { t: TutorDetail; onBought: (p: LessonPackage) => void }) {
+  const tr = useT()
+  const { user } = useAuth()
+  const [size, setSize] = useState(5)
+  const [duration, setDuration] = useState(60)
+  const [subject, setSubject] = useState(t.subjects[0] ?? "")
+  const [forWho, setForWho] = useState("")
+  const [kids, setKids] = useState<Child[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const parent = user?.permissions.includes("family:manage")
+  useEffect(() => { if (parent && t.teaches_minors) api.children().then(setKids).catch(() => undefined) }, [parent, t.teaches_minors])
+  const each = Math.round((t.hourly_rate * duration) / 60)
+  const total = Math.round((each * size * (100 - t.package_discount)) / 100)
+  async function buy() {
+    setBusy(true)
+    setError(null)
+    try {
+      const p = await api.buyPackage({ tutor_id: t.id, size, duration_minutes: duration, subject, child_id: forWho || undefined })
+      onBought(p)
+      const pay = await api.packageCheckout(p.id)
+      if (pay.checkout_url) window.location.assign(pay.checkout_url)
+    } catch (e) { setError(errorText(e)); setBusy(false) }
+  }
+  const sel = "mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"
+  return (
+    <Card className="space-y-3">
+      <h2 className="flex items-center gap-2 text-xl font-black text-[var(--navy)]"><Package className="h-5 w-5 text-[var(--orange)]" /> {tr("Lesson packages: {n}% off", { n: t.package_discount })}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{tr("Pay once for 5 or 10 lessons, then book them one by one with no more payments. A lesson cancelled at least 24 hours before goes back into the package. You can get unused lessons refunded at any time.")}</p>
+      {error && <ErrorState message={error} />}
+      <div className="grid gap-3 sm:grid-cols-4">
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Lessons")}<select value={size} onChange={(e) => setSize(Number(e.target.value))} className={sel}><option value={5}>5</option><option value={10}>10</option></select></label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Lesson length")}<select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={sel}>{[30, 60, 90, 120].map((d) => <option key={d} value={d}>{tr("{n} min", { n: d })}</option>)}</select></label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select value={subject} onChange={(e) => setSubject(e.target.value)} className={sel}>{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
+        {kids.length > 0 && <label className="text-sm font-bold text-[var(--navy)]">{tr("For")}<select value={forWho} onChange={(e) => setForWho(e.target.value)} className={sel}><option value="">{tr("Me")}</option>{kids.map((k) => <option key={k.id} value={k.id}>{k.full_name}</option>)}</select></label>}
+      </div>
+      <p className="font-black text-[var(--navy)]">{tr("{total} instead of {full}", { total: money(total, t.currency), full: money(each * size, t.currency) })}</p>
+      <button type="button" disabled={busy} onClick={() => void buy()} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {tr("Buy and pay with Chapa")}</button>
+    </Card>
   )
 }
 
@@ -156,6 +211,15 @@ function TutorProfileView({ id }: { id: string }) {
   const [duration, setDuration] = useState(() => { const d = Number(params?.get("duration")); return [30, 60, 90, 120].includes(d) ? d : 60 })
   const [weeks, setWeeks] = useState(1)
   const [againNote, setAgainNote] = useState<"found" | "none" | null>(null)
+  const [pkgs, setPkgs] = useState<LessonPackage[]>([])
+  const [pkgId, setPkgId] = useState<string | null>(null)
+  const [fave, setFave] = useState(false)
+  const pkg = pkgs.find((p) => p.id === pkgId) ?? null
+  useEffect(() => { if (user) api.packages(id).then((l) => setPkgs(l.filter((p) => p.mine && p.status === "active" && p.left > 0))).catch(() => undefined) }, [id, user])
+  useEffect(() => { if (t) setFave(t.favourite) }, [t])
+  async function toggleFave() {
+    try { await (fave ? api.unsaveTutor(id) : api.saveTutor(id)); setFave(!fave) } catch (e) { setError(errorText(e)) }
+  }
   const [times, setTimes] = useState<string[] | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
@@ -186,7 +250,7 @@ function TutorProfileView({ id }: { id: string }) {
     setBusy(true)
     setError(null)
     try {
-      const b = await api.createBooking({ tutor_id: t.id, start_at: start, duration_minutes: duration, subject: String(f.get("subject")), note: String(f.get("note") || ""), weeks })
+      const b = await api.createBooking({ tutor_id: t.id, start_at: start, duration_minutes: duration, subject: pkg ? pkg.subject : String(f.get("subject")), note: String(f.get("note") || ""), weeks, package_id: pkg?.id })
       router.push(`/bookings?created=${b.status}`)
     } catch (e) {
       setError(errorText(e))
@@ -205,12 +269,15 @@ function TutorProfileView({ id }: { id: string }) {
         <div className="flex flex-wrap items-start gap-4">
           <Avatar name={t.name} size="lg" />
           <div className="min-w-0 flex-1 basis-48">
-            <h1 className="flex items-center gap-2 text-2xl font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-6 w-6 text-[var(--green)]" /></h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-black text-[var(--navy)]">{t.name} <BadgeCheck className="h-6 w-6 text-[var(--green)]" />
+              {user && <button type="button" onClick={() => void toggleFave()} aria-pressed={fave} className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-1 text-sm"><Heart className={cn("h-4 w-4", fave && "fill-[var(--orange)] text-[var(--orange)]")} /> {fave ? tr("Saved") : tr("Save")}</button>}
+            </h1>
             <p className="font-semibold text-[var(--text-secondary)]" dir="auto">{t.headline}</p>
             <div className="mt-2 flex flex-wrap gap-3 text-sm"><Stars rating={t.rating} reviews={t.reviews} /><span className="font-bold text-[var(--text-secondary)]">{tr("{n} lessons completed", { n: t.lessons_completed })}</span></div>
           </div>
           <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">{tr("per hour")}</span></p>
         </div>
+        {t.has_video && <video controls preload="metadata" className="w-full max-w-xl rounded-xl bg-black" src={api.tutorVideoUrl(t.id)} aria-label={tr("Intro video from {name}", { name: t.name })}><track kind="captions" /></video>}
         <p className="whitespace-pre-wrap font-medium leading-7 text-[var(--navy)]" dir="auto">{t.bio}</p>
         <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{s}</span>)}
@@ -223,6 +290,8 @@ function TutorProfileView({ id }: { id: string }) {
         </div>
       </Card>
 
+      {t.package_discount > 0 && user && canBook && <PackageBuy t={t} onBought={(p) => setPkgs((l) => (p.mine ? [p, ...l] : l))} />}
+
       <Card className="space-y-4">
         <h2 className="text-xl font-black text-[var(--navy)]">{tr("Request a lesson")}</h2>
         {!user ? (
@@ -233,8 +302,16 @@ function TutorProfileView({ id }: { id: string }) {
           <form method="post" onSubmit={submit} className="space-y-4">
             {error && <ErrorState message={error} />}
             {againNote && <p role="status" className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{againNote === "found" ? tr("Booking again: same length and subject. We picked the same day and time, the next time it is free.") : tr("Booking again: same length and subject. That day and time isn't free in the next two weeks, so please choose another time.")}</p>}
+            {pkgs.length > 0 && (
+              <label className="block text-sm font-bold text-[var(--navy)]">{tr("How to pay")}
+                <select value={pkgId ?? ""} onChange={(e) => { const p = pkgs.find((x) => x.id === e.target.value) ?? null; setPkgId(p?.id ?? null); if (p) { setDuration(p.duration_minutes); setWeeks((w) => Math.min(w, p.left)) } }} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">
+                  <option value="">{tr("Pay for this lesson")}</option>
+                  {pkgs.map((p) => <option key={p.id} value={p.id}>{tr("From my package: {subject}, {n} min ({left} left)", { subject: p.subject, n: p.duration_minutes, left: p.left })}</option>)}
+                </select>
+              </label>
+            )}
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Lesson length")}>
-              {[30, 60, 90, 120].map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{tr("{n} min", { n: d })} · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
+              {(pkg ? [pkg.duration_minutes] : [30, 60, 90, 120]).map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{tr("{n} min", { n: d })} · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
             </div>
             {!times ? <LoadingState label={tr("Finding open times…")} /> : times.length === 0 ? (
               <p className="font-semibold text-[var(--text-secondary)]">{tr("No open times in the next two weeks. Please check again later.")}</p>
@@ -252,11 +329,11 @@ function TutorProfileView({ id }: { id: string }) {
             <label className="block text-sm font-bold text-[var(--navy)]">{tr("How often")}
               <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">
                 <option value={1}>{tr("Just this lesson")}</option>
-                {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{tr("Every week for {n} weeks", { n })}</option>)}
+                {[2, 3, 4, 5, 6, 7, 8].filter((n) => !pkg || n <= pkg.left).map((n) => <option key={n} value={n}>{tr("Every week for {n} weeks", { n })}</option>)}
               </select>
             </label>
             {weeks > 1 && <p className="text-sm font-semibold text-[var(--text-secondary)]">{tr("Same day and time each week. The tutor answers all the lessons at once. You pay for each lesson on its own, and you can cancel any one of them.")}</p>}
-            <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" defaultValue={presetSubject && t.subjects.includes(presetSubject) ? presetSubject : undefined} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" disabled={Boolean(pkg)} defaultValue={presetSubject && t.subjects.includes(presetSubject) ? presetSubject : undefined} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{(pkg ? [pkg.subject] : t.subjects).map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="block text-sm font-bold text-[var(--navy)]">{tr("What do you want help with? (optional)")}<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder={tr("e.g. Grade 8 fractions, preparing for a test")} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
             <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{tr("You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.")}</p>
             <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {start ? (weeks > 1 ? tr("Send request for {n} weeks from {when}", { n: weeks, when: `${dayKey(start)}, ${timeLabel(start)}` }) : tr("Send request for {when}", { when: `${dayKey(start)}, ${timeLabel(start)}` })) : tr("Send request")}</button>

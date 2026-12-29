@@ -24,11 +24,11 @@ from app.api.schemas import StrictModel
 from app.core.db import get_db
 from app.core.rate_limit import limiter
 from app.marketplace.service import (
-    DURATIONS, clashes, expire_stale, inside_availability, notice_window, open_times, price_for, slots_of, valid_zone, zone,
+    DURATIONS, clashes, days_off, expire_stale, inside_availability, notice_window, on_time_off, open_times, price_for, slots_of, valid_zone, zone,
 )
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
-from app.models.marketplace import AvailabilitySlot, Booking, LessonJoin, LessonReport, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilitySlot, Booking, FavouriteTutor, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorProfile, TutorReview
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.models.user import User
@@ -120,6 +120,9 @@ class MyTutorOut(BaseModel):
     review_comment: str
     documents: list[DocumentOut]
     availability: list[SlotIO]
+    package_discount: int = 0
+    video_status: str = "none"     # none | pending | approved | rejected
+    video_note: str = ""
 
 
 def _doc_out(db: Session, d: TutorDocument) -> DocumentOut:
@@ -134,7 +137,8 @@ def _my_out(db: Session, t: TutorProfile) -> MyTutorOut:
                       hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone, date_of_birth=t.date_of_birth,
                       wants_to_teach_minors=t.wants_to_teach_minors, minors_cleared=t.minors_cleared, review_comment=t.review_comment,
                       documents=[_doc_out(db, d) for d in docs],
-                      availability=[SlotIO(weekday=s.weekday, start_minute=s.start_minute, end_minute=s.end_minute) for s in slots])
+                      availability=[SlotIO(weekday=s.weekday, start_minute=s.start_minute, end_minute=s.end_minute) for s in slots],
+                      package_discount=t.package_discount, video_status=t.video_status, video_note=t.video_note)
 
 
 def _applicant(ctx: AuthContext = Depends(require_permission("tutor:apply"))) -> AuthContext:
@@ -231,10 +235,16 @@ def set_availability(slots: list[SlotIO], ctx: AuthContext = Depends(_applicant)
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Each window must be at least 30 minutes and use 15-minute steps.")
         if i and ordered[i - 1].weekday == s.weekday and ordered[i - 1].end_minute > s.start_minute:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two time windows overlap on the same day.")
+    before = {(sl.weekday, m) for sl in slots_of(db, t) for m in range(sl.start_minute, sl.end_minute, 15)}
     db.query(AvailabilitySlot).filter(AvailabilitySlot.tutor_profile_id == t.id).delete()
     for s in ordered:
         db.add(AvailabilitySlot(tutor_profile_id=t.id, **s.model_dump()))
     db.commit()
+    added = {(s.weekday, m) for s in ordered for m in range(s.start_minute, s.end_minute, 15)} - before
+    if len(added) >= 2:  # at least 30 new minutes a week
+        from app.api.tutor_extras import announce_new_times
+
+        announce_new_times(db, t)
     return _my_out(db, t)
 
 
@@ -257,6 +267,9 @@ class TutorCard(BaseModel):
     reviews: int
     lessons_completed: int
     next_open: datetime | None = None   # the first time open to book, only when the list was asked for "free this week"
+    package_discount: int = 0           # lesson packages offered at this discount (0 = none)
+    has_video: bool = False             # an approved intro video
+    favourite: bool = False             # the signed-in person saved this tutor
 
 
 def _rating(db: Session, tutor_id: str) -> tuple[float | None, int]:
@@ -271,7 +284,7 @@ def _card(db: Session, t: TutorProfile) -> TutorCard:
     done = db.scalar(select(func.count(Booking.id)).where(Booking.tutor_profile_id == t.id, Booking.status == "completed")) or 0
     return TutorCard(id=t.id, name=u.profile.full_name if u else "", headline=t.headline, bio=t.bio, subjects=t.subjects, languages=t.languages,  # type: ignore[union-attr]
                      grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone, teaches_minors=t.minors_cleared,
-                     rating=rating, reviews=n, lessons_completed=done)
+                     rating=rating, reviews=n, lessons_completed=done, package_discount=t.package_discount, has_video=t.video_status == "approved")
 
 
 def _viewer_is_minor(db: Session, ctx: AuthContext | None) -> bool:
@@ -329,6 +342,7 @@ def list_tutors(subject: str | None = Query(default=None, max_length=60), langua
         picked.append(t)
     ids = [t.id for t in picked]
     ratings, done = _ratings(db, ids), _completed(db, ids)
+    faves = set(db.scalars(select(FavouriteTutor.tutor_profile_id).where(FavouriteTutor.user_id == ctx.user.id))) if ctx else set()
     users = {u.id: u for u in db.scalars(select(User).where(User.id.in_([t.user_id for t in picked])))} if picked else {}
     out = []
     for t in picked:
@@ -345,7 +359,8 @@ def list_tutors(subject: str | None = Query(default=None, max_length=60), langua
         out.append(TutorCard(id=t.id, name=u.profile.full_name if u and u.profile else "", headline=t.headline, bio=t.bio, subjects=t.subjects,
                              languages=t.languages, grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone,
                              teaches_minors=t.minors_cleared, rating=round(avg, 1) if avg is not None else None, reviews=n,
-                             lessons_completed=done.get(t.id, 0), next_open=nxt))
+                             lessons_completed=done.get(t.id, 0), next_open=nxt, package_discount=t.package_discount,
+                             has_video=t.video_status == "approved", favourite=t.id in faves))
     if sort == "recommended":
         out.sort(key=lambda c: (-_score(c.rating, c.reviews), -c.lessons_completed))
     elif sort == "rating":
@@ -398,7 +413,8 @@ def tutor_detail(tutor_id: str, ctx: AuthContext | None = Depends(optional_auth)
     reviews = []
     for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id, TutorReview.hidden.is_(False)).order_by(TutorReview.created_at.desc()).limit(10)):
         reviews.append(_review_out(db, r))
-    return TutorDetail(**_card(db, t).model_dump(), recent_reviews=reviews)
+    fave = ctx is not None and db.scalar(select(FavouriteTutor.id).where(FavouriteTutor.user_id == ctx.user.id, FavouriteTutor.tutor_profile_id == t.id)) is not None
+    return TutorDetail(**(_card(db, t).model_dump() | {"favourite": fave}), recent_reviews=reviews)
 
 
 @router.get("/tutors/{tutor_id}/open-times", response_model=list[datetime])
@@ -423,6 +439,7 @@ class BookingIn(StrictModel):
     subject: str = Field(min_length=1, max_length=60)
     note: str = Field(default="", max_length=1000)
     weeks: int = Field(default=1, ge=1, le=MAX_WEEKS)  # 1 = one lesson; 2-8 = the same time every week
+    package_id: str | None = None                       # book from a lesson package (no payment per lesson)
 
 
 class BookingOut(BaseModel):
@@ -451,6 +468,8 @@ class BookingOut(BaseModel):
     series_index: int              # this lesson's place in the series (1 = first); 1 for a single lesson
     series_size: int               # lessons in the series; 1 for a single lesson
     series_waiting: int            # lessons in the series still waiting for this person's answer (tutor or guardian)
+    package_id: str | None         # booked from a lesson package
+    on_time_off: bool              # for the tutor: this open lesson falls on a day they marked as time off
     report: dict | None            # the tutor's lesson report, for the tutor, the student and the parent
     can_report: bool               # the tutor can write or change the report now
     calls_available: bool          # built-in video lessons are switched on and this lesson is confirmed
@@ -489,7 +508,9 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=minor,
         needs_guardian=b.status == "pending_guardian", can_review=reviewer and rev is None and _review_open(b),
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and reviewer else None,
-        series_id=b.series_id, series_index=index, series_size=size, series_waiting=waiting,
+        series_id=b.series_id, series_index=index, series_size=size, series_waiting=waiting, package_id=b.package_id,
+        on_time_off=role == "tutor" and b.status in ("requested", "accepted") and t is not None and as_utc(b.start_at) > utcnow()
+        and on_time_off(days_off(db, t.id), zone(t.time_zone), as_utc(b.start_at), as_utc(b.end_at)),
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
         report=_report_out(rep), can_report=role == "tutor" and _can_report(b),
     )
@@ -526,6 +547,19 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons are 30, 60, 90 or 120 minutes.")
     if body.subject not in t.subjects:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose one of the tutor's subjects.")
+    pk = None
+    if body.package_id:
+        from app.payments.service import package_left
+
+        pk = db.get(LessonPackage, body.package_id)
+        if pk is None or pk.student_user_id != ctx.user.id or pk.tutor_profile_id != t.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Package not found.")
+        if pk.status != "active":
+            raise HTTPException(status.HTTP_409_CONFLICT, "This package can't be used now.")
+        if body.duration_minutes != pk.duration_minutes or body.subject != pk.subject:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("This package is for {subject} lessons of {n} minutes.", subject=pk.subject, n=pk.duration_minutes))
+        if package_left(db, pk) < body.weeks:
+            raise HTTPException(status.HTTP_409_CONFLICT, tx("Your package has {n} lessons left.", n=package_left(db, pk)))
     start = (body.start_at if body.start_at.tzinfo else body.start_at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
     end = start + timedelta(minutes=body.duration_minutes)
     earliest, latest = notice_window()
@@ -537,13 +571,13 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
     if starts[-1] > latest:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("The last weekly lesson must be within the next {days} days. Choose fewer weeks.",
                                                                       days=get_settings().booking_max_days_ahead))
-    slots, tz = slots_of(db, t), zone(t.time_zone)
+    slots, tz, off = slots_of(db, t), zone(t.time_zone), days_off(db, t.id)
     many = len(starts) > 1
     # Lock the tutor while checking and booking, so two students cannot take the same time at the same moment.
     db.execute(select(TutorProfile.id).where(TutorProfile.id == t.id).with_for_update())
     for week, s0 in enumerate(starts, 1):
         e0 = s0 + timedelta(minutes=body.duration_minutes)
-        if not inside_availability(slots, tz, s0, e0):
+        if not inside_availability(slots, tz, s0, e0) or on_time_off(off, tz, s0, e0):
             raise HTTPException(status.HTTP_409_CONFLICT, tx("Week {n}: the tutor is not available at that time.", n=week) if many
                                 else "The tutor is not available at that time.")
         if clashes(db, tutor_id=t.id, start=s0, end=e0):
@@ -574,7 +608,8 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
         made.append(Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=s0, end_at=s0 + timedelta(minutes=body.duration_minutes),
                             duration_minutes=body.duration_minutes, subject=body.subject, note=body.note,
                             status="pending_guardian" if needs_guardian else "requested", guardian_user_id=guardian.id if guardian else None,
-                            price_amount=price_for(t, body.duration_minutes), currency=t.currency, series_id=series))
+                            price_amount=pk.price_amount // pk.size if pk else price_for(t, body.duration_minutes), currency=t.currency,
+                            series_id=series, package_id=pk.id if pk else None))
     db.add_all(made)
     db.flush()
     b = made[0]
@@ -631,7 +666,7 @@ def _accept(db: Session, b: Booking) -> bool:
                                           Booking.start_at < b.end_at, Booking.end_at > b.start_at).limit(1)):
         return False
     b.status = "accepted"
-    b.payment_status = "awaiting_payment" if b.price_amount > 0 else "not_required"
+    b.payment_status = "paid" if b.package_id else "awaiting_payment" if b.price_amount > 0 else "not_required"  # package lessons are paid already
     return True
 
 
@@ -1050,10 +1085,13 @@ def _admin_out(db: Session, t: TutorProfile) -> AdminTutorOut:
 
 
 @router.get("/admin/tutors", response_model=list[AdminTutorOut])
-def admin_tutors(status_: str | None = Query(default=None, alias="status", pattern="^(draft|submitted|approved|rejected|suspended)$"),
+def admin_tutors(status_: str | None = Query(default=None, alias="status", pattern="^(draft|submitted|approved|rejected|suspended|video)$"),
                  ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> list[AdminTutorOut]:
+    """status=video: tutors whose intro video waits for a check."""
     stmt = select(TutorProfile).order_by(TutorProfile.submitted_at.desc().nullslast(), TutorProfile.created_at.desc()).limit(200)
-    if status_:
+    if status_ == "video":
+        stmt = stmt.where(TutorProfile.video_status == "pending")
+    elif status_:
         stmt = stmt.where(TutorProfile.status == status_)
     return [_admin_out(db, t) for t in db.scalars(stmt)]
 

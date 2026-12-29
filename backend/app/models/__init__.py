@@ -7,7 +7,9 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIProviderC
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
-from app.models.marketplace import AvailabilitySlot, Booking, LessonJoin, LessonReport, TutorDocument, TutorProfile, TutorReview
+from app.models.marketplace import (
+    AvailabilitySlot, Booking, FavouriteTutor, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorProfile, TutorReview, TutorTimeOff,
+)
 from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
 from app.models.moderation import Report
@@ -70,6 +72,9 @@ __all__ = [
     "AvailabilitySlot",
     "Booking",
     "TutorReview",
+    "TutorTimeOff",
+    "FavouriteTutor",
+    "LessonPackage",
     "LessonJoin",
     "LessonReport",
     "Payment",

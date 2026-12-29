@@ -181,6 +181,11 @@ export const amM: Record<string, string> = {
   "You can rate this lesson in Family → your child → Tutor lessons.": "ይህን ትምህርት በ«ቤተሰቤ» → ልጅዎ → «የአስጠኚ ትምህርቶች» ውስጥ ደረጃ መስጠት ይችላሉ።",
   "Free this week": "በዚህ ሳምንት ክፍት",
   "Try fewer filters.": "ያነሱ ማጣሪያዎችን ይሞክሩ።",
+  "The video could not be played. Check your connection and try again.": "ቪዲዮውን ማጫወት አልተቻለም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።",
+  "Watch the intro video": "የመግቢያ ቪዲዮውን ይመልከቱ",
+  "Pause": "ለአፍታ አቁም",
+  "{n} lessons": "{n} ትምህርቶች",
+  "Lesson packages and your intro video are set on the website (Teach on Lisan).": "የትምህርት ጥቅሎችና የመግቢያ ቪዲዮዎ የሚዘጋጁት በድረ-ገጹ ላይ ነው («በሊሳን ያስተምሩ»)።",
 }
 
 export const arM: Record<string, string> = {
@@ -360,4 +365,9 @@ export const arM: Record<string, string> = {
   "You can rate this lesson in Family → your child → Tutor lessons.": "يمكنك تقييم هذا الدرس من «عائلتي» ← طفلك ← «دروس المدرسين».",
   "Free this week": "متاح هذا الأسبوع",
   "Try fewer filters.": "جرّب عددًا أقل من عوامل التصفية.",
+  "The video could not be played. Check your connection and try again.": "تعذّر تشغيل الفيديو. تحقّق من اتصالك وحاول مرة أخرى.",
+  "Watch the intro video": "شاهد الفيديو التعريفي",
+  "Pause": "إيقاف مؤقت",
+  "{n} lessons": "{n} دروس",
+  "Lesson packages and your intro video are set on the website (Teach on Lisan).": "تُضبط باقات الدروس وفيديوك التعريفي على الموقع («درّس على لسان»).",
 }

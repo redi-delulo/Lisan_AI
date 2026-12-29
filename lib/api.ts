@@ -237,6 +237,8 @@ export interface SystemStatus {
   jobs: { name: string; state: string; last_run: string | null; last_success: string | null; sent: number | null; error: string | null }[]
 }
 export interface WeekNumbers { days_active: number; ai_messages: number; practice_sets: number; exams_finished: number; exam_average_percent: number | null; lessons_completed: number }
+export type TimeOff = { id: string; first_day: string; last_day: string; note: string; waiting_requests: number; confirmed_lessons: number }
+export type LessonPackage = { id: string; tutor_id: string; tutor_name: string; student_name: string; for_child: boolean; size: number; duration_minutes: number; subject: string; discount_percent: number; price_amount: number; currency: string; status: "awaiting_payment" | "active" | "refund_pending" | "refunded" | "cancelled"; used: number; left: number; refunded_lessons: number; can_pay: boolean; can_refund: boolean; mine: boolean; created_at: string }
 export type SeriesResult = { done: number; left: number; message: string }
 export type WeekTutorLesson = { id: string; subject: string; start_at: string; duration_minutes: number; status: "accepted" | "completed"; tutor_name: string; report: { covered: string; homework: string; how_it_went: HowItWent | null } | null; rating: number | null; can_rate: boolean }
 export interface FamilyWeekChild {
@@ -325,15 +327,15 @@ export type AssessmentInput = { grade_subject_id: string; title: string; kind: "
 // --- Marketplace (Phase 7) ---
 export type Slot = { weekday: number; start_minute: number; end_minute: number }
 export type TutorDocument = { id: string; kind: "id_document" | "qualification" | "background_check"; file_name: string; status: "pending" | "accepted" | "rejected"; created_at: string }
-export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[] }
+export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[]; package_discount: number; video_status: "none" | "pending" | "approved" | "rejected"; video_note: string }
 export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
-export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number; next_open: string | null }
+export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number; next_open: string | null; package_discount: number; has_video: boolean; favourite: boolean }
 export type TutorReview = { id: string; rating: number; comment: string; student: string; by_parent: boolean; created_at: string; reply: string | null; reply_at: string | null }
 export type TutorDetail = TutorCard & { recent_reviews: TutorReview[] }
 export type TutorSort = "recommended" | "rating" | "price_low" | "price_high"
 export type MyReview = TutorReview & { subject: string; lesson_at: string; hidden: boolean; can_reply: boolean }
 export type AdminReview = TutorReview & { tutor_id: string; tutor_name: string; hidden: boolean; reports: number }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
 export type CallInfo = { url: string; token: string; room: string; expires_at: string; role: "student" | "tutor" | "guardian"; server: "primary" | "backup"; has_backup: boolean; subject: string; tutor_name: string; student_name: string }
@@ -341,7 +343,7 @@ export type AdminTutor = MyTutor & { user_id: string; name: string; email: strin
 
 // --- Payments (Phase 8) ---
 export type PaymentsConfig = { enabled: boolean; provider: string | null; platform_fee_percent: number; full_refund_hours: number; min_payout_birr: number }
-export type PaymentInfo = { id: string; purpose: "lesson" | "membership"; booking_id: string | null; subscription_id: string | null; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
+export type PaymentInfo = { id: string; purpose: "lesson" | "membership" | "package"; booking_id: string | null; subscription_id: string | null; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
 export type Payout = { id: string; amount_cents: number; currency: string; status: "requested" | "paid" | "rejected"; method: string; bank_name: string; account_name: string; account_last4: string; reference: string | null; note: string; created_at: string; processed_at: string | null; tutor_name: string | null }
 export type Earnings = { currency: string; platform_fee_percent: number; pending_cents: number; available_cents: number; requested_cents: number; paid_out_cents: number; min_payout_cents: number; account: { method: string; bank_name: string; account_name: string; account_last4: string } | null; lines: Array<{ booking_id: string; subject: string; start_at: string; booking_status: string; amount_cents: number; platform_fee_cents: number; tutor_amount_cents: number }>; payouts: Payout[] }
 export type FinancePayment = PaymentInfo & { payer_name: string; tutor_name: string; subject: string; lesson_at: string; platform_fee_cents: number; tutor_amount_cents: number; provider_reference: string | null; refund_reason: string; refund_reference: string | null; paid_at: string | null }
@@ -572,7 +574,7 @@ export const api = {
   setAvailability: (slots: Slot[]) => request<MyTutor>("PUT", "/tutors/me/availability", slots),
   submitTutor: () => request<MyTutor>("POST", "/tutors/me/submit"),
   bookings: () => request<Booking[]>("GET", "/bookings"),
-  createBooking: (body: { tutor_id: string; start_at: string; duration_minutes: number; subject: string; note: string; weeks?: number }) => request<Booking>("POST", "/bookings", body),
+  createBooking: (body: { tutor_id: string; start_at: string; duration_minutes: number; subject: string; note: string; weeks?: number; package_id?: string }) => request<Booking>("POST", "/bookings", body),
   acceptBooking: (id: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/accept`),
   declineBooking: (id: string, reason: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/decline`, { reason }),
   acceptSeries: (id: string) => request<SeriesResult>("POST", `/bookings/${encodeURIComponent(id)}/accept-series`),
@@ -586,6 +588,24 @@ export const api = {
   childBookings: (childId: string) => request<Booking[]>("GET", `/family/children/${encodeURIComponent(childId)}/bookings`),
   decideChildBooking: (id: string, decision: "approve" | "decline", reason = "", series = false) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/${decision}`, { reason, series }),
   reviewChildLesson: (id: string, rating: number, comment: string) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/review`, { rating, comment }),
+  timeOff: () => request<TimeOff[]>("GET", "/tutors/me/time-off"),
+  addTimeOff: (body: { first_day: string; last_day: string; note: string }) => request<TimeOff>("POST", "/tutors/me/time-off", body),
+  removeTimeOff: (id: string) => request<void>("DELETE", `/tutors/me/time-off/${encodeURIComponent(id)}`),
+  favouriteTutors: () => request<TutorCard[]>("GET", "/tutors/favourites"),
+  saveTutor: (id: string) => request<void>("PUT", `/tutors/${encodeURIComponent(id)}/favourite`),
+  unsaveTutor: (id: string) => request<void>("DELETE", `/tutors/${encodeURIComponent(id)}/favourite`),
+  tutorVideoUrl: (id: string) => `${BASE}/tutors/${encodeURIComponent(id)}/video`,
+  myVideoUrl: () => `${BASE}/tutors/me/video`,
+  adminVideoUrl: (id: string) => `${BASE}/admin/tutors/${encodeURIComponent(id)}/video`,
+  uploadVideo: (file: File) => { const f = new FormData(); f.append("file", file); return request<{ video_status: string }>("POST", "/tutors/me/video", f) },
+  deleteVideo: () => request<void>("DELETE", "/tutors/me/video"),
+  decideVideo: (id: string, decision: "approve" | "reject", note = "") => request<{ video_status: string }>("POST", `/admin/tutors/${encodeURIComponent(id)}/video`, { decision, note }),
+  setPackageDiscount: (discount: number) => request<{ package_discount: number }>("PUT", "/tutors/me/packages", { discount }),
+  packages: (tutorId?: string) => request<LessonPackage[]>("GET", `/packages${tutorId ? `?tutor_id=${encodeURIComponent(tutorId)}` : ""}`),
+  buyPackage: (body: { tutor_id: string; size: number; duration_minutes: number; subject: string; child_id?: string }) => request<LessonPackage>("POST", "/packages", body),
+  cancelPackage: (id: string) => request<void>("DELETE", `/packages/${encodeURIComponent(id)}`),
+  refundPackage: (id: string) => request<LessonPackage>("POST", `/packages/${encodeURIComponent(id)}/refund`),
+  packageCheckout: (id: string) => request<PaymentInfo>("POST", `/payments/packages/${encodeURIComponent(id)}/checkout`),
   myReviews: () => request<MyReview[]>("GET", "/tutors/me/reviews"),
   replyToReview: (id: string, text: string) => request<MyReview>("PUT", `/tutors/me/reviews/${encodeURIComponent(id)}/reply`, { text }),
   adminReviews: (hidden?: boolean) => request<AdminReview[]>("GET", `/admin/tutors/reviews${hidden === undefined ? "" : `?hidden=${hidden}`}`),

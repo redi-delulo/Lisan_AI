@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.base import utcnow
 from app.membership.service import activate
-from app.models.marketplace import Booking
+from app.models.marketplace import OPEN_BOOKING_STATUSES, Booking, LessonPackage
 from app.models.membership import Subscription
 from app.models.payments import Payment, Payout
 from app.payments.providers import PaymentProvider, Verification
@@ -42,6 +42,14 @@ def apply_verification(db: Session, p: Payment, v: Verification) -> bool:
             p.status = "paid"
             activate(db, sub)
             return True
+        if p.purpose == "package":
+            pk = db.get(LessonPackage, p.package_id) if p.package_id else None
+            p.paid_at, p.provider_reference = utcnow(), v.reference
+            if pk is None or pk.status != "awaiting_payment":
+                p.status, p.refund_reason = "refund_pending", "Duplicate or unknown package payment."
+                return False
+            p.status, pk.status = "paid", "active"
+            return True
         b = db.get(Booking, p.booking_id) if p.booking_id else None
         if b is not None and paid_payment(db, b.id) is not None:
             # Paid twice for one lesson: keep this one as a refund for finance to return.
@@ -69,12 +77,47 @@ def settle(db: Session, provider: PaymentProvider, p: Payment) -> bool:
 
 def start_refund(db: Session, booking: Booking, reason: str) -> bool:
     """Mark a paid lesson for a full refund (finance completes it in the provider dashboard)."""
+    if booking.package_id:
+        # A lesson from a package has no payment of its own: it goes back into the package instead.
+        if booking.payment_status == "paid":
+            booking.payment_status = "returned"
+        return False
     p = db.scalar(select(Payment).where(Payment.booking_id == booking.id, Payment.status == "paid"))
     if p is None:
         return False
     p.status, p.refund_reason = "refund_pending", reason
     booking.payment_status = "refund_pending"
     return True
+
+
+# --- Lesson packages -----------------------------------------------------------------------------
+def package_used(db: Session, pk: LessonPackage) -> int:
+    """Lessons taken from a package: booked or waiting (they hold their place), done, or cancelled too late."""
+    return int(db.scalar(select(func.count(Booking.id)).where(
+        Booking.package_id == pk.id,
+        (Booking.status.in_((*OPEN_BOOKING_STATUSES, "completed"))) | ((Booking.status == "cancelled") & (Booking.payment_status == "not_refunded")),
+    )) or 0)
+
+
+def package_left(db: Session, pk: LessonPackage) -> int:
+    return 0 if pk.status != "active" else max(0, pk.size - package_used(db, pk) - pk.refunded_lessons)
+
+
+def package_payment(db: Session, pk: LessonPackage) -> Payment | None:
+    return db.scalar(select(Payment).where(Payment.package_id == pk.id, Payment.status.in_(("paid", "refund_pending", "refunded"))))
+
+
+def package_lesson_share(db: Session, tutor_profile_id: str) -> dict[str, tuple[str, int]]:
+    """For each package lesson of this tutor that counts as taught or held: (booking status, the tutor's share in cents).
+    The share is the package's tutor amount divided by the number of lessons in it."""
+    out: dict[str, tuple[str, int]] = {}
+    rows = db.execute(select(Booking.id, Booking.status, Booking.payment_status, Payment.tutor_amount_cents, LessonPackage.size)
+                      .join(LessonPackage, LessonPackage.id == Booking.package_id).join(Payment, Payment.package_id == LessonPackage.id)
+                      .where(Booking.tutor_profile_id == tutor_profile_id, Payment.status.in_(("paid", "refund_pending", "refunded")),
+                             Booking.payment_status.in_(("paid", "not_refunded")))).all()
+    for bid, st, pay, tutor_cents, size in rows:
+        out[bid] = (st, int(tutor_cents) // int(size))
+    return out
 
 
 @dataclass
@@ -93,6 +136,12 @@ def earnings(db: Session, tutor_profile_id: str) -> Earnings:
     pending = sum(int(v) for s, v in rows if s == "accepted")
     # Completed lessons, and late cancellations by the student (no refund), are earned.
     earned = sum(int(v) for s, v in rows if s in ("completed", "cancelled"))
+    # Lessons from packages earn their share of the package as they happen.
+    for st, share in package_lesson_share(db, tutor_profile_id).values():
+        if st == "accepted":
+            pending += share
+        elif st in ("completed", "cancelled"):
+            earned += share
     payouts = db.execute(select(Payout.status, func.coalesce(func.sum(Payout.amount_cents), 0))
                          .where(Payout.tutor_profile_id == tutor_profile_id).group_by(Payout.status)).all()
     requested = sum(int(v) for s, v in payouts if s == "requested")

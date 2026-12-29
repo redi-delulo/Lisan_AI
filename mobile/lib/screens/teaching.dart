@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_report.dart';
+import 'tutor_more.dart';
 import 'tutor_ratings.dart';
 import 'tutors.dart';
 
@@ -14,11 +15,12 @@ class TeachingScreen extends StatelessWidget {
   const TeachingScreen({super.key});
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(title: Text(tr('Teaching')),
-              bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings'))])),
-          body: const TabBarView(children: [TeachingLessons(), EarningsView(), TutorRatingsView()]),
+              bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
+                  tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings')), Tab(text: tr('Time off'))])),
+          body: const TabBarView(children: [TeachingLessons(), EarningsView(), TutorRatingsView(), TimeOffView()]),
         ),
       );
 }

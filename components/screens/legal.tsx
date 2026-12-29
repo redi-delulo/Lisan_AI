@@ -40,8 +40,8 @@ export function PrivacyScreen() {
         <li><strong>Account:</strong> name, email (or a username for children created by a parent), date of birth, role (student, parent, tutor), language and display settings, and an optional profile photo (stored as a small square copy with hidden details such as location removed; seen only by you, a linked parent and our support team). Passwords are stored only as a secure one-way hash.</li>
         <li><strong>Learning:</strong> your messages to the AI tutor and its answers, practice sets, questions you ask about textbook chapters, quiz and exam answers and scores.</li>
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
-        <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>
-        <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown; the tutor may answer a rating once); payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
+        <li><strong>Tutors:</strong> profile, availability, days off (with an optional note only the tutor sees), an optional intro video (shown publicly on the tutor’s page only after our team approves it), and identity, qualification and police-clearance documents (seen only by our verification team).</li>
+        <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown; the tutor may answer a rating once); lesson packages (how many lessons are left) and the tutors you saved; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
         <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video, chat messages or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
@@ -110,6 +110,7 @@ export function TermsScreen() {
         <li>Paid plans last the number of days shown and do not renew automatically. Prices are in Ethiopian Birr and shown before you pay.</li>
         <li>Lessons are paid after the tutor accepts. Full refund if you cancel at least 24 hours before the lesson or if the tutor cancels; later cancellations are not refunded.</li>
         <li>Tutors receive 75% of the lesson price; Lisan keeps 25% for running the platform and payment costs.</li>
+        <li>Lesson packages are paid in advance. Lessons not booked yet can be refunded at any time; a lesson cancelled at least 24 hours before goes back into the package, a later cancellation uses it up.</li>
       </ul>
 
       <h2>Tutors</h2>

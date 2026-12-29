@@ -26,6 +26,8 @@ Edge cases handled: wrong amount → failed; payment arriving after the lesson w
 | Student cancels later | No refund; tutor keeps the fee (`not_refunded`) |
 | Tutor cancels/declines after payment, or tutor suspended | Full refund |
 
+**Lesson packages** (5 or 10 lessons at the tutor's discount, `lesson_packages`, payment purpose `package`): lessons booked from a package have no payment of their own (`bookings.package_id`, `payment_status` `paid` once accepted). A lesson cancelled in time — by the student at least 24 h before, or by the tutor — goes back into the package (`payment_status` `returned`); a late cancellation by the student uses it up (`not_refunded`). The payer can ask for a refund of the lessons not booked yet at any time: the package payment becomes `refund_pending` with `refund_cents` = unused lessons × the package price per lesson, and Finance → Refunds shows that part amount. The tutor earns each package lesson's share (the package's tutor amount ÷ lessons) when it is taught or cancelled late, like a single lesson.
+
 Refunds are marked `refund_pending`. Finance sends them from the **Chapa dashboard**, then records the reference in **Finance → Refunds to send**; the payer is emailed.
 
 ## Tutor earnings and payouts

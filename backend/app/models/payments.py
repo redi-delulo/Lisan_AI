@@ -17,7 +17,8 @@ class Payment(IdMixin, TimestampMixin, Base):
     __tablename__ = "payments"
     __table_args__ = (Index("ix_payments_paid_at", "paid_at"),)
 
-    purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership
+    purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership | package
+    package_id: Mapped[str | None] = mapped_column(ForeignKey("lesson_packages.id", ondelete="RESTRICT"), index=True)
     booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True)
     subscription_id: Mapped[str | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="RESTRICT"), index=True)
     payer_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -34,6 +35,8 @@ class Payment(IdMixin, TimestampMixin, Base):
     failure_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refund_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # Part refund (unused lessons of a package): how much to give back. None = the whole amount.
+    refund_cents: Mapped[int | None] = mapped_column(Integer)
     refund_reference: Mapped[str | None] = mapped_column(String(128))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

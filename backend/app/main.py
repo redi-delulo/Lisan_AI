@@ -15,7 +15,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace, payments, membership, photos, reports, competitions, notices, classes, push, admin_system
+from app.api import admin, admin_ai, ai, auth, content, family, practice, school, siltigna, users, exams, exams_content, marketplace, payments, tutor_extras, membership, photos, reports, competitions, notices, classes, push, admin_system
 from app.core.config import get_settings
 from app.i18n import current_lang, pick_lang, translate, tx
 from app.ops.request_log import RequestLog, request_id
@@ -105,5 +105,5 @@ def ready() -> JSONResponse:
         return JSONResponse({"status": "database unavailable"}, status_code=503)
 
 
-for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, marketplace.router, payments.router, membership.router, reports.router, photos.router, competitions.router, notices.router, classes.router, push.router, admin_system.router):
+for router in (auth.router, users.router, admin.router, admin_ai.router, ai.router, practice.router, family.router, siltigna.router, content.router, school.router, exams.router, exams_content.router, tutor_extras.router, marketplace.router, payments.router, membership.router, reports.router, photos.router, competitions.router, notices.router, classes.router, push.router, admin_system.router):
     app.include_router(router, prefix="/api/v1")

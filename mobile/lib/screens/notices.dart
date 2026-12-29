@@ -84,6 +84,16 @@ const i18nServerTexts = [
   'The tutor answered your rating',
   '{tutor} answered your rating of the {subject} lesson on {when}.',
   "{tutor} answered your rating of your child's {subject} lesson on {when}.",
+  'Package paid',
+  "We received {amount} for {n} {subject} lessons with {tutor}. Book them from the tutor's page.",
+  'A package was bought',
+  '{name} bought {n} {subject} lessons with you. Their bookings from it need no payment.',
+  'New free times',
+  '{tutor} added new free times. Book a lesson before they are taken.',
+  'Your intro video is live',
+  'Our team approved your intro video. It now shows on your page.',
+  'About your intro video',
+  'Our team could not approve your intro video. See the note and upload a new one.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

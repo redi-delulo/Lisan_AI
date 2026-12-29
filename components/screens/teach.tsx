@@ -9,6 +9,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { MyReviews } from "@/components/screens/tutor-reviews"
+import { PackagePanel, TimeOffPanel, VideoPanel } from "@/components/screens/tutor-tools"
 import { LANG_NAMES } from "@/components/screens/tutors"
 import { api, ApiError, MyTutor, Slot, TutorDocument } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -65,6 +66,9 @@ export function TeachScreen() {
       {me?.review_comment && (me.status === "rejected" || me.status === "suspended") && <ErrorState message={`${t("From our team:")} ${me.review_comment}`} />}
       {me?.status === "approved" && <Card className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="font-bold text-[var(--navy)]">{me.minors_cleared ? t("You can teach students of all ages.") : t("You can teach adults (18+).")}</span><span className="flex flex-wrap gap-2"><Link href="/earnings" className="btn-secondary inline-flex min-h-0 items-center px-4 py-2">{t("Earnings")}</Link><Link href="/bookings" className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2"><CalendarDays className="h-5 w-5" /> {t("Lesson requests")}</Link></span></Card>}
       {me?.status === "approved" && <MyReviews />}
+      {me?.status === "approved" && <TimeOffPanel />}
+      {me?.status === "approved" && <PackagePanel me={me} onSaved={setMe} />}
+      {me && <VideoPanel me={me} onChanged={setMe} />}
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       <ProfileForm me={me} onSaved={(m, text) => { setMe(m); setMsg(text); setError(null) }} onError={setError} />

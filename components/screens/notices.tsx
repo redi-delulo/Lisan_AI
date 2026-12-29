@@ -38,6 +38,7 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Thank you for your Siltigna"), t("A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
   t("About your Siltigna suggestion"), t("A reviewer did not use your Siltigna “{siltigna}” this time."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
+  t("Package paid"), t("We received {amount} for {n} {subject} lessons with {tutor}. Book them from the tutor's page."), t("A package was bought"), t("{name} bought {n} {subject} lessons with you. Their bookings from it need no payment."), t("New free times"), t("{tutor} added new free times. Book a lesson before they are taken."), t("Your intro video is live"), t("Our team approved your intro video. It now shows on your page."), t("About your intro video"), t("Our team could not approve your intro video. See the note and upload a new one."),
   t("Your lesson starts soon"), t("Your {subject} lesson with {tutor} starts at {when}."),
   t("Your child's lesson starts soon"), t("{name}'s {subject} lesson with {tutor} starts at {when}."),
   t("Your {subject} lesson with {student} starts at {when}."),

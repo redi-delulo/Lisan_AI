@@ -22,7 +22,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.rate_limit import limiter
 from app.models.base import as_utc, utcnow
-from app.models.marketplace import Booking, TutorProfile
+from app.models.marketplace import Booking, LessonPackage, TutorProfile
 from app.models.membership import Subscription
 from app.models.payments import Payment, Payout, PayoutAccount
 from app.models.user import User
@@ -128,6 +128,16 @@ def checkout(booking_id: str, request: Request, ctx: AuthContext = Depends(curre
 
 
 def _after_paid(db: Session, p: Payment) -> None:
+    if p.purpose == "package":
+        pk = db.get(LessonPackage, p.package_id) if p.package_id else None
+        t = db.get(TutorProfile, pk.tutor_profile_id) if pk else None
+        if pk and t:
+            tu, st = db.get(User, t.user_id), db.get(User, pk.student_user_id)
+            first = ((st.profile.full_name if st and st.profile else "").split() or [""])[0]
+            notify(db, tu, "payment.package_sold", commit=False, name=first, n=pk.size, subject=pk.subject)
+            notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.package_received", commit=False,
+                   amount=_birr(p.amount_cents), n=pk.size, subject=pk.subject, tutor=tu.profile.full_name if tu and tu.profile else "")
+        return
     if p.purpose == "membership":
         sub = db.get(Subscription, p.subscription_id) if p.subscription_id else None
         if sub and sub.ends_at:
@@ -281,6 +291,15 @@ def my_earnings(ctx: AuthContext = Depends(require_permission("tutor:teach")), d
                          platform_fee_cents=p.platform_fee_cents, tutor_amount_cents=p.tutor_amount_cents)
              for p, b in db.execute(select(Payment, Booking).join(Booking, Booking.id == Payment.booking_id)
                                     .where(Booking.tutor_profile_id == t.id, Payment.status == "paid").order_by(Booking.start_at.desc()).limit(100))]
+    from app.payments.service import package_lesson_share
+
+    shares = package_lesson_share(db, t.id)
+    for b in db.scalars(select(Booking).where(Booking.id.in_(list(shares))).order_by(Booking.start_at.desc()).limit(100)) if shares else []:
+        share = shares[b.id][1]
+        fee = share * get_settings().platform_fee_percent // (100 - get_settings().platform_fee_percent)  # shown like other lessons
+        lines.append(EarningLine(booking_id=b.id, subject=b.subject, start_at=as_utc(b.start_at), booking_status=b.status, amount_cents=share + fee,
+                                 platform_fee_cents=fee, tutor_amount_cents=share))
+    lines.sort(key=lambda x: x.start_at, reverse=True)
     payouts = db.scalars(select(Payout).where(Payout.tutor_profile_id == t.id).order_by(Payout.created_at.desc()).limit(50))
     return EarningsOut(currency=t.currency, platform_fee_percent=get_settings().platform_fee_percent, pending_cents=e.pending_cents,
                        available_cents=e.available_cents, requested_cents=e.requested_cents, paid_out_cents=e.paid_out_cents,
@@ -349,18 +368,21 @@ class FinancePaymentOut(PaymentOut):
     refund_reason: str
     refund_reference: str | None
     paid_at: datetime | None
+    refund_cents: int | None = None   # part refund (unused package lessons); None = the whole amount
 
 
 def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
     b = db.get(Booking, p.booking_id) if p.booking_id else None
-    t = db.get(TutorProfile, b.tutor_profile_id) if b else None
+    pk = db.get(LessonPackage, p.package_id) if p.package_id else None
+    t = db.get(TutorProfile, b.tutor_profile_id if b else pk.tutor_profile_id) if (b or pk) else None
     tu = db.get(User, t.user_id) if t else None
     pu = db.get(User, p.payer_user_id) if p.payer_user_id else None
     sub = db.get(Subscription, p.subscription_id) if p.subscription_id else None
     return FinancePaymentOut(**_out(p).model_dump(), payer_name=pu.profile.full_name if pu else "", tutor_name=tu.profile.full_name if tu else ("Lisan membership" if sub else ""),  # type: ignore[union-attr]
-                             subject=b.subject if b else (f"{sub.plan_name} plan" if sub else ""), lesson_at=as_utc(b.start_at) if b else as_utc(p.created_at), platform_fee_cents=p.platform_fee_cents,
+                             subject=b.subject if b else (f"{pk.size} × {pk.subject} (package)" if pk else f"{sub.plan_name} plan" if sub else ""),
+                             lesson_at=as_utc(b.start_at) if b else as_utc(p.created_at), platform_fee_cents=p.platform_fee_cents,
                              tutor_amount_cents=p.tutor_amount_cents, provider_reference=p.provider_reference, refund_reason=p.refund_reason,
-                             refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None)
+                             refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None, refund_cents=p.refund_cents)
 
 
 @router.get("/finance/summary")
@@ -373,8 +395,8 @@ def finance_summary(ctx: AuthContext = Depends(require_permission("finance:read"
         "gross_received_cents": total(Payment.amount_cents, Payment.status.in_(received)),
         "platform_fees_cents": total(Payment.platform_fee_cents, Payment.status == "paid"),
         "tutor_share_cents": total(Payment.tutor_amount_cents, Payment.status == "paid"),
-        "refunds_pending_cents": total(Payment.amount_cents, Payment.status == "refund_pending"),
-        "refunded_cents": total(Payment.amount_cents, Payment.status == "refunded"),
+        "refunds_pending_cents": total(func.coalesce(Payment.refund_cents, Payment.amount_cents), Payment.status == "refund_pending"),
+        "refunded_cents": total(func.coalesce(Payment.refund_cents, Payment.amount_cents), Payment.status == "refunded"),
         "payouts_requested_cents": total(Payout.amount_cents, Payout.status == "requested"),
         "payouts_paid_cents": total(Payout.amount_cents, Payout.status == "paid"),
         "membership_revenue_cents": total(Payment.amount_cents, Payment.status == "paid", Payment.purpose == "membership"),
@@ -406,13 +428,16 @@ def mark_refunded(payment_id: str, body: ReferenceIn, request: Request, ctx: Aut
     if p.status != "refund_pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment is not waiting for a refund.")
     p.status, p.refund_reference, p.refunded_at, p.refunded_by = "refunded", body.reference, utcnow(), ctx.user.id
+    pk = db.get(LessonPackage, p.package_id) if p.package_id else None
+    if pk is not None and pk.status == "refund_pending":
+        pk.status = "refunded"
     b = db.get(Booking, p.booking_id) if p.booking_id else None
     if b is not None and b.payment_status == "refund_pending":
         b.payment_status = "refunded"
     audit.record(db, "payment.refunded", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
-                 details={"amount_cents": p.amount_cents, "reference": body.reference})
+                 details={"amount_cents": p.refund_cents or p.amount_cents, "reference": body.reference})
     db.commit()
-    notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.refund", amount=_birr(p.amount_cents), reference=body.reference)
+    notify(db, db.get(User, p.payer_user_id) if p.payer_user_id else None, "payment.refund", amount=_birr(p.refund_cents or p.amount_cents), reference=body.reference)
     return _fin_payment(db, p)
 
 

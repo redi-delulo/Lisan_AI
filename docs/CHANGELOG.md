@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc46 — Tutor time off, lesson packages, saved tutors, intro videos (2026-12-29)
+
+- **Time off:** tutors add whole days off (holidays, exams) in their own time zone, up to 90 days at a time and a year ahead (`/tutors/me/time-off`, `tutor_time_off`). Those days have no open times and can't be booked (weekly series too). Waiting requests and confirmed lessons on them are counted when the time off is added, and flagged for the tutor on each lesson. Website (Teach page) and app (Teaching → Time off).
+- **Lesson packages:** tutors choose a discount (5–30%, Teach page). Students buy 5 or 10 lessons of one length and subject and pay once with Chapa; parents buy for a child, who then books from it with the usual approval. Booking from a package needs no payment; lessons cancelled in time go back in; unused lessons can be refunded at any time as a part refund through the finance flow (`payments.refund_cents`); the tutor earns each lesson's share as it is taught (earnings and lines include them). Lessons page lists packages with Pay, Cancel and Refund unused lessons. Website and app. Migration 0034. docs/PAYMENTS.md.
+- **Saved tutors:** Save on a tutor's page; Saved tutors on Find Tutors (website and app); when a saved tutor adds at least 30 minutes of weekly time, adults who saved them get one notice (at most once a day per tutor).
+- **Intro videos:** tutors upload an MP4 or WebM (50 MB at most) on the Teach page; it plays on their page only after the verification team approves it (new "Intro videos" tab, approve or ask for a new one with a note). Served with byte ranges so phones can play it; the app loads it only when tapped (`video_player`).
+- Help Center: packages and saved tutors. Privacy policy: days off, intro video, packages, saved tutors.
+- Tests: backend 5 new (time off, favourites, video, packages, parent packages); app 50/50.
+
 ## 1.0.0-rc45 — Tutor answers to ratings, lesson reminders, Book again, tutor search filters (2026-12-28)
 
 - **Answers to ratings:** a tutor can answer each rating once (`PUT /tutors/me/reviews/{id}/reply`), shown under it on their page; contact details are refused when the student is under 18; the student, or for a child the parent, gets a notice. Tutors see their ratings on the Teach page and in the app (Teaching → Ratings). Administrators get a Ratings tab in Tutor checking: all, shown or hidden ratings, how often each was reported, Hide and Show again (`GET /admin/tutors/reviews`, `POST …/show`). Hidden ratings can't be answered.
