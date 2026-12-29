@@ -41,7 +41,7 @@ export function PrivacyScreen() {
         <li><strong>Learning:</strong> your messages to the AI tutor and its answers, practice sets, questions you ask about textbook chapters, quiz and exam answers and scores.</li>
         <li><strong>Family:</strong> links between parents and children, and the limits a parent sets.</li>
         <li><strong>Tutors:</strong> profile, availability, and identity, qualification and police-clearance documents (seen only by our verification team).</li>
-        <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown); payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
+        <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown; the tutor may answer a rating once); payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
         <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video, chat messages or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
@@ -51,7 +51,7 @@ export function PrivacyScreen() {
         <li>To run the service: sign you in, give AI feedback, show textbooks, mark quizzes, arrange and pay for lessons.</li>
         <li>To keep children safe: parental approval, limits, background checks for tutors of under-18s, and moderation of reports.</li>
         <li>To prevent abuse and fraud, and to meet legal and accounting duties.</li>
-        <li>To send emails you need (verification, lesson updates, receipts) and, for parents, a weekly learning summary you can turn off.</li>
+        <li>To send emails you need (verification, lesson updates and reminders about an hour before a lesson, receipts) and, for parents, a weekly learning summary you can turn off.</li>
       </ul>
       <p>We do not sell your data, show advertising, or use advertising or analytics trackers.</p>
 

@@ -9,7 +9,7 @@ import { ArrowLeft, BadgeCheck, CalendarDays, GraduationCap, Languages, Loader2,
 import { useAuth } from "@/components/auth-provider"
 import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
-import { api, ApiError, TutorCard, TutorDetail } from "@/lib/api"
+import { api, ApiError, TutorCard, TutorDetail, TutorSort } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 
@@ -41,16 +41,21 @@ function TutorList() {
   const [subject, setSubject] = useState("")
   const [language, setLanguage] = useState("")
   const [grade, setGrade] = useState(0)
+  const [maxRate, setMaxRate] = useState(0)
+  const [minRating, setMinRating] = useState(0)
+  const [freeWeek, setFreeWeek] = useState(false)
+  const [sort, setSort] = useState<TutorSort>("recommended")
   const [list, setList] = useState<TutorCard[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     setList(null)
     const t = window.setTimeout(() => {
-      api.tutors({ subject: subject.trim() || undefined, language: language || undefined, grade: grade || undefined }).then(setList).catch((e) => setError(errorText(e)))
+      api.tutors({ subject: subject.trim() || undefined, language: language || undefined, grade: grade || undefined, max_rate: maxRate || undefined,
+        min_rating: minRating || undefined, free_week: freeWeek, sort }).then(setList).catch((e) => setError(errorText(e)))
     }, 250)
     return () => window.clearTimeout(t)
-  }, [subject, language, grade])
+  }, [subject, language, grade, maxRate, minRating, freeWeek, sort])
 
   const canTeach = user && (user.permissions.includes("tutor:apply") || user.permissions.includes("tutor:teach"))
   return (
@@ -72,6 +77,24 @@ function TutorList() {
         </label>
         <label className="text-sm font-bold text-[var(--navy)]">{tr("Grade")}
           <select value={grade} onChange={(e) => setGrade(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold"><option value={0}>{tr("Any grade")}</option>{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{tr("Grade {n}", { n: g })}</option>)}</select>
+        </label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Price per hour")}
+          <select value={maxRate} onChange={(e) => setMaxRate(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold">
+            <option value={0}>{tr("Any price")}</option>{[200, 300, 500, 800].map((n) => <option key={n} value={n}>{tr("Up to {amount}", { amount: money(n, "ETB") })}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Rating")}
+          <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold">
+            <option value={0}>{tr("Any rating")}</option><option value={4}>{tr("4 stars or more")}</option><option value={4.5}>{tr("4.5 stars or more")}</option>
+          </select>
+        </label>
+        <label className="text-sm font-bold text-[var(--navy)]">{tr("Sort by")}
+          <select value={sort} onChange={(e) => setSort(e.target.value as TutorSort)} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 text-sm font-semibold">
+            <option value="recommended">{tr("Recommended")}</option><option value="rating">{tr("Best rated")}</option><option value="price_low">{tr("Lowest price")}</option><option value="price_high">{tr("Highest price")}</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)] sm:col-span-3">
+          <input type="checkbox" checked={freeWeek} onChange={(e) => setFreeWeek(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" /> {tr("Only tutors with free times in the next 7 days")}
         </label>
       </Card>
       {error && <ErrorState message={error} />}
@@ -97,6 +120,7 @@ function TutorList() {
                   <span className="inline-flex items-center gap-1"><Languages className="h-4 w-4" /> {t.languages.map((l) => tr(LANG_NAMES[l] ?? l)).join(", ")}</span>
                   <Stars rating={t.rating} reviews={t.reviews} />
                 </div>
+                {t.next_open && <p className="text-xs font-black text-[var(--green-dark)]">{tr("Next free time: {when}", { when: `${dayKey(t.next_open)}, ${timeLabel(t.next_open)}` })}</p>}
               </Card>
             </Link>
           ))}
@@ -104,6 +128,12 @@ function TutorList() {
       )}
     </div>
   )
+}
+
+/** The first open time on the same weekday and at the same clock time (in this device's time zone) as `like`. */
+export function sameSlot(times: string[], like: string): string | null {
+  const ref = new Date(like)
+  return times.find((ts) => { const d = new Date(ts); return d.getDay() === ref.getDay() && d.getHours() === ref.getHours() && d.getMinutes() === ref.getMinutes() && d.getTime() > Date.now() }) ?? null
 }
 
 function dayKey(iso: string) {
@@ -119,8 +149,13 @@ function TutorProfileView({ id }: { id: string }) {
   const { user } = useAuth()
   const [t, setT] = useState<TutorDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [duration, setDuration] = useState(60)
+  // "Book again" from Lessons: ?duration=60&subject=…&like=<the earlier lesson's start> presets the form.
+  const params = useSearchParams()
+  const again = params?.get("like") ?? null
+  const presetSubject = params?.get("subject") ?? undefined
+  const [duration, setDuration] = useState(() => { const d = Number(params?.get("duration")); return [30, 60, 90, 120].includes(d) ? d : 60 })
   const [weeks, setWeeks] = useState(1)
+  const [againNote, setAgainNote] = useState<"found" | "none" | null>(null)
   const [times, setTimes] = useState<string[] | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
@@ -130,8 +165,14 @@ function TutorProfileView({ id }: { id: string }) {
   useEffect(() => {
     setTimes(null)
     setStart(null)
-    api.tutorOpenTimes(id, duration).then((ts) => { setTimes(ts); setDay(ts[0] ? dayKey(ts[0]) : null) }).catch((e) => setError(errorText(e)))
-  }, [id, duration])
+    api.tutorOpenTimes(id, duration).then((ts) => {
+      setTimes(ts)
+      const same = again ? sameSlot(ts, again) : null
+      if (again) setAgainNote(same ? "found" : "none")
+      setDay(same ? dayKey(same) : ts[0] ? dayKey(ts[0]) : null)
+      if (same) setStart(same)
+    }).catch((e) => setError(errorText(e)))
+  }, [id, duration, again])
   const byDay = useMemo(() => {
     const m = new Map<string, string[]>()
     for (const ts of times ?? []) m.set(dayKey(ts), [...(m.get(dayKey(ts)) ?? []), ts])
@@ -191,6 +232,7 @@ function TutorProfileView({ id }: { id: string }) {
         ) : (
           <form method="post" onSubmit={submit} className="space-y-4">
             {error && <ErrorState message={error} />}
+            {againNote && <p role="status" className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{againNote === "found" ? tr("Booking again: same length and subject. We picked the same day and time, the next time it is free.") : tr("Booking again: same length and subject. That day and time isn't free in the next two weeks, so please choose another time.")}</p>}
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Lesson length")}>
               {[30, 60, 90, 120].map((d) => <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)} className={cn("rounded-xl px-4 py-2 text-sm font-bold", duration === d ? "bg-[var(--navy)] text-white" : "border border-[var(--border)] bg-white text-[var(--navy)]")}>{tr("{n} min", { n: d })} · {money(Math.round((t.hourly_rate * d) / 60), t.currency)}</button>)}
             </div>
@@ -214,7 +256,7 @@ function TutorProfileView({ id }: { id: string }) {
               </select>
             </label>
             {weeks > 1 && <p className="text-sm font-semibold text-[var(--text-secondary)]">{tr("Same day and time each week. The tutor answers all the lessons at once. You pay for each lesson on its own, and you can cancel any one of them.")}</p>}
-            <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" defaultValue={presetSubject && t.subjects.includes(presetSubject) ? presetSubject : undefined} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="block text-sm font-bold text-[var(--navy)]">{tr("What do you want help with? (optional)")}<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder={tr("e.g. Grade 8 fractions, preparing for a test")} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
             <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{tr("You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.")}</p>
             <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {start ? (weeks > 1 ? tr("Send request for {n} weeks from {when}", { n: weeks, when: `${dayKey(start)}, ${timeLabel(start)}` }) : tr("Send request for {when}", { when: `${dayKey(start)}, ${timeLabel(start)}` })) : tr("Send request")}</button>
@@ -229,6 +271,7 @@ function TutorProfileView({ id }: { id: string }) {
             <div key={r.id ?? i} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
               <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]">{"★".repeat(r.rating)}<span className="text-[var(--border)]">{"★".repeat(5 - r.rating)}</span> {r.by_parent ? tr("A parent") : r.student || tr("A student")} · {new Date(r.created_at).toLocaleDateString()}</p>
               {r.comment && <p className="text-sm font-medium text-[var(--navy)]" dir="auto">{r.comment}</p>}
+              {r.reply && <p className="mt-1 border-s-4 border-[var(--soft-blue)] ps-3 text-sm text-[var(--navy)]" dir="auto"><span className="font-black">{tr("Answer from {name}:", { name: t.name })}</span> {r.reply}</p>}
               {user && <ReportButton targetType="review" targetId={r.id} />}
             </div>
           ))}

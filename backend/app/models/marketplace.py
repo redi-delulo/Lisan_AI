@@ -93,6 +93,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     call_room_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Lessons booked together as "every week" share one series id. Each lesson is still paid and cancelled on its own.
     series_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # When the "starts soon" reminder went out (app/ops/lesson_reminders.py), so each lesson gets one.
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LessonReport(IdMixin, Base):
@@ -136,4 +138,7 @@ class TutorReview(IdMixin, Base):
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # For a child's lesson the parent or guardian writes the review; the child is never named on the tutor's page.
     by_guardian: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
+    # The tutor may answer a review once, shown under it on the tutor's page.
+    reply: Mapped[str | None] = mapped_column(Text)
+    reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

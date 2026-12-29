@@ -184,7 +184,8 @@ def _accounts_and_ai(db: Session) -> list[Check]:
     return out
 
 
-JOB_NAMES = {"reminders": "Study reminders job (hourly)", "weekly": "Weekly report job (Mondays)"}
+JOB_NAMES = {"reminders": "Study reminders job (hourly)", "weekly": "Weekly report job (Mondays)",
+             "lesson_reminders": "Lesson reminders job (every 10 minutes)", "lesson_rooms": "Lesson room closing job (every 5 minutes)"}
 
 
 def _jobs(db: Session) -> list[Check]:
@@ -192,7 +193,7 @@ def _jobs(db: Session) -> list[Check]:
 
     out = []
     for j in job_status(db):
-        name = JOB_NAMES[j["name"]]
+        name = JOB_NAMES.get(j["name"], j["name"])
         if j["state"] == "ok":
             out.append(_c(PASS, name, "Last success: {time}", time=j["last_success"]))
         elif j["state"] == "never ran":

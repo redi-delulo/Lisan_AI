@@ -21,7 +21,7 @@ from app.models.ops import JobRun
 
 KEEP = 200
 # How often each job should succeed. Preflight and the system status warn when the last success is older.
-EXPECTED = {"reminders": timedelta(hours=2), "weekly": timedelta(days=8)}
+EXPECTED = {"reminders": timedelta(hours=2), "weekly": timedelta(days=8), "lesson_reminders": timedelta(minutes=30)}
 
 
 def expected() -> dict[str, timedelta]:

@@ -58,6 +58,8 @@ export const SYSTEM_TEXTS = (t: (s: string) => string) => [
   t("Shared limits"),
   t("Staging must use a Chapa TEST key (CHASECK_TEST-...), never the live key"),
   t("Study reminders job (hourly)"),
+  t("Lesson reminders job (every 10 minutes)"),
+  t("Lesson room closing job (every 5 minutes)"),
   t("Super admins with 2-step verification: {n}"),
   t("TRUSTED_PROXY_HOPS is 0: after the first deploy, check sign-in IPs in Admin → Audit log"),
   t("TRUSTED_PROXY_HOPS={n} (confirm IPs in Admin → Audit log)"),
@@ -106,7 +108,8 @@ export function SystemPanel() {
   if (!data) return <LoadingState />
   const fill = (p: Record<string, string>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k === "time" ? when(v) : v]))
   const jobState = (s: string) => s === "ok" ? t("On time") : s === "never ran" ? t("Never ran") : s === "late" ? t("Late") : t("Failed")
-  const jobName: Record<string, string> = { reminders: t("Study reminders job (hourly)"), weekly: t("Weekly report job (Mondays)") }
+  const jobName: Record<string, string> = { reminders: t("Study reminders job (hourly)"), weekly: t("Weekly report job (Mondays)"),
+    lesson_reminders: t("Lesson reminders job (every 10 minutes)"), lesson_rooms: t("Lesson room closing job (every 5 minutes)") }
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-3">

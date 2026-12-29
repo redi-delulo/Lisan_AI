@@ -179,6 +179,8 @@ export const amM: Record<string, string> = {
   "Chapter": "ምዕራፍ",
   "Cancel": "ሰርዝ",
   "You can rate this lesson in Family → your child → Tutor lessons.": "ይህን ትምህርት በ«ቤተሰቤ» → ልጅዎ → «የአስጠኚ ትምህርቶች» ውስጥ ደረጃ መስጠት ይችላሉ።",
+  "Free this week": "በዚህ ሳምንት ክፍት",
+  "Try fewer filters.": "ያነሱ ማጣሪያዎችን ይሞክሩ።",
 }
 
 export const arM: Record<string, string> = {
@@ -356,4 +358,6 @@ export const arM: Record<string, string> = {
   "Chapter": "الفصل",
   "Cancel": "إلغاء",
   "You can rate this lesson in Family → your child → Tutor lessons.": "يمكنك تقييم هذا الدرس من «عائلتي» ← طفلك ← «دروس المدرسين».",
+  "Free this week": "متاح هذا الأسبوع",
+  "Try fewer filters.": "جرّب عددًا أقل من عوامل التصفية.",
 }

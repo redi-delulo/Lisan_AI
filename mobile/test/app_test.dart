@@ -18,6 +18,7 @@ import 'package:lisan_ai/screens/lesson_call.dart';
 import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
+import 'package:lisan_ai/screens/tutor_ratings.dart';
 import 'package:lisan_ai/screens/tutors.dart';
 import 'package:lisan_ai/whiteboard.dart';
 import 'package:lisan_ai/screens/listening.dart';
@@ -234,6 +235,22 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
         case '/api/v1/bookings/P1/report':
           final body = jsonDecode(req.body) as Map;
           return json({...lesson(), 'id': 'P1', 'role': 'tutor', 'report': {...body, 'updated_at': '2026-12-28T10:00:00Z'}});
+        case '/api/v1/tutors':
+          final free = req.url.queryParameters['free_week'] == 'true';
+          return json([
+            {'id': 'T1', 'name': 'Selam Ahmed', 'headline': 'Maths', 'bio': '', 'subjects': ['Mathematics'], 'languages': ['en'], 'grades': [], 'hourly_rate': 400,
+             'currency': 'ETB', 'time_zone': 'UTC', 'teaches_minors': true, 'rating': 4.5, 'reviews': 2, 'lessons_completed': 3,
+             'next_open': free ? '2026-12-30T09:00:00Z' : null},
+          ]);
+        case '/api/v1/tutors/me/reviews':
+          return json([
+            {'id': 'V1', 'rating': 4, 'comment': 'Very clear', 'student': 'Sara', 'by_parent': false, 'created_at': '2026-12-20T10:00:00Z', 'reply': null,
+             'reply_at': null, 'subject': 'Mathematics', 'lesson_at': '2026-12-20T09:00:00Z', 'hidden': false, 'can_reply': true},
+            {'id': 'V2', 'rating': 5, 'comment': '', 'student': '', 'by_parent': true, 'created_at': '2026-12-19T10:00:00Z', 'reply': 'Thank you!',
+             'reply_at': '2026-12-19T12:00:00Z', 'subject': 'Physics', 'lesson_at': '2026-12-19T09:00:00Z', 'hidden': false, 'can_reply': false},
+          ]);
+        case '/api/v1/tutors/me/reviews/V1/reply':
+          return json({'id': 'V1', 'reply': (jsonDecode(req.body) as Map)['text']});
         case '/api/v1/bookings/B1/review':
         case '/api/v1/family/bookings/B1/review':
           final body = jsonDecode(req.body) as Map;
@@ -1234,6 +1251,61 @@ void main() {
     LessonKeepAlive.isAndroid = () => false;
     PhoneScreenShare.isIPhone = () => true;
     expect(PhoneScreenShare.available(), isTrue);
+  });
+
+
+  testWidgets('tutor list: filters ask the server and show the next free time', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: TutorsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters, {'sort': 'recommended'});
+    expect(find.textContaining('Next free time'), findsNothing);
+    await tester.tap(find.text('Free this week'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters, {'sort': 'recommended', 'free_week': 'true'});
+    expect(find.textContaining('Next free time'), findsOneWidget);
+    await tester.tap(find.text('4 stars or more'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.lastWhere((r) => r.url.path == '/api/v1/tutors').url.queryParameters['min_rating'], '4');
+  });
+
+  testWidgets('tutors answer a rating once, from Teaching → Ratings', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: TutorRatingsView()))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('★★★★  Sara'), findsOneWidget);
+    expect(find.text('★★★★★  A parent'), findsOneWidget);
+    expect(find.text('Your answer: Thank you!'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget); // only the one without an answer
+    await tester.tap(find.text('Answer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Thank you, see you next week.');
+    await tester.pump();
+    await tester.tap(find.text('Send answer'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/tutors/me/reviews/V1/reply').body), {'text': 'Thank you, see you next week.'});
+  });
+
+  testWidgets('Book again: completed lessons offer it, and the same weekday and time is found', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'status': 'completed'}, onChanged: () {}))))));
+    expect(find.text('Book again'), findsOneWidget);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'status': 'completed', 'role': 'guardian'}, onChanged: () {}))))));
+    expect(find.text('Book again'), findsNothing); // parents don't book for their child
+    final last = DateTime.now().add(const Duration(days: -7, hours: 2)).toUtc();
+    final next = last.add(const Duration(days: 7)).toIso8601String();
+    final other = last.add(const Duration(days: 8)).toIso8601String();
+    expect(sameSlot([other, next], last.toIso8601String()), next);
+    expect(sameSlot([other], last.toIso8601String()), isNull);
   });
 
 }

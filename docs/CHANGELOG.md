@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc45 — Tutor answers to ratings, lesson reminders, Book again, tutor search filters (2026-12-28)
+
+- **Answers to ratings:** a tutor can answer each rating once (`PUT /tutors/me/reviews/{id}/reply`), shown under it on their page; contact details are refused when the student is under 18; the student, or for a child the parent, gets a notice. Tutors see their ratings on the Teach page and in the app (Teaching → Ratings). Administrators get a Ratings tab in Tutor checking: all, shown or hidden ratings, how often each was reported, Hide and Show again (`GET /admin/tutors/reviews`, `POST …/show`). Hidden ratings can't be answered.
+- **Lesson reminders:** new job `python -m app.ops.lesson_reminders` every 10 minutes: about an hour before each confirmed (paid or free) lesson, the tutor and the adult student (for a child, the parent) get a "starts soon" notice by email, in Lisan and on their phones; once per lesson (`bookings.reminded_at`, migration 0033). Admin → System and preflight show it; preflight no longer breaks on the lesson-room job when video lessons are on.
+- **Book again:** after a completed lesson, Book again opens the tutor with the same length and subject, and picks the same weekday and time the next time it is free (website and app).
+- **Tutor search:** filter by price, rating (4 or 4.5 stars and up) and "free in the next 7 days" (shows each tutor's next free time); sort by Recommended (rating weighted by how many reviews), Best rated, Lowest or Highest price. Website and app. The list now counts ratings and lessons in two queries instead of two per tutor.
+- Help Center: a reminders question; the rating answer says tutors can answer.
+- Tests: backend 6 new; app 48/48.
+
 ## 1.0.0-rc44 — Weekly lessons, lesson ratings from parents, reports in the parent's week, iPhone screen sharing (2026-12-28)
 
 - **Weekly lessons:** when booking a tutor, choose "Every week for 2–8 weeks". Every week must be free (the request fails with the week number otherwise), and the last lesson must fall inside the booking window. Same local time in the tutor's time zone. One notice for the whole series. The tutor can accept or decline all waiting lessons at once (`POST /bookings/{id}/accept-series`, `/decline-series`); lessons that clash with one already accepted stay waiting. A parent can approve or decline a child's whole series at once (`series: true`). Each lesson is still paid and cancelled on its own. A series counts as one request in the 5-open-requests limit. Website and app (`bookings.series_id`, migration 0032).

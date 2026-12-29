@@ -256,6 +256,7 @@ class TutorCard(BaseModel):
     rating: float | None
     reviews: int
     lessons_completed: int
+    next_open: datetime | None = None   # the first time open to book, only when the list was asked for "free this week"
 
 
 def _rating(db: Session, tutor_id: str) -> tuple[float | None, int]:
@@ -277,12 +278,43 @@ def _viewer_is_minor(db: Session, ctx: AuthContext | None) -> bool:
     return ctx is not None and family.is_minor(db, ctx.user.id)
 
 
+SORTS = ("recommended", "rating", "price_low", "price_high")
+
+
+def _ratings(db: Session, ids: list[str]) -> dict[str, tuple[float, int]]:
+    """Average rating and count for many tutors in one query (hidden reviews left out)."""
+    if not ids:
+        return {}
+    rows = db.execute(select(TutorReview.tutor_profile_id, func.avg(TutorReview.rating), func.count(TutorReview.id))
+                      .where(TutorReview.tutor_profile_id.in_(ids), TutorReview.hidden.is_(False)).group_by(TutorReview.tutor_profile_id)).all()
+    return {r[0]: (float(r[1]), int(r[2])) for r in rows}
+
+
+def _completed(db: Session, ids: list[str]) -> dict[str, int]:
+    if not ids:
+        return {}
+    rows = db.execute(select(Booking.tutor_profile_id, func.count(Booking.id)).where(Booking.tutor_profile_id.in_(ids), Booking.status == "completed")
+                      .group_by(Booking.tutor_profile_id)).all()
+    return {r[0]: int(r[1]) for r in rows}
+
+
+def _score(avg: float | None, n: int) -> float:
+    """'Recommended' order: the average pulled towards 4 stars until a tutor has a few reviews, so one 5-star review
+    does not beat twenty 4.8s."""
+    prior, weight = 4.0, 3
+    return ((avg or 0) * n + prior * weight) / (n + weight)
+
+
 @router.get("/tutors", response_model=list[TutorCard])
 def list_tutors(subject: str | None = Query(default=None, max_length=60), language: str | None = Query(default=None, max_length=8),
                 grade: int | None = Query(default=None, ge=1, le=12), max_rate: int | None = Query(default=None, ge=0),
+                min_rating: float | None = Query(default=None, ge=1, le=5), free_week: bool = Query(default=False),
+                sort: str = Query(default="recommended"),
                 ctx: AuthContext | None = Depends(optional_auth), db: Session = Depends(get_db)) -> list[TutorCard]:
+    if sort not in SORTS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown sort order.")
     minor = _viewer_is_minor(db, ctx)
-    out = []
+    picked = []
     for t in db.scalars(select(TutorProfile).where(TutorProfile.status == "approved").order_by(TutorProfile.approved_at)):
         if minor and not t.minors_cleared:
             continue
@@ -294,7 +326,34 @@ def list_tutors(subject: str | None = Query(default=None, max_length=60), langua
             continue
         if max_rate is not None and t.hourly_rate > max_rate:
             continue
-        out.append(_card(db, t))
+        picked.append(t)
+    ids = [t.id for t in picked]
+    ratings, done = _ratings(db, ids), _completed(db, ids)
+    users = {u.id: u for u in db.scalars(select(User).where(User.id.in_([t.user_id for t in picked])))} if picked else {}
+    out = []
+    for t in picked:
+        avg, n = ratings.get(t.id, (None, 0))
+        if min_rating is not None and (avg is None or avg < min_rating):
+            continue
+        nxt = None
+        if free_week:
+            times = open_times(db, t, 60, 7) or open_times(db, t, 30, 7)
+            if not times:
+                continue
+            nxt = times[0]
+        u = users.get(t.user_id)
+        out.append(TutorCard(id=t.id, name=u.profile.full_name if u and u.profile else "", headline=t.headline, bio=t.bio, subjects=t.subjects,
+                             languages=t.languages, grades=t.grades, hourly_rate=t.hourly_rate, currency=t.currency, time_zone=t.time_zone,
+                             teaches_minors=t.minors_cleared, rating=round(avg, 1) if avg is not None else None, reviews=n,
+                             lessons_completed=done.get(t.id, 0), next_open=nxt))
+    if sort == "recommended":
+        out.sort(key=lambda c: (-_score(c.rating, c.reviews), -c.lessons_completed))
+    elif sort == "rating":
+        out.sort(key=lambda c: (c.rating is None, -(c.rating or 0), -c.reviews))
+    elif sort == "price_low":
+        out.sort(key=lambda c: c.hourly_rate)
+    else:
+        out.sort(key=lambda c: -c.hourly_rate)
     return out
 
 
@@ -312,6 +371,13 @@ class ReviewOut(BaseModel):
     student: str        # the adult student's first name; empty for a child's lesson or a removed account
     by_parent: bool     # written by the parent or guardian of a child student
     created_at: datetime
+    reply: str | None = None        # the tutor's answer, if any
+    reply_at: datetime | None = None
+
+
+def _review_out(db: Session, r: TutorReview) -> ReviewOut:
+    return ReviewOut(id=r.id, rating=r.rating, comment=r.comment, student=_reviewer_name(db, r), by_parent=r.by_guardian,
+                     created_at=as_utc(r.created_at), reply=r.reply, reply_at=as_utc(r.reply_at) if r.reply_at else None)
 
 
 def _reviewer_name(db: Session, r: TutorReview) -> str:
@@ -331,8 +397,7 @@ def tutor_detail(tutor_id: str, ctx: AuthContext | None = Depends(optional_auth)
     t = _approved(db, tutor_id, ctx)
     reviews = []
     for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id, TutorReview.hidden.is_(False)).order_by(TutorReview.created_at.desc()).limit(10)):
-        reviews.append(ReviewOut(id=r.id, rating=r.rating, comment=r.comment, student=_reviewer_name(db, r), by_parent=r.by_guardian,
-                                 created_at=as_utc(r.created_at)))
+        reviews.append(_review_out(db, r))
     return TutorDetail(**_card(db, t).model_dump(), recent_reviews=reviews)
 
 
@@ -1072,6 +1137,99 @@ def admin_review_tutor(tutor_id: str, body: TutorDecisionIn, request: Request, c
     key = {"approve": "tutor.approved", "reject": "tutor.changes", "suspend": "tutor.suspended"}[body.decision]
     notify(db, applicant, key, note=None if body.decision == "approve" else body.comment)
     return _admin_out(db, t)
+
+
+# =============================================================================================
+# Reviews: the tutor's own list and one reply each; administrators can hide and show reviews
+# =============================================================================================
+class MyReviewOut(ReviewOut):
+    subject: str
+    lesson_at: datetime
+    hidden: bool
+    can_reply: bool
+
+
+@router.get("/tutors/me/reviews", response_model=list[MyReviewOut])
+def my_reviews(ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> list[MyReviewOut]:
+    t = _my_profile(db, ctx.user.id)
+    out = []
+    for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id).order_by(TutorReview.created_at.desc()).limit(100)):
+        b = db.get(Booking, r.booking_id)
+        out.append(MyReviewOut(**_review_out(db, r).model_dump(), subject=b.subject if b else "", lesson_at=as_utc(b.start_at) if b else as_utc(r.created_at),
+                               hidden=r.hidden, can_reply=r.reply is None and not r.hidden))
+    return out
+
+
+class ReplyIn(StrictModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.put("/tutors/me/reviews/{review_id}/reply", response_model=MyReviewOut)
+def reply_to_review(review_id: str, body: ReplyIn, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")),
+                    db: Session = Depends(get_db)) -> MyReviewOut:
+    t = _my_profile(db, ctx.user.id)
+    r = db.get(TutorReview, review_id)
+    if r is None or r.tutor_profile_id != t.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found.")
+    if r.hidden:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This review is hidden, so it can't be answered.")
+    if r.reply is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already answered this review.")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Write your answer first.")
+    b = db.get(Booking, r.booking_id)
+    if b is not None and family.is_minor(db, b.student_user_id) and CONTACT.search(text):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Links, phone numbers and email addresses can't be sent in lessons with students under 18.")
+    r.reply, r.reply_at = text, utcnow()
+    audit.record(db, "tutor.review_replied", actor_user_id=ctx.user.id, target_type="tutor_review", target_id=r.id, request=request)
+    db.commit()
+    if b is not None:
+        tu = db.get(User, t.user_id)
+        name = tu.profile.full_name if tu and tu.profile else ""
+        if r.by_guardian and b.guardian_user_id:
+            notify(db, db.get(User, b.guardian_user_id), "lesson.child_review_reply", tutor=name, subject=b.subject, when=iso(b.start_at))
+        elif not r.by_guardian:
+            notify(db, db.get(User, b.student_user_id), "lesson.review_reply", tutor=name, subject=b.subject, when=iso(b.start_at))
+    return next(x for x in my_reviews(ctx, db) if x.id == r.id)
+
+
+class AdminReviewOut(ReviewOut):
+    tutor_id: str
+    tutor_name: str
+    hidden: bool
+    reports: int
+
+
+@router.get("/admin/tutors/reviews", response_model=list[AdminReviewOut])
+def admin_reviews(hidden: bool | None = Query(default=None), ctx: AuthContext = Depends(require_permission("tutors:verify")),
+                  db: Session = Depends(get_db)) -> list[AdminReviewOut]:
+    from app.models.moderation import Report
+
+    q = select(TutorReview).order_by(TutorReview.created_at.desc()).limit(200)
+    if hidden is not None:
+        q = q.where(TutorReview.hidden.is_(hidden))
+    rows = list(db.scalars(q))
+    counts = dict(db.execute(select(Report.target_id, func.count(Report.id))  # open reports from users ("Report review")
+                             .where(Report.target_type == "review", Report.status == "open", Report.target_id.in_([r.id for r in rows]))
+                             .group_by(Report.target_id)).all()) if rows else {}
+    out = []
+    for r in rows:
+        t = db.get(TutorProfile, r.tutor_profile_id)
+        tu = db.get(User, t.user_id) if t else None
+        out.append(AdminReviewOut(**_review_out(db, r).model_dump(), tutor_id=r.tutor_profile_id, tutor_name=tu.profile.full_name if tu and tu.profile else "",
+                                  hidden=r.hidden, reports=int(counts.get(r.id, 0))))
+    return out
+
+
+@router.post("/admin/tutors/reviews/{review_id}/show", status_code=status.HTTP_204_NO_CONTENT)
+def show_review(review_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutors:verify")), db: Session = Depends(get_db)) -> None:
+    r = db.get(TutorReview, review_id)
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found.")
+    r.hidden = False
+    audit.record(db, "tutor.review_shown", actor_user_id=ctx.user.id, target_type="tutor_review", target_id=r.id, request=request)
+    db.commit()
 
 
 @router.post("/admin/tutors/reviews/{review_id}/hide", status_code=status.HTTP_204_NO_CONTENT)

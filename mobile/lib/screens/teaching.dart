@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_report.dart';
+import 'tutor_ratings.dart';
 import 'tutors.dart';
 
 /// For verified tutors (tutor:teach): lesson requests and lessons, and earnings with payout requests.
@@ -13,11 +14,11 @@ class TeachingScreen extends StatelessWidget {
   const TeachingScreen({super.key});
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           appBar: AppBar(title: Text(tr('Teaching')),
-              bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Earnings'))])),
-          body: const TabBarView(children: [TeachingLessons(), EarningsView()]),
+              bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings'))])),
+          body: const TabBarView(children: [TeachingLessons(), EarningsView(), TutorRatingsView()]),
         ),
       );
 }

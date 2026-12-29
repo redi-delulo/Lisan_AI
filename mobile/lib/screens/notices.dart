@@ -76,6 +76,14 @@ const i18nServerTexts = [
   "A tutor accepted your child's weekly lessons",
   '{n} weekly {subject} lessons, starting {when}, were accepted. Pay for each lesson in Family to confirm it.',
   'Your request for {n} weekly {subject} lessons, starting {when}, was declined by the tutor.',
+  'Your lesson starts soon',
+  'Your {subject} lesson with {tutor} starts at {when}.',
+  "Your child's lesson starts soon",
+  "{name}'s {subject} lesson with {tutor} starts at {when}.",
+  'Your {subject} lesson with {student} starts at {when}.',
+  'The tutor answered your rating',
+  '{tutor} answered your rating of the {subject} lesson on {when}.',
+  "{tutor} answered your rating of your child's {subject} lesson on {when}.",
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

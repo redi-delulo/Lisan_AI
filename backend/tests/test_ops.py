@@ -60,7 +60,7 @@ def test_every_request_gets_an_id_and_one_log_line_without_query_or_body(request
 
 def test_job_runs_are_recorded_and_late_or_failing_jobs_are_reported():
     with SessionLocal() as db:
-        assert {j["name"]: j["state"] for j in jobs.job_status(db)} == {"reminders": "never ran", "weekly": "never ran"}
+        assert {j["name"]: j["state"] for j in jobs.job_status(db)} == {"reminders": "never ran", "weekly": "never ran", "lesson_reminders": "never ran"}
     with jobs.track("reminders") as run:
         run.count = 3
     with pytest.raises(ZeroDivisionError):
@@ -200,7 +200,7 @@ def test_admin_system_shows_the_checks_and_jobs_to_platform_admins_only():
     assert levels_in_order == sorted(levels_in_order, key=["FAIL", "WARN", "PASS"].index)  # problems first
     env = next(c for c in body["checks"] if c["name"] == "Environment")
     assert env == {"level": "FAIL", "name": "Environment", "text": "ENVIRONMENT is {value}; staging and production must use ENVIRONMENT=production", "params": {"value": "test"}}
-    assert {j["name"]: j["state"] for j in body["jobs"]} == {"reminders": "ok", "weekly": "never ran"}
+    assert {j["name"]: j["state"] for j in body["jobs"]} == {"reminders": "ok", "weekly": "never ran", "lesson_reminders": "never ran"}
     assert sum(body["summary"].values()) == len(body["checks"])
     from app.core.config import get_settings
 

@@ -327,8 +327,12 @@ export type Slot = { weekday: number; start_minute: number; end_minute: number }
 export type TutorDocument = { id: string; kind: "id_document" | "qualification" | "background_check"; file_name: string; status: "pending" | "accepted" | "rejected"; created_at: string }
 export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[] }
 export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
-export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number }
-export type TutorDetail = TutorCard & { recent_reviews: Array<{ id: string; rating: number; comment: string; student: string; by_parent: boolean; created_at: string }> }
+export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number; next_open: string | null }
+export type TutorReview = { id: string; rating: number; comment: string; student: string; by_parent: boolean; created_at: string; reply: string | null; reply_at: string | null }
+export type TutorDetail = TutorCard & { recent_reviews: TutorReview[] }
+export type TutorSort = "recommended" | "rating" | "price_low" | "price_high"
+export type MyReview = TutorReview & { subject: string; lesson_at: string; hidden: boolean; can_reply: boolean }
+export type AdminReview = TutorReview & { tutor_id: string; tutor_name: string; hidden: boolean; reports: number }
 export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
@@ -556,8 +560,8 @@ export const api = {
   archiveAssessment: (id: string) => request<AssessmentInfo>("POST", `/content/assessments/${encodeURIComponent(id)}/archive`),
 
   // Marketplace
-  tutors: (f: { subject?: string; language?: string; grade?: number; max_rate?: number } = {}) => {
-    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== 0).map(([k, v]) => [k, String(v)])).toString()
+  tutors: (f: { subject?: string; language?: string; grade?: number; max_rate?: number; min_rating?: number; free_week?: boolean; sort?: TutorSort } = {}) => {
+    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== 0 && v !== false).map(([k, v]) => [k, String(v)])).toString()
     return request<TutorCard[]>("GET", `/tutors${q ? `?${q}` : ""}`)
   },
   tutor: (id: string) => request<TutorDetail>("GET", `/tutors/${encodeURIComponent(id)}`),
@@ -582,6 +586,11 @@ export const api = {
   childBookings: (childId: string) => request<Booking[]>("GET", `/family/children/${encodeURIComponent(childId)}/bookings`),
   decideChildBooking: (id: string, decision: "approve" | "decline", reason = "", series = false) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/${decision}`, { reason, series }),
   reviewChildLesson: (id: string, rating: number, comment: string) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/review`, { rating, comment }),
+  myReviews: () => request<MyReview[]>("GET", "/tutors/me/reviews"),
+  replyToReview: (id: string, text: string) => request<MyReview>("PUT", `/tutors/me/reviews/${encodeURIComponent(id)}/reply`, { text }),
+  adminReviews: (hidden?: boolean) => request<AdminReview[]>("GET", `/admin/tutors/reviews${hidden === undefined ? "" : `?hidden=${hidden}`}`),
+  hideReview: (id: string) => request<void>("POST", `/admin/tutors/reviews/${encodeURIComponent(id)}/hide`),
+  showReview: (id: string) => request<void>("POST", `/admin/tutors/reviews/${encodeURIComponent(id)}/show`),
   adminTutors: (status?: string) => request<AdminTutor[]>("GET", `/admin/tutors${status ? `?status=${status}` : ""}`),
   decideTutorDocument: (id: string, status: "accepted" | "rejected") => request<TutorDocument>("POST", `/admin/tutors/documents/${encodeURIComponent(id)}`, { status }),
   reviewTutorApplication: (id: string, body: { decision: "approve" | "reject" | "suspend"; comment: string; minors_cleared: boolean }) => request<AdminTutor>("POST", `/admin/tutors/${encodeURIComponent(id)}/review`, body),

@@ -268,6 +268,10 @@ function StudentActions({ b, act }: { b: Booking; act: Act }) {
       {["pending_guardian", "requested", "accepted"].includes(b.status) && future && (
         <button type="button" onClick={() => { const r = window.prompt(t("Cancel this lesson? You can add a short reason (optional).")); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel")}</button>
       )}
+      {b.status === "completed" && (
+        <Link href={`/tutors?tutor=${b.tutor_id}&duration=${b.duration_minutes}&subject=${encodeURIComponent(b.subject)}&like=${encodeURIComponent(b.start_at)}`}
+          className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-1.5 text-sm"><Repeat className="h-4 w-4" /> {t("Book again")}</Link>
+      )}
       {b.can_review && <ReviewForm b={b} act={act} />}
       {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">{t("Your rating:")} {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
       {b.status === "completed" && b.student_is_minor && !b.my_review && <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Your parent or guardian can rate this lesson.")}</p>}

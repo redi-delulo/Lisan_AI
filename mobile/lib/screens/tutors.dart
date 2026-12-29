@@ -10,63 +10,127 @@ import 'lesson_rating.dart';
 import 'lesson_report.dart';
 import 'report.dart';
 
-class TutorsScreen extends StatelessWidget {
+class TutorsScreen extends StatefulWidget {
   const TutorsScreen({super.key});
+  @override
+  State<TutorsScreen> createState() => _TutorsScreenState();
+}
+
+class _TutorsScreenState extends State<TutorsScreen> {
+  String _sort = 'recommended';
+  int _maxRate = 0;
+  bool _goodRating = false;
+  bool _freeWeek = false;
+
+  String get _query {
+    final q = <String, String>{'sort': _sort, if (_maxRate > 0) 'max_rate': '$_maxRate', if (_goodRating) 'min_rating': '4', if (_freeWeek) 'free_week': 'true'};
+    return q.entries.map((e) => '${e.key}=${e.value}').join('&');
+  }
+
+  Widget _filters() => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Row(children: [
+          DropdownButton<String>(
+            key: const Key('tutor-sort'),
+            value: _sort,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: 'recommended', child: Text(tr('Recommended'))),
+              DropdownMenuItem(value: 'rating', child: Text(tr('Best rated'))),
+              DropdownMenuItem(value: 'price_low', child: Text(tr('Lowest price'))),
+              DropdownMenuItem(value: 'price_high', child: Text(tr('Highest price'))),
+            ],
+            onChanged: (v) => setState(() => _sort = v ?? 'recommended'),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(label: Text(tr('Free this week')), selected: _freeWeek, onSelected: (v) => setState(() => _freeWeek = v)),
+          const SizedBox(width: 8),
+          FilterChip(label: Text(tr('4 stars or more')), selected: _goodRating, onSelected: (v) => setState(() => _goodRating = v)),
+          const SizedBox(width: 8),
+          DropdownButton<int>(
+            key: const Key('tutor-price'),
+            value: _maxRate,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: 0, child: Text(tr('Any price'))),
+              for (final n in [200, 300, 500, 800]) DropdownMenuItem(value: n, child: Text(tr('Up to {amount}', {'amount': birr(n)}))),
+            ],
+            onChanged: (v) => setState(() => _maxRate = v ?? 0),
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
+    final filtered = _maxRate > 0 || _goodRating || _freeWeek;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Find Tutors')), actions: [
         TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())), icon: const Icon(Icons.event), label: Text(tr('My lessons'))),
       ]),
-      body: Loader<List<dynamic>>(
-        load: () async => await api.get('/tutors') as List<dynamic>,
-        builder: (context, list, reload) => list.isEmpty
-            ? const Center(child: Empty('No tutors yet', 'We list tutors only after checking their identity.', icon: Icons.verified_user_outlined))
-            : RefreshIndicator(
-                onRefresh: () async => reload(),
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) {
-                    final t = list[i];
-                    return Box(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TutorScreen(id: t['id'] as String))),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          CircleAvatar(backgroundColor: Brand.orange, foregroundColor: Colors.white, child: Text((t['name'] as String).isEmpty ? '?' : (t['name'] as String)[0])),
-                          const SizedBox(width: 10),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [Flexible(child: H(t['name'] as String, size: 16)), const SizedBox(width: 4), const Icon(Icons.verified, color: Brand.green, size: 18)]),
-                            Muted(t['headline'] as String, size: 12),
-                          ])),
-                          Text(birr(t['hourly_rate'] as num), style: const TextStyle(fontWeight: FontWeight.w900)),
+      body: Column(children: [
+        _filters(),
+        Expanded(child: Loader<List<dynamic>>(
+          key: ValueKey(_query),
+          load: () async => await api.get('/tutors?$_query') as List<dynamic>,
+          builder: (context, list, reload) => list.isEmpty
+              ? (filtered
+                  ? const Center(child: Empty('No tutors match yet', 'Try fewer filters.', icon: Icons.filter_alt_off_outlined))
+                  : const Center(child: Empty('No tutors yet', 'We list tutors only after checking their identity.', icon: Icons.verified_user_outlined)))
+              : RefreshIndicator(
+                  onRefresh: () async => reload(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, i) {
+                      final t = list[i];
+                      return Box(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TutorScreen(id: t['id'] as String))),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            CircleAvatar(backgroundColor: Brand.orange, foregroundColor: Colors.white, child: Text((t['name'] as String).isEmpty ? '?' : (t['name'] as String)[0])),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [Flexible(child: H(t['name'] as String, size: 16)), const SizedBox(width: 4), const Icon(Icons.verified, color: Brand.green, size: 18)]),
+                              Muted(t['headline'] as String, size: 12),
+                            ])),
+                            Text(birr(t['hourly_rate'] as num), style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ]),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 6, runSpacing: 6, children: [for (final s in t['subjects'] as List) Pill(tr(s as String))]),
+                          const SizedBox(height: 6),
+                          Muted(t['rating'] == null ? tr('New tutor · no reviews yet') : '★ ${t['rating']} (${tr('{n} reviews', {'n': t['reviews']})})', size: 12),
+                          if (t['next_open'] != null)
+                            Text(tr('Next free time: {when}', {'when': when(t['next_open'] as String)}), style: const TextStyle(color: Brand.green, fontSize: 12, fontWeight: FontWeight.w800)),
                         ]),
-                        const SizedBox(height: 8),
-                        Wrap(spacing: 6, runSpacing: 6, children: [for (final s in t['subjects'] as List) Pill(tr(s as String))]),
-                        const SizedBox(height: 6),
-                        Muted(t['rating'] == null ? tr('New tutor · no reviews yet') : '★ ${t['rating']} (${tr('{n} reviews', {'n': t['reviews']})})', size: 12),
-                      ]),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-      ),
+        )),
+      ]),
     );
   }
 }
 
 class TutorScreen extends StatefulWidget {
-  const TutorScreen({super.key, required this.id});
+  const TutorScreen({super.key, required this.id, this.duration, this.subject, this.like});
   final String id;
+  /// "Book again": the earlier lesson's length, subject and start, to pick the same weekday and time.
+  final int? duration;
+  final String? subject;
+  final String? like;
   @override
   State<TutorScreen> createState() => _TutorScreenState();
 }
 
 class _TutorScreenState extends State<TutorScreen> {
-  int _duration = 60;
+  late int _duration = [30, 60, 90, 120].contains(widget.duration) ? widget.duration! : 60;
   int _weeks = 1;
+  bool _againDone = false;
+  String? _againNote;
   String? _start;
   String? _subject;
   final _note = TextEditingController();
@@ -94,7 +158,7 @@ class _TutorScreenState extends State<TutorScreen> {
       body: Loader<dynamic>(
         load: () => s.api.get('/tutors/${widget.id}'),
         builder: (context, t, _) {
-          _subject ??= (t['subjects'] as List).first as String;
+          _subject ??= widget.subject != null && (t['subjects'] as List).contains(widget.subject) ? widget.subject : (t['subjects'] as List).first as String;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [Flexible(child: H(t['name'] as String, size: 22)), const SizedBox(width: 6), const Icon(Icons.verified, color: Brand.green)]),
             Muted(t['headline'] as String),
@@ -123,7 +187,22 @@ class _TutorScreenState extends State<TutorScreen> {
               Loader<List<dynamic>>(
                 key: ValueKey(_duration),
                 load: () async => await s.api.get('/tutors/${widget.id}/open-times?duration=$_duration&days=14') as List<dynamic>,
-                builder: (context, times, _) => times.isEmpty
+                builder: (context, times, _) {
+                  if (widget.like != null && !_againDone) {
+                    _againDone = true;
+                    final same = sameSlot(times.cast<String>(), widget.like!);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        setState(() {
+                          _start = same ?? _start;
+                          _againNote = same != null
+                              ? tr('Booking again: same length and subject. We picked the same day and time, the next time it is free.')
+                              : tr("Booking again: same length and subject. That day and time isn't free in the next two weeks, so please choose another time.");
+                        });
+                      }
+                    });
+                  }
+                  return times.isEmpty
                     ? const Muted('No open times in the next two weeks.')
                     : SizedBox(
                         height: 44,
@@ -131,8 +210,10 @@ class _TutorScreenState extends State<TutorScreen> {
                           for (final ts in times.take(60))
                             Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(when(ts as String)), selected: _start == ts, onSelected: (_) => setState(() => _start = ts))),
                         ]),
-                      ),
+                      );
+                },
               ),
+              if (_againNote != null) Padding(padding: const EdgeInsets.only(top: 8), child: Muted(_againNote!, size: 12)),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(initialValue: _subject, decoration: InputDecoration(labelText: tr('Subject')),
                   items: [for (final x in t['subjects'] as List) DropdownMenuItem(value: x as String, child: Text(x))], onChanged: (v) => setState(() => _subject = v)),
@@ -156,7 +237,12 @@ class _TutorScreenState extends State<TutorScreen> {
               const Divider(height: 28),
               const H('Reviews from completed lessons'),
               for (final r in t['recent_reviews'] as List)
-                ListTile(contentPadding: EdgeInsets.zero, title: Text('${'★' * (r['rating'] as int)}  ${r['by_parent'] == true ? tr('A parent') : (r['student'] as String? ?? '').isEmpty ? tr('A student') : r['student']}'), subtitle: Text(r['comment'] as String),
+                ListTile(contentPadding: EdgeInsets.zero, title: Text('${'★' * (r['rating'] as int)}  ${r['by_parent'] == true ? tr('A parent') : (r['student'] as String? ?? '').isEmpty ? tr('A student') : r['student']}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if ((r['comment'] as String).isNotEmpty) Text(r['comment'] as String),
+                      if (r['reply'] != null) Padding(padding: const EdgeInsets.only(top: 4),
+                          child: Text('${tr('Answer from {name}:', {'name': t['name']})} ${r['reply']}', style: const TextStyle(fontStyle: FontStyle.italic))),
+                    ]),
                     trailing: IconButton(icon: const Icon(Icons.flag_outlined, size: 18), tooltip: tr('Report review'), onPressed: () => reportContent(context, 'review', r['id'] as String))),
             ],
           ]);
@@ -164,6 +250,16 @@ class _TutorScreenState extends State<TutorScreen> {
       ),
     );
   }
+}
+
+/// The first open time on the same weekday and at the same local clock time as `like` (for "Book again").
+String? sameSlot(List<String> times, String like) {
+  final ref = DateTime.parse(like).toLocal();
+  for (final ts in times) {
+    final d = DateTime.parse(ts).toLocal();
+    if (d.weekday == ref.weekday && d.hour == ref.hour && d.minute == ref.minute && d.isAfter(DateTime.now())) return ts;
+  }
+  return null;
 }
 
 Map<String, String> get statusLabel => {
@@ -214,6 +310,13 @@ class BookingCard extends StatelessWidget {
       VideoJoinButton(b: b),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
       LessonRating(b: b, onChanged: onChanged),
+      if (b['role'] == 'student' && b['status'] == 'completed')
+        Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
+          icon: const Icon(Icons.repeat),
+          label: Text(tr('Book again')),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TutorScreen(
+              id: b['tutor_id'] as String, duration: b['duration_minutes'] as int?, subject: b['subject'] as String?, like: b['start_at'] as String))),
+        )),
       if (b['meeting_url'] != null)
         Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
           icon: const Icon(Icons.videocam, color: Brand.orange),

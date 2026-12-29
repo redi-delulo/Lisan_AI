@@ -34,7 +34,7 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 ## 3. Staging ☐
 
 1. Create the Railway project with a `staging` environment: Postgres, Redis (optional), backend (with a volume at
-   `/data`), web, and cron services: reminders hourly, weekly report Mondays, and (with video lessons) closing lesson rooms every 5 minutes. Details: DEPLOYMENT.md.
+   `/data`), web, and cron services: reminders hourly, weekly report Mondays, lesson reminders every 10 minutes, and (with video lessons) closing lesson rooms every 5 minutes. Details: DEPLOYMENT.md.
 2. Set the variables, using the Chapa **test** key and a staging domain.
 3. Deploy. Create the first super admin (`python -m app.cli create-superadmin ...`) and turn on 2-step verification.
 4. Run `python -m app.ops.preflight --stage staging` until there are no FAIL lines. Decide each WARN.
@@ -59,7 +59,7 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 - [ ] Payment: one plan and one lesson with Chapa (test on staging; one small real payment on production, then refund).
 - [ ] Tutor flow: application, approval, booking, guardian approval for a child, lesson link, payout request.
 - [ ] Class: teacher creates a class, child asks to join, parent allows, homework appears in the parent's week.
-- [ ] Notices: bell on the website; study reminder arrives at the chosen hour (check the cron service ran).
+- [ ] Notices: bell on the website; study reminder arrives at the chosen hour (check the cron service ran); a lesson reminder arrives about an hour before a paid test lesson.
 - [ ] Video lesson: tutor and student see and hear each other, on a computer and a phone (one on mobile data); a parent joins their child's lesson; mute, camera and leave work (VIDEO_LESSONS.md §4).
 - [ ] Phone notification arrives (only if Firebase is set up).
 - [ ] iPhone screen sharing (optional): App Group, the `com.meliqtech.lisanAi.broadcast` app ID and profiles, then `IOS_SCREEN_SHARE=true` in Codemagic (docs/VIDEO_LESSONS.md → iPhone and iPad). Try it on a real iPhone in a lesson before turning it on for release builds.
