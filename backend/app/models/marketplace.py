@@ -5,7 +5,7 @@ Rules:
 - Only approved (verified) tutors are listed or bookable.
 - Students under 18 can only book tutors an administrator has cleared to teach minors.
 - Identity and background documents are private: only the tutor and verifiers see them.
-- Reviews come only from completed bookings, one per booking.
+- Reviews come only from completed bookings, one per booking: from the student, or from the parent for a child.
 - Payments are not part of this phase; prices are stored as a snapshot on each booking.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.expression import false as sa_false
 
 from app.models.base import Base, IdMixin, TimestampMixin, utcnow
 
@@ -90,6 +91,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     payment_status: Mapped[str] = mapped_column(String(20), default="not_required", server_default="not_required", nullable=False)
     # When the video room was closed on the call server after the lesson (app/ops/close_rooms.py).
     call_room_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Lessons booked together as "every week" share one series id. Each lesson is still paid and cancelled on its own.
+    series_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class LessonReport(IdMixin, Base):
@@ -131,4 +134,6 @@ class TutorReview(IdMixin, Base):
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # For a child's lesson the parent or guardian writes the review; the child is never named on the tutor's page.
+    by_guardian: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

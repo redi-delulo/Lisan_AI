@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'classes.dart';
+import 'lesson_report.dart';
 
 /// Parents: each child's last 7 days next to the week before, streak, class homework, and what is waiting.
 class FamilyWeek extends StatefulWidget {
@@ -165,6 +166,26 @@ class _ChildWeek extends StatelessWidget {
                       : (h['due_at'] != null ? tr('Due {date}', {'date': when(h['due_at'] as String)}) : tr('Not yet')),
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
+              ]),
+            ),
+        ],
+        if ((k['tutor_lessons'] as List? ?? []).isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const H('Tutor lessons', size: 15),
+          for (final l in (k['tutor_lessons'] as List).cast<Map>())
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${tr(l['subject'] as String)}${(l['tutor_name'] as String).isEmpty ? '' : ' · ${l['tutor_name']}'} · ${when(l['start_at'] as String)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                if (l['report'] != null) ...[
+                  Text('${tr('Covered')}: ${(l['report'] as Map)['covered']}'),
+                  if (((l['report'] as Map)['homework'] as String? ?? '').isNotEmpty) Text('${tr('Homework')}: ${(l['report'] as Map)['homework']}'),
+                  if ((l['report'] as Map)['how_it_went'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Pill(howText((l['report'] as Map)['how_it_went'] as String))),
+                ] else
+                  Muted(l['status'] == 'completed' ? tr('No lesson report yet.') : tr('Not marked as completed yet.'), size: 12),
+                if (l['rating'] != null) Text('${tr('Your rating:')} ${'★' * (l['rating'] as int)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                if (l['can_rate'] == true) Muted(tr('You can rate this lesson in Family → your child → Tutor lessons.'), size: 12),
               ]),
             ),
         ],

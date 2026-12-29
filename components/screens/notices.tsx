@@ -38,6 +38,15 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("Thank you for your Siltigna"), t("A reviewer accepted your Siltigna “{siltigna}”. Students will see it after the final check."),
   t("About your Siltigna suggestion"), t("A reviewer did not use your Siltigna “{siltigna}” this time."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
+  t("Please approve weekly tutor lessons"), t("{name} asked for {n} weekly {subject} lessons, starting {when}. Open Family to approve or decline them."),
+  t("New weekly lesson request"), t("You have a new request for {n} weekly {subject} lessons, starting {when}. Open Lessons to accept or decline them."),
+  t("You have a new request for {n} weekly {subject} lessons, starting {when}, approved by the student's guardian."),
+  t("New rating"), t("You got {rating} out of 5 for the {subject} lesson on {when}."),
+  t("Your weekly lessons were accepted"), t("{n} weekly {subject} lessons, starting {when}, were accepted."),
+  t("{n} weekly {subject} lessons, starting {when}, were accepted. Pay for each lesson in Lessons to confirm it."),
+  t("A tutor accepted your child's weekly lessons"),
+  t("{n} weekly {subject} lessons, starting {when}, were accepted. Pay for each lesson in Family to confirm it."),
+  t("Your request for {n} weekly {subject} lessons, starting {when}, was declined by the tutor."),
 ]
 
 const ICONS = { lesson: BookOpen, payment: CreditCard, account: ShieldCheck, reminder: Flame } as const

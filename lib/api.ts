@@ -237,6 +237,8 @@ export interface SystemStatus {
   jobs: { name: string; state: string; last_run: string | null; last_success: string | null; sent: number | null; error: string | null }[]
 }
 export interface WeekNumbers { days_active: number; ai_messages: number; practice_sets: number; exams_finished: number; exam_average_percent: number | null; lessons_completed: number }
+export type SeriesResult = { done: number; left: number; message: string }
+export type WeekTutorLesson = { id: string; subject: string; start_at: string; duration_minutes: number; status: "accepted" | "completed"; tutor_name: string; report: { covered: string; homework: string; how_it_went: HowItWent | null } | null; rating: number | null; can_rate: boolean }
 export interface FamilyWeekChild {
   id: string; name: string; period_start: string; period_end: string
   this_week: WeekNumbers; last_week: WeekNumbers
@@ -244,6 +246,7 @@ export interface FamilyWeekChild {
   streak: number; active_today: boolean; strongest: string | null; needs_practice: string | null
   homework: { class_name: string; title: string; due_at: string | null; status: string; best_percent: number | null; late: boolean }[]
   waiting: { class_requests: number; lesson_approvals: number }
+  tutor_lessons: WeekTutorLesson[]
 }
 export interface GuardianClassRequest { membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; asked_at: string }
 
@@ -325,8 +328,8 @@ export type TutorDocument = { id: string; kind: "id_document" | "qualification" 
 export type MyTutor = { id: string; status: "draft" | "submitted" | "approved" | "rejected" | "suspended"; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; date_of_birth: string | null; wants_to_teach_minors: boolean; minors_cleared: boolean; review_comment: string; documents: TutorDocument[]; availability: Slot[] }
 export type TutorInput = { headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; time_zone: string; date_of_birth: string; wants_to_teach_minors: boolean }
 export type TutorCard = { id: string; name: string; headline: string; bio: string; subjects: string[]; languages: string[]; grades: number[]; hourly_rate: number; currency: string; time_zone: string; teaches_minors: boolean; rating: number | null; reviews: number; lessons_completed: number }
-export type TutorDetail = TutorCard & { recent_reviews: Array<{ id: string; rating: number; comment: string; student: string; created_at: string }> }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean }
+export type TutorDetail = TutorCard & { recent_reviews: Array<{ id: string; rating: number; comment: string; student: string; by_parent: boolean; created_at: string }> }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
 export type CallInfo = { url: string; token: string; room: string; expires_at: string; role: "student" | "tutor" | "guardian"; server: "primary" | "backup"; has_backup: boolean; subject: string; tutor_name: string; student_name: string }
@@ -565,9 +568,11 @@ export const api = {
   setAvailability: (slots: Slot[]) => request<MyTutor>("PUT", "/tutors/me/availability", slots),
   submitTutor: () => request<MyTutor>("POST", "/tutors/me/submit"),
   bookings: () => request<Booking[]>("GET", "/bookings"),
-  createBooking: (body: { tutor_id: string; start_at: string; duration_minutes: number; subject: string; note: string }) => request<Booking>("POST", "/bookings", body),
+  createBooking: (body: { tutor_id: string; start_at: string; duration_minutes: number; subject: string; note: string; weeks?: number }) => request<Booking>("POST", "/bookings", body),
   acceptBooking: (id: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/accept`),
   declineBooking: (id: string, reason: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/decline`, { reason }),
+  acceptSeries: (id: string) => request<SeriesResult>("POST", `/bookings/${encodeURIComponent(id)}/accept-series`),
+  declineSeries: (id: string, reason: string) => request<SeriesResult>("POST", `/bookings/${encodeURIComponent(id)}/decline-series`, { reason }),
   joinCall: (id: string, backup = false) => request<CallInfo>("POST", `/bookings/${encodeURIComponent(id)}/call`, { backup }),
   cancelBooking: (id: string, reason: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/cancel`, { reason }),
   completeBooking: (id: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/complete`),
@@ -575,7 +580,8 @@ export const api = {
   setMeeting: (id: string, meeting_url: string) => request<Booking>("PATCH", `/bookings/${encodeURIComponent(id)}/meeting`, { meeting_url }),
   reviewTutor: (id: string, rating: number, comment: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(id)}/review`, { rating, comment }),
   childBookings: (childId: string) => request<Booking[]>("GET", `/family/children/${encodeURIComponent(childId)}/bookings`),
-  decideChildBooking: (id: string, decision: "approve" | "decline", reason = "") => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/${decision}`, { reason }),
+  decideChildBooking: (id: string, decision: "approve" | "decline", reason = "", series = false) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/${decision}`, { reason, series }),
+  reviewChildLesson: (id: string, rating: number, comment: string) => request<Booking>("POST", `/family/bookings/${encodeURIComponent(id)}/review`, { rating, comment }),
   adminTutors: (status?: string) => request<AdminTutor[]>("GET", `/admin/tutors${status ? `?status=${status}` : ""}`),
   decideTutorDocument: (id: string, status: "accepted" | "rejected") => request<TutorDocument>("POST", `/admin/tutors/documents/${encodeURIComponent(id)}`, { status }),
   reviewTutorApplication: (id: string, body: { decision: "approve" | "reject" | "suspend"; comment: string; minors_cleared: boolean }) => request<AdminTutor>("POST", `/admin/tutors/${encodeURIComponent(id)}/review`, body),

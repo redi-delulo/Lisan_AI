@@ -178,6 +178,7 @@ export const amM: Record<string, string> = {
   "Add a due date": "የማስረከቢያ ቀን ጨምር",
   "Chapter": "ምዕራፍ",
   "Cancel": "ሰርዝ",
+  "You can rate this lesson in Family → your child → Tutor lessons.": "ይህን ትምህርት በ«ቤተሰቤ» → ልጅዎ → «የአስጠኚ ትምህርቶች» ውስጥ ደረጃ መስጠት ይችላሉ።",
 }
 
 export const arM: Record<string, string> = {
@@ -354,4 +355,5 @@ export const arM: Record<string, string> = {
   "Add a due date": "أضف موعد تسليم",
   "Chapter": "الفصل",
   "Cancel": "إلغاء",
+  "You can rate this lesson in Family → your child → Tutor lessons.": "يمكنك تقييم هذا الدرس من «عائلتي» ← طفلك ← «دروس المدرسين».",
 }

@@ -15,6 +15,7 @@ import 'package:lisan_ai/photo.dart';
 import 'package:lisan_ai/screens/competitions.dart';
 import 'package:lisan_ai/call_service.dart';
 import 'package:lisan_ai/screens/lesson_call.dart';
+import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/tutors.dart';
@@ -58,6 +59,7 @@ Map<String, dynamic> lesson() {
     'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
+    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0,
   };
 }
 
@@ -116,7 +118,9 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'activity': [for (var i = 0; i < 7; i++) {'date': '2026-12-${14 + i}', 'ai_messages': i % 3, 'practice_sets': 0, 'exams': 0}],
              'streak': 3, 'active_today': true, 'strongest': null, 'needs_practice': null,
              'homework': [{'class_name': 'Grade 3', 'title': 'Grade 3 Maths quiz', 'due_at': null, 'status': 'done', 'best_percent': 90, 'late': false}],
-             'waiting': {'class_requests': classAllowed ? 0 : 1, 'lesson_approvals': 1}},
+             'waiting': {'class_requests': classAllowed ? 0 : 1, 'lesson_approvals': 1},
+             'tutor_lessons': [{'id': 'L1', 'subject': 'Mathematics', 'start_at': '2026-12-18T09:00:00Z', 'duration_minutes': 60, 'status': 'completed', 'tutor_name': 'Selam Ahmed',
+                                'report': {'covered': 'Fractions', 'homework': 'Page 42', 'how_it_went': 'doing_well'}, 'rating': null, 'can_rate': true}]},
           ]});
         case '/api/v1/classes/guardian-requests':
           return json(classAllowed ? [] : [{'membership_id': 'M1', 'child': 'Abel K', 'class_name': 'Grade 3', 'teacher': 'Ato Kebede', 'grade_subject': null, 'asked_at': '2026-12-20T08:00:00+00:00'}]);
@@ -230,6 +234,12 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
         case '/api/v1/bookings/P1/report':
           final body = jsonDecode(req.body) as Map;
           return json({...lesson(), 'id': 'P1', 'role': 'tutor', 'report': {...body, 'updated_at': '2026-12-28T10:00:00Z'}});
+        case '/api/v1/bookings/B1/review':
+        case '/api/v1/family/bookings/B1/review':
+          final body = jsonDecode(req.body) as Map;
+          return json({...lesson(), 'status': 'completed', 'can_review': false, 'my_review': body}, 201);
+        case '/api/v1/bookings/S1/accept-series':
+          return json({'done': 2, 'left': 1, 'message': 'Accepted 2 lessons. 1 clash with lessons you already accepted, so they are still waiting.'});
         case '/api/v1/bookings/R1/accept':
           return json({...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'accepted'});
         case '/api/v1/payments/earnings':
@@ -1148,6 +1158,84 @@ void main() {
     expect(find.text('Homework: Page 42'), findsOneWidget);
     expect(find.text('Excellent'), findsOneWidget);
   });
+
+  testWidgets('weekly lessons: the card says which week; the tutor accepts them all at once', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    final b = {...lesson(), 'id': 'S1', 'role': 'tutor', 'status': 'requested', 'series_id': 'X', 'series_index': 1, 'series_size': 3, 'series_waiting': 3};
+    var changed = 0;
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: b, onChanged: () => changed++, extra: TutorLessonActions(b: b, onChanged: () => changed++)))))));
+    expect(find.text('Weekly lesson 1 of 3'), findsOneWidget);
+    expect(find.text('Accept'), findsOneWidget); // just this one is still possible
+    await tester.tap(find.text('Accept all 3 weekly lessons'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(seen.where((r) => r.url.path == '/api/v1/bookings/S1/accept-series'), hasLength(1));
+    expect(find.textContaining('Accepted 2 lessons.'), findsOneWidget);
+    expect(changed, 1);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('rating a lesson: stars and a comment; a parent rates a child lesson from Family', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    Widget card(Map<String, dynamic> b) => ChangeNotifierProvider.value(value: session,
+        child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: LessonRating(b: b, onChanged: () {})))));
+    await tester.pumpWidget(card({...lesson(), 'status': 'completed', 'can_review': true}));
+    expect(find.text('Send review'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('star-4')));
+    await tester.enterText(find.byType(TextField), 'Very clear');
+    await tester.pump();
+    await tester.tap(find.text('Send review'));
+    await tester.pump();
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/bookings/B1/review').body), {'rating': 4, 'comment': 'Very clear'});
+    await tester.pump(const Duration(seconds: 5));
+    // A parent: the review goes through Family.
+    await tester.pumpWidget(card({...lesson(), 'role': 'guardian', 'student_is_minor': true, 'status': 'completed', 'can_review': true}));
+    expect(find.text('What went well? (optional, shown as “A parent”)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('star-5')));
+    await tester.pump();
+    await tester.tap(find.text('Send review'));
+    await tester.pump();
+    expect(seen.where((r) => r.url.path == '/api/v1/family/bookings/B1/review'), hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    // A child sees who can rate; a rated lesson shows the rating.
+    await tester.pumpWidget(card({...lesson(), 'student_is_minor': true, 'status': 'completed'}));
+    expect(find.text('Your parent or guardian can rate this lesson.'), findsOneWidget);
+    await tester.pumpWidget(card({...lesson(), 'status': 'completed', 'my_review': {'rating': 3, 'comment': ''}}));
+    expect(find.text('Your rating: ★★★'), findsOneWidget);
+  });
+
+  testWidgets("the parent's week lists tutor lessons with the tutor's report", (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FamilyWeek())))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Tutor lessons'), findsOneWidget);
+    expect(find.textContaining('Mathematics · Selam Ahmed'), findsOneWidget);
+    expect(find.text('Covered: Fractions'), findsOneWidget);
+    expect(find.text('Homework: Page 42'), findsOneWidget);
+    expect(find.text('Doing well'), findsOneWidget);
+    expect(find.text('You can rate this lesson in Family → your child → Tutor lessons.'), findsOneWidget);
+  });
+
+
+  test('phone screen sharing: Android always; iPhone only in builds with the extension', () {
+    final android = LessonKeepAlive.isAndroid, iphone = PhoneScreenShare.isIPhone;
+    addTearDown(() { LessonKeepAlive.isAndroid = android; PhoneScreenShare.isIPhone = iphone; });
+    expect(PhoneScreenShare.builtForIPhone, isFalse); // normal builds and tests
+    expect(PhoneScreenShare.available(), isFalse); // not a phone here
+    LessonKeepAlive.isAndroid = () => true;
+    expect(PhoneScreenShare.available(), isTrue);
+    LessonKeepAlive.isAndroid = () => false;
+    PhoneScreenShare.isIPhone = () => true;
+    expect(PhoneScreenShare.available(), isTrue);
+  });
+
 }
 
 class FakePush implements PushClient {

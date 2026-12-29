@@ -6,6 +6,8 @@
 #  3. Environment group "lisan_production" with:
 #       API_BASE_URL  = https://<your-api-domain>      (no trailing slash)
 #       WEB_BASE_URL  = https://<your-web-domain>
+#     Optional: IOS_SCREEN_SHARE = true  (iPhone screen sharing in lessons; do the Apple setup in
+#     docs/VIDEO_LESSONS.md first, or the build fails at code signing)
 #  4. Android: environment group "lisan_android_signing" with the upload keystore
 #     (CM_KEYSTORE base64, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, CM_KEY_PASSWORD), and a Google Play
 #     service account (GCLOUD_SERVICE_ACCOUNT_CREDENTIALS) if you want automatic Play uploads.
@@ -35,6 +37,14 @@ workflows:
         script: |
           flutter analyze
           flutter test
+      - name: iPhone screen sharing (only when IOS_SCREEN_SHARE=true)
+        script: |
+          # Needs the App Group and the com.meliqtech.lisanAi.broadcast profile first (docs/VIDEO_LESSONS.md).
+          if [ "${IOS_SCREEN_SHARE:-false}" = "true" ]; then
+            cd ios && ruby scripts/add_screen_share.rb
+          else
+            echo "IOS_SCREEN_SHARE is not true: building without iPhone screen sharing."
+          fi
       - name: Set up code signing
         script: xcode-project use-profiles
       - name: Build IPA
@@ -48,6 +58,7 @@ workflows:
             --dart-define=FIREBASE_SENDER_ID=${FIREBASE_SENDER_ID:-} \
             --dart-define=FIREBASE_APP_ID_ANDROID=${FIREBASE_APP_ID_ANDROID:-} \
             --dart-define=FIREBASE_APP_ID_IOS=${FIREBASE_APP_ID_IOS:-} \
+            --dart-define=IOS_SCREEN_SHARE=${IOS_SCREEN_SHARE:-false} \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa

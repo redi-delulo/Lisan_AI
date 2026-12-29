@@ -21,6 +21,8 @@ Future<Room> liveKitConnect(String url, String token) async {
     adaptiveStream: true, dynacast: true,
     defaultCameraCaptureOptions: CameraCaptureOptions(params: VideoParametersPresets.h360_169),
     defaultVideoPublishOptions: VideoPublishOptions(simulcast: true),
+    // iPhone: LiveKit opens the "Start Broadcast" sheet and publishes once the ScreenShare extension runs.
+    defaultScreenShareCaptureOptions: ScreenShareCaptureOptions(useiOSBroadcastExtension: true, params: VideoParametersPresets.screenShareH720FPS15),
   ));
   try {
     await room.connect(url, token);
@@ -156,6 +158,9 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
       ..on<RoomReconnectingEvent>((_) => _set(_Phase.reconnecting))
       ..on<RoomReconnectedEvent>((_) => _set(_Phase.inRoom))
       ..on<RoomDisconnectedEvent>((_) { if (_room == room && _phase != _Phase.ended) _leave(_Phase.left); })
+      // Sharing can start late (iPhone: after the broadcast sheet) or stop outside the app (Control Center).
+      ..on<LocalTrackPublishedEvent>((e) { if (e.publication.source == TrackSource.screenShareVideo && mounted) setState(() { _sharing = true; _note = null; }); })
+      ..on<LocalTrackUnpublishedEvent>((e) { if (e.publication.source == TrackSource.screenShareVideo && mounted) setState(() => _sharing = false); })
       ..on<RoomEvent>((_) { if (mounted) setState(() {}); });
     final ends = DateTime.parse(pass['expires_at'] as String).difference(DateTime.now());
     _closeTimer = Timer(ends.isNegative ? Duration.zero : ends, () => _leave(_Phase.ended));
@@ -229,10 +234,20 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
     }
   }
 
-  /// Android only: share this phone's screen. Android asks first ("start recording or casting?").
+  /// Share this phone's screen. Android asks first ("start recording or casting?"); iPhone shows the
+  /// "Start Broadcast" sheet, and sharing begins when they tap it (the event listener above notices).
   Future<void> _toggleShare() async {
     final lp = _room?.localParticipant;
     if (lp == null) return;
+    if (PhoneScreenShare.isIPhone()) {
+      try {
+        await lp.setScreenShareEnabled(!_sharing); // stopping closes the extension's connection, which ends the broadcast
+        if (_sharing && mounted) setState(() => _sharing = false);
+      } catch (_) {
+        if (mounted) setState(() { _sharing = false; _note = tr('Your screen could not be shared. Please try again.'); });
+      }
+      return;
+    }
     try {
       if (_sharing) {
         await lp.setScreenShareEnabled(false);
@@ -347,7 +362,7 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
                 label: Text(room.localParticipant?.isMicrophoneEnabled() == true ? tr('Mute') : tr('Unmute'))),
             OutlinedButton.icon(onPressed: () => _toggle(false), icon: Icon(room.localParticipant?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off),
                 label: Text(room.localParticipant?.isCameraEnabled() == true ? tr('Stop camera') : tr('Start camera'))),
-            if (LessonKeepAlive.isAndroid() && b['role'] != 'guardian')
+            if (PhoneScreenShare.available() && b['role'] != 'guardian')
               OutlinedButton.icon(onPressed: _toggleShare, icon: Icon(_sharing ? Icons.stop_screen_share_outlined : Icons.screen_share_outlined),
                   label: Text(_sharing ? tr('Stop sharing') : tr('Share screen'))),
             Badge(isLabelVisible: !_boardOpen && _board.unseen > 0, backgroundColor: Brand.orange,

@@ -120,6 +120,7 @@ function TutorProfileView({ id }: { id: string }) {
   const [t, setT] = useState<TutorDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [duration, setDuration] = useState(60)
+  const [weeks, setWeeks] = useState(1)
   const [times, setTimes] = useState<string[] | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
@@ -144,7 +145,7 @@ function TutorProfileView({ id }: { id: string }) {
     setBusy(true)
     setError(null)
     try {
-      const b = await api.createBooking({ tutor_id: t.id, start_at: start, duration_minutes: duration, subject: String(f.get("subject")), note: String(f.get("note") || "") })
+      const b = await api.createBooking({ tutor_id: t.id, start_at: start, duration_minutes: duration, subject: String(f.get("subject")), note: String(f.get("note") || ""), weeks })
       router.push(`/bookings?created=${b.status}`)
     } catch (e) {
       setError(errorText(e))
@@ -206,10 +207,17 @@ function TutorProfileView({ id }: { id: string }) {
                 <p className="text-xs font-semibold text-[var(--text-muted)]">{tr("Times are shown in your device's time zone.")}</p>
               </>
             )}
+            <label className="block text-sm font-bold text-[var(--navy)]">{tr("How often")}
+              <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">
+                <option value={1}>{tr("Just this lesson")}</option>
+                {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{tr("Every week for {n} weeks", { n })}</option>)}
+              </select>
+            </label>
+            {weeks > 1 && <p className="text-sm font-semibold text-[var(--text-secondary)]">{tr("Same day and time each week. The tutor answers all the lessons at once. You pay for each lesson on its own, and you can cancel any one of them.")}</p>}
             <label className="block text-sm font-bold text-[var(--navy)]">{tr("Subject")}<select name="subject" className="mt-1 h-10 w-full rounded-lg border border-[var(--border)] px-2 font-semibold">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="block text-sm font-bold text-[var(--navy)]">{tr("What do you want help with? (optional)")}<textarea name="note" maxLength={1000} rows={3} dir="auto" placeholder={tr("e.g. Grade 8 fractions, preparing for a test")} className="mt-1 w-full rounded-lg border border-[var(--border)] p-2 text-sm" /></label>
             <p className="rounded-lg bg-[var(--soft-blue)] p-3 text-sm font-semibold text-[var(--navy)]">{tr("You pay only after the tutor accepts (securely with Chapa: Telebirr, bank or card). Cancel at least 24 hours before for a full refund. For your safety, don't share phone numbers or pay outside Lisan. Lessons for students under 18 need a parent's approval and the parent pays.")}</p>
-            <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {start ? tr("Send request for {when}", { when: `${dayKey(start)}, ${timeLabel(start)}` }) : tr("Send request")}</button>
+            <button type="submit" disabled={!start || busy} className="btn-primary inline-flex items-center gap-2 px-6">{busy && <Loader2 className="h-4 w-4 animate-spin" />} {start ? (weeks > 1 ? tr("Send request for {n} weeks from {when}", { n: weeks, when: `${dayKey(start)}, ${timeLabel(start)}` }) : tr("Send request for {when}", { when: `${dayKey(start)}, ${timeLabel(start)}` })) : tr("Send request")}</button>
           </form>
         )}
       </Card>
@@ -219,7 +227,7 @@ function TutorProfileView({ id }: { id: string }) {
           <h2 className="text-xl font-black text-[var(--navy)]">{tr("Reviews from completed lessons")}</h2>
           {t.recent_reviews.map((r, i) => (
             <div key={r.id ?? i} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
-              <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]">{"★".repeat(r.rating)}<span className="text-[var(--border)]">{"★".repeat(5 - r.rating)}</span> {r.student} · {new Date(r.created_at).toLocaleDateString()}</p>
+              <p className="flex items-center gap-2 text-sm font-black text-[var(--navy)]">{"★".repeat(r.rating)}<span className="text-[var(--border)]">{"★".repeat(5 - r.rating)}</span> {r.by_parent ? tr("A parent") : r.student || tr("A student")} · {new Date(r.created_at).toLocaleDateString()}</p>
               {r.comment && <p className="text-sm font-medium text-[var(--navy)]" dir="auto">{r.comment}</p>}
               {user && <ReportButton targetType="review" targetId={r.id} />}
             </div>

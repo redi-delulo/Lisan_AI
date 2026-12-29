@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -299,15 +300,17 @@ def child_bookings(child_id: str, ctx: AuthContext = Depends(_parent), db: Sessi
     return [b.model_dump(mode="json") for b in guardian_bookings(db, ctx.user.id, child_id)]
 
 
-@router.post("/bookings/{booking_id}/{decision}")
-def decide_child_booking(booking_id: str, decision: str, request: Request, body: dict | None = None,
-                         ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
-    from app.api.marketplace import guardian_decide
+class ChildReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
 
-    if decision not in ("approve", "decline"):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
-    reason = str((body or {}).get("reason", ""))[:500]
-    return guardian_decide(db, ctx.user, booking_id, decision == "approve", reason, request).model_dump(mode="json")
+
+@router.post("/bookings/{booking_id}/review", status_code=status.HTTP_201_CREATED)
+def review_child_booking(booking_id: str, body: ChildReviewIn, ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    from app.api.marketplace import guardian_review
+
+    return guardian_review(db, ctx.user, booking_id, body.rating, body.comment).model_dump(mode="json")
 
 
 @router.get("/children/{child_id}/exams")
@@ -351,6 +354,7 @@ def weekly(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -
     from app.models.marketplace import Booking
     from app.reports.achievements import achievements
     from app.reports.learner import learner_report
+    from app.reports.tutor_lessons import week_lessons
 
     children = []
     links = db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.status == "active"))
@@ -383,6 +387,19 @@ def weekly(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -
             "streak": a.current_streak, "active_today": a.active_today,
             "strongest": now.strongest, "needs_practice": now.needs_practice,
             "homework": homework, "waiting": {"class_requests": len(waiting_classes), "lesson_approvals": len(waiting_lessons)},
+            "tutor_lessons": week_lessons(db, child.id, now.period_start, now.period_end),
         })
     db.commit()  # badges seen for the first time are recorded
     return {"children": children}
+
+
+@router.post("/bookings/{booking_id}/{decision}")
+def decide_child_booking(booking_id: str, decision: str, request: Request, body: dict | None = None,
+                         ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -> dict:
+    from app.api.marketplace import guardian_decide
+
+    if decision not in ("approve", "decline"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    reason = str((body or {}).get("reason", ""))[:500]
+    series = (body or {}).get("series") is True
+    return guardian_decide(db, ctx.user, booking_id, decision == "approve", reason, request, series=series).model_dump(mode="json")

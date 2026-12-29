@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc44 — Weekly lessons, lesson ratings from parents, reports in the parent's week, iPhone screen sharing (2026-12-28)
+
+- **Weekly lessons:** when booking a tutor, choose "Every week for 2–8 weeks". Every week must be free (the request fails with the week number otherwise), and the last lesson must fall inside the booking window. Same local time in the tutor's time zone. One notice for the whole series. The tutor can accept or decline all waiting lessons at once (`POST /bookings/{id}/accept-series`, `/decline-series`); lessons that clash with one already accepted stay waiting. A parent can approve or decline a child's whole series at once (`series: true`). Each lesson is still paid and cancelled on its own. A series counts as one request in the 5-open-requests limit. Website and app (`bookings.series_id`, migration 0032).
+- **Lesson ratings:** adults rate their own completed lessons; for a child's lesson the parent rates it from Family (`POST /family/bookings/{id}/review`), the child can't. Ratings are open for 30 days after the lesson. Children are never named on the tutor's page ("A parent"; older reviews by children show no name either). The tutor gets a notice. The app now has the rating form too.
+- **Parent's week:** Family → This week (website and app) and the weekly email list the child's tutor lessons of the week with the tutor's report (covered, homework, how it went) and the rating, or a reminder that it can be rated.
+- **iPhone screen sharing:** a broadcast upload extension (`mobile/ios/ScreenShare`, from the LiveKit example, Apache 2.0) and `ios/scripts/add_screen_share.rb`, which adds it to the Xcode project in Codemagic only when `IOS_SCREEN_SHARE=true`. The Share screen button shows on iPhone only in those builds. Needs an App Group and a second app ID first (docs/VIDEO_LESSONS.md). Not built or tried here (no Mac).
+- Tests: backend 7 new; app 45/45.
+
 ## 1.0.0-rc43 — Help Center for video lessons, screen sharing from Android, lesson reports (2026-12-28)
 
 - **Help Center** (English, Amharic, Arabic): booking a tutor now ends in Lisan's own video room; new answers "How do video lessons work?" and "What can I do in a video lesson?" (chat, whiteboard, screen sharing, camera off); safety answer covers no recording, contact details with under-18s and parents joining.

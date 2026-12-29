@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
@@ -308,8 +309,17 @@ class ReviewOut(BaseModel):
     id: str
     rating: int
     comment: str
-    student: str
+    student: str        # the adult student's first name; empty for a child's lesson or a removed account
+    by_parent: bool     # written by the parent or guardian of a child student
     created_at: datetime
+
+
+def _reviewer_name(db: Session, r: TutorReview) -> str:
+    """Only adult students are named, by first name. Children are never named, even in old reviews."""
+    if r.by_guardian or family.is_minor(db, r.student_user_id):
+        return ""
+    u = db.get(User, r.student_user_id)
+    return _first_name(u) if u else ""
 
 
 class TutorDetail(TutorCard):
@@ -321,8 +331,8 @@ def tutor_detail(tutor_id: str, ctx: AuthContext | None = Depends(optional_auth)
     t = _approved(db, tutor_id, ctx)
     reviews = []
     for r in db.scalars(select(TutorReview).where(TutorReview.tutor_profile_id == t.id, TutorReview.hidden.is_(False)).order_by(TutorReview.created_at.desc()).limit(10)):
-        u = db.get(User, r.student_user_id)
-        reviews.append(ReviewOut(id=r.id, rating=r.rating, comment=r.comment, student=_first_name(u) if u else "Student", created_at=as_utc(r.created_at)))
+        reviews.append(ReviewOut(id=r.id, rating=r.rating, comment=r.comment, student=_reviewer_name(db, r), by_parent=r.by_guardian,
+                                 created_at=as_utc(r.created_at)))
     return TutorDetail(**_card(db, t).model_dump(), recent_reviews=reviews)
 
 
@@ -337,12 +347,17 @@ def tutor_open_times(tutor_id: str, duration: int = Query(default=60), days: int
 # =============================================================================================
 # Bookings
 # =============================================================================================
+MAX_WEEKS = 8
+REVIEW_DAYS = 30
+
+
 class BookingIn(StrictModel):
     tutor_id: str
     start_at: datetime
     duration_minutes: int
     subject: str = Field(min_length=1, max_length=60)
     note: str = Field(default="", max_length=1000)
+    weeks: int = Field(default=1, ge=1, le=MAX_WEEKS)  # 1 = one lesson; 2-8 = the same time every week
 
 
 class BookingOut(BaseModel):
@@ -367,6 +382,10 @@ class BookingOut(BaseModel):
     needs_guardian: bool
     can_review: bool
     my_review: dict | None
+    series_id: str | None          # lessons booked as "every week" share this
+    series_index: int              # this lesson's place in the series (1 = first); 1 for a single lesson
+    series_size: int               # lessons in the series; 1 for a single lesson
+    series_waiting: int            # lessons in the series still waiting for this person's answer (tutor or guardian)
     report: dict | None            # the tutor's lesson report, for the tutor, the student and the parent
     can_report: bool               # the tutor can write or change the report now
     calls_available: bool          # built-in video lessons are switched on and this lesson is confirmed
@@ -388,6 +407,14 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
     came = set(db.scalars(select(LessonJoin.role).where(LessonJoin.booking_id == b.id).distinct())) if b.status in ("accepted", "completed") else set()
     joined = {"tutor": "tutor" in came, "student": "student" in came}
     rep = db.scalar(select(LessonReport).where(LessonReport.booking_id == b.id)) if b.status in ("accepted", "completed") else None
+    index, size, waiting = 1, 1, 0
+    if b.series_id:
+        rows = db.execute(select(Booking.id, Booking.status).where(Booking.series_id == b.series_id).order_by(Booking.start_at)).all()
+        ids = [r.id for r in rows]
+        index, size = ids.index(b.id) + 1, len(ids)
+        wait_for = {"tutor": "requested", "guardian": "pending_guardian"}.get(role)
+        waiting = sum(1 for r in rows if r.status == wait_for)
+    reviewer = role == "guardian" if minor else role == "student"
     # Tutors see the student's first name only; students and guardians see the tutor's full name.
     student_name = (_first_name(st) if role == "tutor" else st.profile.full_name) if st else ""
     return BookingOut(
@@ -395,11 +422,27 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         duration_minutes=b.duration_minutes, subject=b.subject, note=b.note, price_amount=b.price_amount, currency=b.currency,
         payment_status=b.payment_status, can_pay=can_pay, meeting_url=b.meeting_url if lesson_on else None, tutor_id=b.tutor_profile_id,
         tutor_name=tu.profile.full_name if tu else "", student_name=student_name, student_is_minor=minor,
-        needs_guardian=b.status == "pending_guardian", can_review=role == "student" and b.status == "completed" and rev is None,
-        my_review={"rating": rev.rating, "comment": rev.comment} if rev and role == "student" else None,
+        needs_guardian=b.status == "pending_guardian", can_review=reviewer and rev is None and _review_open(b),
+        my_review={"rating": rev.rating, "comment": rev.comment} if rev and reviewer else None,
+        series_id=b.series_id, series_index=index, series_size=size, series_waiting=waiting,
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
         report=_report_out(rep), can_report=role == "tutor" and _can_report(b),
     )
+
+
+def _review_open(b: Booking) -> bool:
+    return b.status == "completed" and utcnow() <= as_utc(b.end_at) + timedelta(days=REVIEW_DAYS)
+
+
+def _series_starts(t: TutorProfile, start: datetime, weeks: int) -> list[datetime]:
+    """The same local time every week in the tutor's time zone (so a clock change does not move the lesson)."""
+    tz = zone(t.time_zone)
+    local = start.astimezone(tz)
+    out = []
+    for k in range(weeks):
+        wall = (local.replace(tzinfo=None) + timedelta(weeks=k)).replace(tzinfo=tz)
+        out.append(wall.astimezone(timezone.utc))
+    return out
 
 
 def _guardian_for(db: Session, child_id: str) -> User | None:
@@ -425,15 +468,28 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a time at least a few hours from now and within the next two months.")
     if start.minute % 15 or start.second or start.microsecond:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Lessons start on the quarter hour.")
-    if not inside_availability(slots_of(db, t), zone(t.time_zone), start, end):
-        raise HTTPException(status.HTTP_409_CONFLICT, "The tutor is not available at that time.")
+    starts = _series_starts(t, start, body.weeks)
+    if starts[-1] > latest:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("The last weekly lesson must be within the next {days} days. Choose fewer weeks.",
+                                                                      days=get_settings().booking_max_days_ahead))
+    slots, tz = slots_of(db, t), zone(t.time_zone)
+    many = len(starts) > 1
     # Lock the tutor while checking and booking, so two students cannot take the same time at the same moment.
     db.execute(select(TutorProfile.id).where(TutorProfile.id == t.id).with_for_update())
-    if clashes(db, tutor_id=t.id, start=start, end=end):
-        raise HTTPException(status.HTTP_409_CONFLICT, "That time was just taken. Please choose another.")
-    if clashes(db, student_id=ctx.user.id, start=start, end=end):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a lesson at that time.")
-    open_count = db.scalar(select(func.count(Booking.id)).where(Booking.student_user_id == ctx.user.id, Booking.status.in_(("pending_guardian", "requested")))) or 0
+    for week, s0 in enumerate(starts, 1):
+        e0 = s0 + timedelta(minutes=body.duration_minutes)
+        if not inside_availability(slots, tz, s0, e0):
+            raise HTTPException(status.HTTP_409_CONFLICT, tx("Week {n}: the tutor is not available at that time.", n=week) if many
+                                else "The tutor is not available at that time.")
+        if clashes(db, tutor_id=t.id, start=s0, end=e0):
+            raise HTTPException(status.HTTP_409_CONFLICT, tx("Week {n}: that time is already taken.", n=week) if many
+                                else "That time was just taken. Please choose another.")
+        if clashes(db, student_id=ctx.user.id, start=s0, end=e0):
+            raise HTTPException(status.HTTP_409_CONFLICT, tx("Week {n}: you already have a lesson at that time.", n=week) if many
+                                else "You already have a lesson at that time.")
+    # A weekly series counts as one request here.
+    open_count = db.scalar(select(func.count(func.distinct(func.coalesce(Booking.series_id, Booking.id))))
+                           .where(Booking.student_user_id == ctx.user.id, Booking.status.in_(("pending_guardian", "requested")))) or 0
     if open_count >= 5:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "You have 5 requests waiting for an answer. Wait for a reply or cancel one.")
     if not limiter.hit(f"booking:{ctx.user.id}", 10, 3600):
@@ -447,17 +503,29 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
     if guardian is not None:
         c = family.controls_for(db, ctx.user.id)
         needs_guardian = c.require_tutor_approval or c.require_booking_approval
-    b = Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=start, end_at=end, duration_minutes=body.duration_minutes,
-                subject=body.subject, note=body.note, status="pending_guardian" if needs_guardian else "requested",
-                guardian_user_id=guardian.id if guardian else None, price_amount=price_for(t, body.duration_minutes), currency=t.currency)
-    db.add(b)
+    series = str(uuid.uuid4()) if many else None
+    made = []
+    for s0 in starts:
+        made.append(Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=s0, end_at=s0 + timedelta(minutes=body.duration_minutes),
+                            duration_minutes=body.duration_minutes, subject=body.subject, note=body.note,
+                            status="pending_guardian" if needs_guardian else "requested", guardian_user_id=guardian.id if guardian else None,
+                            price_amount=price_for(t, body.duration_minutes), currency=t.currency, series_id=series))
+    db.add_all(made)
     db.flush()
-    audit.record(db, "booking.created", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
+    b = made[0]
+    audit.record(db, "booking.created", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request,
+                 details={"weeks": len(made)} if many else None)
     db.commit()
+    tutor_user = db.get(User, t.user_id)
     if needs_guardian:
-        notify(db, guardian, "lesson.guardian_approval", name=ctx.user.profile.full_name, subject=body.subject, when=iso(start))
+        if many:
+            notify(db, guardian, "lesson.guardian_approval_series", name=ctx.user.profile.full_name, n=len(made), subject=body.subject, when=iso(start))
+        else:
+            notify(db, guardian, "lesson.guardian_approval", name=ctx.user.profile.full_name, subject=body.subject, when=iso(start))
+    elif many:
+        notify(db, tutor_user, "lesson.new_series", n=len(made), subject=body.subject, when=iso(start))
     else:
-        notify(db, db.get(User, t.user_id), "lesson.new_request", subject=body.subject, when=iso(start))
+        notify(db, tutor_user, "lesson.new_request", subject=body.subject, when=iso(start))
     return _booking_out(db, b, "student")
 
 
@@ -490,29 +558,106 @@ class ReasonIn(StrictModel):
     reason: str = Field(default="", max_length=500)
 
 
-@router.post("/bookings/{booking_id}/accept", response_model=BookingOut)
-def accept_booking(booking_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
-    b = _as_tutor(db, booking_id, ctx.user.id)
-    t = db.get(TutorProfile, b.tutor_profile_id)
-    if t.status != "approved":  # type: ignore[union-attr]
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is not live right now.")
-    if b.status != "requested":
-        db.commit()
-        raise HTTPException(status.HTTP_409_CONFLICT, "This request can't be accepted any more.")
+def _accept(db: Session, b: Booking) -> bool:
+    """Accept one requested lesson unless the tutor already has another accepted lesson at that time."""
+    if b.status != "requested" or as_utc(b.start_at) <= utcnow():
+        return False
     if db.scalar(select(Booking.id).where(Booking.tutor_profile_id == b.tutor_profile_id, Booking.status == "accepted", Booking.id != b.id,
                                           Booking.start_at < b.end_at, Booking.end_at > b.start_at).limit(1)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already accepted another lesson at this time.")
+        return False
     b.status = "accepted"
     b.payment_status = "awaiting_payment" if b.price_amount > 0 else "not_required"
-    audit.record(db, "booking.accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
-    db.commit()
+    return True
+
+
+def _tell_accepted(db: Session, b: Booking, n: int) -> None:
     student = db.get(User, b.student_user_id)
     pay = "_pay" if b.payment_status == "awaiting_payment" else ""
+    if n > 1:
+        if not family.is_minor(db, b.student_user_id):
+            notify(db, student, "lesson.series_accepted" + pay, n=n, subject=b.subject, when=iso(b.start_at))
+        if b.guardian_user_id:
+            notify(db, db.get(User, b.guardian_user_id), "lesson.child_series_accepted" + pay, n=n, subject=b.subject, when=iso(b.start_at))
+        return
     if not family.is_minor(db, b.student_user_id):
         notify(db, student, "lesson.accepted" + pay, subject=b.subject, when=iso(b.start_at))
     if b.guardian_user_id:
         notify(db, db.get(User, b.guardian_user_id), "lesson.child_accepted" + pay, subject=b.subject, when=iso(b.start_at))
+
+
+def _live_tutor(db: Session, b: Booking) -> None:
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    if t is None or t.status != "approved":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your tutor profile is not live right now.")
+
+
+@router.post("/bookings/{booking_id}/accept", response_model=BookingOut)
+def accept_booking(booking_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> BookingOut:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    _live_tutor(db, b)
+    if b.status != "requested":
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request can't be accepted any more.")
+    if not _accept(db, b):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already accepted another lesson at this time.")
+    audit.record(db, "booking.accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request)
+    db.commit()
+    _tell_accepted(db, b, 1)
     return _booking_out(db, b, "tutor")
+
+
+class SeriesResult(BaseModel):
+    done: int      # lessons accepted, declined or approved
+    left: int      # lessons in the series still waiting (for example a clash with another accepted lesson)
+    message: str
+
+
+def _series_of(db: Session, b: Booking, status_: str) -> list[Booking]:
+    if not b.series_id:
+        return [b]
+    rows = list(db.scalars(select(Booking).where(Booking.series_id == b.series_id).order_by(Booking.start_at)))
+    for x in rows:
+        expire_stale(db, x)
+    return [x for x in rows if x.status == status_]
+
+
+@router.post("/bookings/{booking_id}/accept-series", response_model=SeriesResult)
+def accept_series(booking_id: str, request: Request, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> SeriesResult:
+    """Accept every waiting lesson of a weekly series. Lessons that clash with another accepted lesson stay waiting."""
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    _live_tutor(db, b)
+    waiting = _series_of(db, b, "requested")
+    db.execute(select(TutorProfile.id).where(TutorProfile.id == b.tutor_profile_id).with_for_update())
+    done = [x for x in waiting if _accept(db, x)]
+    if not done:
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "None of these lessons can be accepted. Check for clashes with lessons you already accepted.")
+    audit.record(db, "booking.series_accepted", actor_user_id=ctx.user.id, target_type="booking", target_id=done[0].id, request=request,
+                 details={"accepted": len(done), "series": b.series_id})
+    db.commit()
+    _tell_accepted(db, done[0], len(done))
+    left = len(waiting) - len(done)
+    msg = tx("Accepted {n} lessons.", n=len(done)) if not left else tx("Accepted {n} lessons. {left} clash with lessons you already accepted, so they are still waiting.",
+                                                                       n=len(done), left=left)
+    return SeriesResult(done=len(done), left=left, message=translate(msg))
+
+
+@router.post("/bookings/{booking_id}/decline-series", response_model=SeriesResult)
+def decline_series(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(require_permission("tutor:teach")), db: Session = Depends(get_db)) -> SeriesResult:
+    b = _as_tutor(db, booking_id, ctx.user.id)
+    waiting = _series_of(db, b, "requested")
+    if not waiting:
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "No lessons in this series are waiting for your answer.")
+    for x in waiting:
+        x.status, x.status_reason, x.cancelled_by = "declined", body.reason, "tutor"
+    db.commit()
+    first = waiting[0]
+    if len(waiting) > 1:
+        notify(db, db.get(User, first.student_user_id), "lesson.series_declined", n=len(waiting), subject=first.subject, when=iso(first.start_at))
+    else:
+        notify(db, db.get(User, first.student_user_id), "lesson.declined", note=body.reason, subject=first.subject, when=iso(first.start_at))
+    return SeriesResult(done=len(waiting), left=0, message=translate(tx("Declined {n} lessons.", n=len(waiting))))
 
 
 @router.post("/bookings/{booking_id}/decline", response_model=BookingOut)
@@ -743,17 +888,28 @@ class ReviewIn(StrictModel):
     comment: str = Field(default="", max_length=1000)
 
 
+def _save_review(db: Session, b: Booking, rating: int, comment: str, *, by_guardian: bool) -> None:
+    if b.status != "completed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can review a tutor after the lesson is completed.")
+    if db.scalar(select(TutorReview.id).where(TutorReview.booking_id == b.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed this lesson.")
+    if not _review_open(b):
+        raise HTTPException(status.HTTP_409_CONFLICT, tx("You can rate a lesson for {days} days after it ends.", days=REVIEW_DAYS))
+    db.add(TutorReview(booking_id=b.id, tutor_profile_id=b.tutor_profile_id, student_user_id=b.student_user_id, rating=rating,
+                       comment=comment.strip(), by_guardian=by_guardian))
+    db.commit()
+    t = db.get(TutorProfile, b.tutor_profile_id)
+    notify(db, db.get(User, t.user_id) if t else None, "lesson.new_review", rating=rating, subject=b.subject, when=iso(b.start_at))
+
+
 @router.post("/bookings/{booking_id}/review", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
 def review_booking(booking_id: str, body: ReviewIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> BookingOut:
     b = db.get(Booking, booking_id)
     if b is None or b.student_user_id != ctx.user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
-    if b.status != "completed":
-        raise HTTPException(status.HTTP_409_CONFLICT, "You can review a tutor after the lesson is completed.")
-    if db.scalar(select(TutorReview.id).where(TutorReview.booking_id == b.id)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed this lesson.")
-    db.add(TutorReview(booking_id=b.id, tutor_profile_id=b.tutor_profile_id, student_user_id=ctx.user.id, rating=body.rating, comment=body.comment))
-    db.commit()
+    if family.is_minor(db, ctx.user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your parent or guardian can rate this lesson.")
+    _save_review(db, b, body.rating, body.comment, by_guardian=False)
     return _booking_out(db, b, "student")
 
 
@@ -770,7 +926,7 @@ def guardian_bookings(db: Session, parent_id: str, child_id: str) -> list[Bookin
     return out
 
 
-def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, reason: str, request: Request) -> BookingOut:
+def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, reason: str, request: Request, series: bool = False) -> BookingOut:
     b = db.get(Booking, booking_id)
     if b is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
@@ -782,15 +938,33 @@ def guardian_decide(db: Session, parent: User, booking_id: str, approve: bool, r
     t = db.get(TutorProfile, b.tutor_profile_id)
     if approve and (t is None or t.status != "approved" or not t.minors_cleared):
         raise HTTPException(status.HTTP_409_CONFLICT, "This tutor can't take the lesson any more.")
-    b.status = "requested" if approve else "declined"
-    b.status_reason = "" if approve else (reason or tx("Declined by parent or guardian."))
-    b.guardian_user_id, b.guardian_decided_at = parent.id, utcnow()
-    if not approve:
-        b.cancelled_by = "guardian"
-    audit.record(db, "booking.guardian_" + ("approved" if approve else "declined"), actor_user_id=parent.id, target_type="booking", target_id=b.id, request=request)
+    group = _series_of(db, b, "pending_guardian") if series else [b]
+    for x in group:
+        x.status = "requested" if approve else "declined"
+        x.status_reason = "" if approve else (reason or tx("Declined by parent or guardian."))
+        x.guardian_user_id, x.guardian_decided_at = parent.id, utcnow()
+        if not approve:
+            x.cancelled_by = "guardian"
+    audit.record(db, "booking.guardian_" + ("approved" if approve else "declined"), actor_user_id=parent.id, target_type="booking", target_id=b.id, request=request,
+                 details={"lessons": len(group)} if len(group) > 1 else None)
     db.commit()
     if approve:
-        notify(db, db.get(User, t.user_id) if t else None, "lesson.new_request_approved", subject=b.subject, when=iso(b.start_at))
+        first = group[0]
+        tutor_user = db.get(User, t.user_id) if t else None
+        if len(group) > 1:
+            notify(db, tutor_user, "lesson.new_series_approved", n=len(group), subject=first.subject, when=iso(first.start_at))
+        else:
+            notify(db, tutor_user, "lesson.new_request_approved", subject=first.subject, when=iso(first.start_at))
+    return _booking_out(db, b, "guardian")
+
+
+def guardian_review(db: Session, parent: User, booking_id: str, rating: int, comment: str) -> BookingOut:
+    """A parent or guardian rates a child's completed lesson. The child is never named on the tutor's page."""
+    b = db.get(Booking, booking_id)
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
+    family.active_link(db, parent.id, b.student_user_id)
+    _save_review(db, b, rating, comment, by_guardian=True)
     return _booking_out(db, b, "guardian")
 
 

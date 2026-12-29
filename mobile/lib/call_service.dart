@@ -9,6 +9,18 @@ import 'i18n.dart';
 /// the microphone and camera working when you switch to another app. Android 11+ stops them in the background
 /// otherwise. It stops when you leave the lesson. iPhone uses background audio instead (Info.plist).
 /// While you share your screen on Android, it also covers screen capture (Android 10+ needs that for sharing).
+/// Who can share their phone screen in a lesson. Android: always. iPhone and iPad: only in builds made with
+/// --dart-define=IOS_SCREEN_SHARE=true, which also add the ScreenShare broadcast extension (ios/scripts/add_screen_share.rb).
+class PhoneScreenShare {
+  PhoneScreenShare._();
+
+  static const builtForIPhone = bool.fromEnvironment('IOS_SCREEN_SHARE');
+
+  /// Replaceable in tests.
+  static bool Function() isIPhone = () => builtForIPhone && !kIsWeb && Platform.isIOS;
+  static bool available() => LessonKeepAlive.isAndroid() || isIPhone();
+}
+
 class LessonKeepAlive {
   LessonKeepAlive._();
 

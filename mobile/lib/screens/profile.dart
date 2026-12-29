@@ -145,9 +145,31 @@ class ChildScreen extends StatelessWidget {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, i) {
                       final b = list[i] as Map<String, dynamic>;
+                      final series = (b['series_waiting'] as int? ?? 0) > 1;
                       return BookingCard(b: b, onChanged: reload, extra: b['needs_guardian'] != true ? null : Padding(
                         padding: const EdgeInsets.only(top: 10),
-                        child: Row(children: [
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (series) ...[
+                          FilledButton(onPressed: () async {
+                            try {
+                              await api.post('/family/bookings/${b['id']}/approve', {'reason': '', 'series': true});
+                              if (context.mounted) toast(context, 'Approved. The tutor can now accept the weekly lessons.');
+                              reload();
+                            } catch (e) {
+                              if (context.mounted) toast(context, errorText(e), error: true);
+                            }
+                          }, child: Text(tr('Approve all {n} weekly lessons', {'n': b['series_waiting']}))),
+                          OutlinedButton(onPressed: () async {
+                            try {
+                              await api.post('/family/bookings/${b['id']}/decline', {'reason': '', 'series': true});
+                              reload();
+                            } catch (e) {
+                              if (context.mounted) toast(context, errorText(e), error: true);
+                            }
+                          }, child: Text(tr('Decline all'))),
+                          Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Muted(tr('Or answer just this lesson:'), size: 12)),
+                        ],
+                        Row(children: [
                           Expanded(child: FilledButton(onPressed: () async {
                             try {
                               await api.post('/family/bookings/${b['id']}/approve', {'reason': ''});
@@ -165,6 +187,7 @@ class ChildScreen extends StatelessWidget {
                               if (context.mounted) toast(context, errorText(e), error: true);
                             }
                           }, child: Text(tr('Decline')))),
+                        ]),
                         ]),
                       ));
                     },

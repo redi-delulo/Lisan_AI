@@ -4,11 +4,11 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Video } from "lucide-react"
+import { CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, Repeat, Video } from "lucide-react"
 
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { money } from "@/components/screens/tutors"
-import { api, HowItWent, LessonReport, ApiError, Booking } from "@/lib/api"
+import { api, HowItWent, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
 
@@ -88,7 +88,7 @@ export function VideoJoin({ b }: { b: Booking }) {
   )
 }
 
-const HOW: Record<HowItWent, [string, string]> = {
+export const HOW: Record<HowItWent, [string, string]> = {
   needs_practice: ["Needs more practice", "bg-[var(--warning-bg)] text-[var(--orange-text)]"],
   doing_well: ["Doing well", "bg-[var(--soft-blue)] text-[var(--navy)]"],
   excellent: ["Excellent", "bg-[var(--success-bg)] text-[var(--green-dark)]"],
@@ -171,6 +171,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         </div>
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-black", cls)}>{t(label)}</span>
       </div>
+      {b.series_size > 1 && <p className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--navy)]"><Repeat className="h-3.5 w-3.5" /> {t("Weekly lesson {i} of {n}", { i: b.series_index, n: b.series_size })}</p>}
       {b.note && <p className="rounded-lg bg-[var(--soft-blue)] p-2 text-sm text-[var(--navy)]" dir="auto">“{b.note}”</p>}
       {b.status_reason && <p className="text-sm font-semibold text-[var(--text-secondary)]">{b.status_reason}</p>}
       {b.meeting_url && b.status === "accepted" && (
@@ -219,10 +220,10 @@ export function BookingsScreen() {
     return () => { stop = true }
   }, [paymentId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function act(fn: () => Promise<unknown>, done: string) {
+  async function act(fn: () => Promise<unknown>, done: string | ((out: unknown) => string)) {
     setError(null)
     setMsg(null)
-    try { await fn(); setMsg(done); load() } catch (e) { setError(errorText(e)) }
+    try { const out = await fn(); setMsg(typeof done === "string" ? done : done(out)); load() } catch (e) { setError(errorText(e)) }
   }
 
   if (!list) return error ? <ErrorState message={error} /> : <LoadingState />
@@ -256,7 +257,8 @@ export function BookingsScreen() {
   )
 }
 
-type Act = (fn: () => Promise<unknown>, done: string) => Promise<void>
+type Act = (fn: () => Promise<unknown>, done: string | ((out: unknown) => string)) => Promise<void>
+const seriesMsg = (out: unknown) => (out as SeriesResult).message
 
 function StudentActions({ b, act }: { b: Booking; act: Act }) {
   const t = useT()
@@ -267,18 +269,19 @@ function StudentActions({ b, act }: { b: Booking; act: Act }) {
         <button type="button" onClick={() => { const r = window.prompt(t("Cancel this lesson? You can add a short reason (optional).")); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel")}</button>
       )}
       {b.can_review && <ReviewForm b={b} act={act} />}
-      {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">Your review: {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
+      {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">{t("Your rating:")} {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
+      {b.status === "completed" && b.student_is_minor && !b.my_review && <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Your parent or guardian can rate this lesson.")}</p>}
     </div>
   )
 }
 
-function ReviewForm({ b, act }: { b: Booking; act: Act }) {
+export function ReviewForm({ b, act, send }: { b: Booking; act: Act; send?: (rating: number, comment: string) => Promise<unknown> }) {
   const t = useT()
   const [rating, setRating] = useState(0)
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const comment = String(new FormData(event.currentTarget).get("comment") || "")
-    void act(() => api.reviewTutor(b.id, rating, comment), "Thank you for your review.")
+    void act(() => (send ? send(rating, comment) : api.reviewTutor(b.id, rating, comment)), "Thank you for your review.")
   }
   return (
     <form method="post" onSubmit={submit} className="space-y-2 rounded-lg border border-[var(--border)] p-3">
@@ -286,7 +289,7 @@ function ReviewForm({ b, act }: { b: Booking; act: Act }) {
       <div className="flex gap-1" role="radiogroup" aria-label={t("Rating")}>
         {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t("{n} stars", { n })} onClick={() => setRating(n)} className={cn("text-2xl", n <= rating ? "text-[var(--orange)]" : "text-[var(--border)]")}>★</button>)}
       </div>
-      <textarea name="comment" maxLength={1000} rows={2} dir="auto" placeholder={t("What went well? (optional, shown with your first name)")} className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
+      <textarea name="comment" maxLength={1000} rows={2} dir="auto" placeholder={b.role === "guardian" ? t("What went well? (optional, shown as “A parent”)") : t("What went well? (optional, shown with your first name)")} className="w-full rounded-lg border border-[var(--border)] p-2 text-sm" />
       <button type="submit" disabled={!rating} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Send review")}</button>
     </form>
   )
@@ -298,6 +301,13 @@ function TutorActions({ b, act }: { b: Booking; act: Act }) {
   const ended = new Date(b.end_at).getTime() <= Date.now()
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {b.status === "requested" && b.series_waiting > 1 && (
+        <>
+          <button type="button" onClick={() => void act(() => api.acceptSeries(b.id), seriesMsg)} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><CheckCircle2 className="h-4 w-4" /> {t("Accept all {n} weekly lessons", { n: b.series_waiting })}</button>
+          <button type="button" onClick={() => { const r = window.prompt(t("Reason for declining (shown to the student)")); if (r !== null) void act(() => api.declineSeries(b.id, r), seriesMsg) }} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Decline all")}</button>
+          <span className="w-full text-xs font-semibold text-[var(--text-secondary)]">{t("Or answer just this lesson:")}</span>
+        </>
+      )}
       {b.status === "requested" && (
         <>
           <button type="button" onClick={() => void act(() => api.acceptBooking(b.id), "Accepted. Add a meeting link so the student can join.")} className="btn-primary inline-flex min-h-0 items-center gap-1 px-4 py-1.5 text-sm"><CheckCircle2 className="h-4 w-4" /> {t("Accept")}</button>

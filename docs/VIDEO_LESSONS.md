@@ -24,8 +24,32 @@ including in the app. Parents can't share a screen: their pass allows only camer
 Phone browsers can't share a screen, so they don't show the button. In the **Android app**, Share screen asks
 Android's own question ("start recording or casting?"), then shares the whole phone screen; the "Lesson in progress"
 notification then also covers screen capture (Android 10+ needs that), and goes back to microphone and camera when
-sharing stops. The **iPhone app** can view a shared screen but not share yet: that needs a separate "broadcast"
-extension and an App Store review of it.
+sharing stops.
+
+### iPhone and iPad
+
+The iPhone app can share the phone's screen too, **in builds made with `IOS_SCREEN_SHARE=true`**. Share screen
+opens iOS's own "Start Broadcast" sheet. After the person taps it, a small broadcast extension (`mobile/ios/ScreenShare`,
+bundle ID `com.meliqtech.lisanAi.broadcast`) passes the screen to the app, which sends it to the room. A red status bar
+shows while sharing. It stops from the Stop sharing button or from Control Center. Builds without the setting show no
+Share screen button on iPhone (viewing a shared screen always works).
+
+The extension isn't in the Xcode project by default, so builds keep working without the Apple setup.
+Turn it on in this order:
+
+1. Apple Developer → Identifiers → **App Groups**: add `group.com.meliqtech.lisanAi`.
+2. Identifiers → the app ID `com.meliqtech.lisanAi` → turn on **App Groups** and select that group.
+3. Identifiers → add an app ID **`com.meliqtech.lisanAi.broadcast`** with App Groups on and the same group.
+4. Profiles: make App Store profiles for both IDs (or let Codemagic fetch or create them). Codemagic's
+   `bundle_identifier: com.meliqtech.lisanAi` also picks up `com.meliqtech.lisanAi.*` profiles.
+5. Codemagic → environment group `lisan_production` → add **`IOS_SCREEN_SHARE` = `true`**. The build then runs
+   `ios/scripts/add_screen_share.rb`, which adds the extension target, embeds it in the app and adds the App Group
+   entitlement to both.
+6. In App Store Connect review notes, say that the broadcast extension shares the screen only into a live lesson, and
+   only after the person taps Start Broadcast.
+
+The extension code comes from the LiveKit Flutter SDK example (Apache 2.0, see `mobile/ios/ScreenShare/NOTICE.md`).
+It couldn't be built here (no Mac): the first build with the setting on is the real test.
 
 ## Chat
 
@@ -135,5 +159,5 @@ in-room buttons, still need the check in step 4 on the real call server.**
   service, `mobile/lib/call_service.dart`) keeps the microphone and camera working when you switch apps; tap it to go
   back. It starts after you join and stops when you leave. If Android refuses it, the lesson goes on, only the
   background is affected.
-- Screen sharing from a computer or the Android app, not yet the iPhone app. If the tutor isn't in the room, someone joining late sees an empty board.
+- Screen sharing from a computer, the Android app, and the iPhone app in builds with `IOS_SCREEN_SHARE=true` (see above). If the tutor isn't in the room, someone joining late sees an empty board.
 - Background audio, chat and room closing were tested against stand-ins here; check them in step 4 on the real server.

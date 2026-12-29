@@ -84,5 +84,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- iPhone screen sharing in lessons (ScreenShare extension, added only when IOS_SCREEN_SHARE=true). -->
+	<key>RTCAppGroupIdentifier</key>
+	<string>group.com.meliqtech.lisanAi</string>
+	<key>RTCScreenSharingExtension</key>
+	<string>com.meliqtech.lisanAi.broadcast</string>
 </dict>
 </plist>

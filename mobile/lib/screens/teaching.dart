@@ -104,6 +104,19 @@ class _TutorLessonActionsState extends State<TutorLessonActions> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Series answers come back with their own message (for example how many lessons clashed).
+  Future<void> _doSeries(Future<dynamic> Function() call) async {
+    setState(() => _busy = true);
+    try {
+      final out = await call();
+      if (mounted) toast(context, out['message'] as String);
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   @override
   void dispose() {
     _link.dispose();
@@ -116,7 +129,8 @@ class _TutorLessonActionsState extends State<TutorLessonActions> {
     final id = b['id'];
     final status = b['status'];
     if (status == 'requested') {
-      return Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [
+      final waiting = b['series_waiting'] as int? ?? 0;
+      final one = Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [
         Expanded(child: FilledButton.icon(icon: const Icon(Icons.check), label: Text(tr('Accept')),
             onPressed: _busy ? null : () => _do(() => api.post('/bookings/$id/accept'), b['calls_available'] == true ? 'Accepted.' : 'Accepted. Add a meeting link so the student can join.'))),
         const SizedBox(width: 8),
@@ -125,6 +139,18 @@ class _TutorLessonActionsState extends State<TutorLessonActions> {
           if (reason != null) await _do(() => api.post('/bookings/$id/decline', {'reason': reason}), 'Declined.');
         }, child: Text(tr('Decline')))),
       ]));
+      if (waiting < 2) return one;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 10),
+        FilledButton.icon(icon: const Icon(Icons.done_all), label: Text(tr('Accept all {n} weekly lessons', {'n': waiting})),
+            onPressed: _busy ? null : () => _doSeries(() => api.post('/bookings/$id/accept-series'))),
+        OutlinedButton(onPressed: _busy ? null : () async {
+          final reason = await _askReason(context, tr('Reason for declining (shown to the student)'));
+          if (reason != null) await _doSeries(() => api.post('/bookings/$id/decline-series', {'reason': reason}));
+        }, child: Text(tr('Decline all'))),
+        Padding(padding: const EdgeInsets.only(top: 6), child: Muted(tr('Or answer just this lesson:'), size: 12)),
+        one,
+      ]);
     }
     final report = b['can_report'] == true
         ? OutlinedButton.icon(icon: const Icon(Icons.edit_note), label: Text(b['report'] == null ? tr('Write a lesson report') : tr('Change the report')),

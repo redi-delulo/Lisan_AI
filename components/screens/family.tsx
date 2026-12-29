@@ -14,7 +14,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { ageFrom, Field, SelectField, SubmitButton } from "@/components/screens/auth"
 import { DeleteAccountDialog } from "@/components/delete-account"
-import { BookingSummary } from "@/components/screens/bookings"
+import { BookingSummary, ReviewForm } from "@/components/screens/bookings"
 import { ProgressView } from "@/components/screens/exams"
 import { AchievementsView } from "@/components/achievements"
 import { PhotoPicker } from "@/components/screens/account"
@@ -339,11 +339,17 @@ function ChildLessons({ child }: { child: Child }) {
   const [msg, setMsg] = useState<string | null>(null)
   const load = useCallback(() => { api.childBookings(child.id).then(setList).catch((e) => setError(errorText(e))) }, [child.id])
   useEffect(load, [load])
-  async function decide(b: Booking, decision: "approve" | "decline") {
-    const reason = decision === "decline" ? window.prompt("Reason (optional, shown to your child)") : ""
+  async function decide(b: Booking, decision: "approve" | "decline", series = false) {
+    const reason = decision === "decline" ? window.prompt(t("Reason (optional, shown to your child)")) : ""
     if (reason === null) return
     setError(null)
-    try { await api.decideChildBooking(b.id, decision, reason); setMsg(decision === "approve" ? "Approved. The tutor can now accept the lesson." : "Declined."); load() } catch (e) { setError(errorText(e)) }
+    const ok = series ? "Approved. The tutor can now accept the weekly lessons." : "Approved. The tutor can now accept the lesson."
+    try { await api.decideChildBooking(b.id, decision, reason, series); setMsg(decision === "approve" ? ok : "Declined."); load() } catch (e) { setError(errorText(e)) }
+  }
+  async function act(fn: () => Promise<unknown>, done: string | ((out: unknown) => string)) {
+    setError(null)
+    setMsg(null)
+    try { const out = await fn(); setMsg(typeof done === "string" ? done : done(out)); load() } catch (e) { setError(errorText(e)) }
   }
   if (!list) return error ? <ErrorState message={error} /> : <LoadingState />
   return (
@@ -353,12 +359,21 @@ function ChildLessons({ child }: { child: Child }) {
       {list.length === 0 && <Card><EmptyState title={t("No tutor lessons")} text={`When ${child.full_name} requests a lesson with a tutor, you approve it here first (you can change this in Controls).`} /></Card>}
       {list.map((b) => (
         <BookingSummary key={b.id} b={b}>
+          {b.needs_guardian && b.series_waiting > 1 && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void decide(b, "approve", true)} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Approve all {n} weekly lessons", { n: b.series_waiting })}</button>
+              <button type="button" onClick={() => void decide(b, "decline", true)} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Decline all")}</button>
+              <span className="w-full text-xs font-semibold text-[var(--text-secondary)]">{t("Or answer just this lesson:")}</span>
+            </div>
+          )}
           {b.needs_guardian && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void decide(b, "approve")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Approve")}</button>
               <button type="button" onClick={() => void decide(b, "decline")} className="btn-secondary min-h-0 px-4 py-1.5 text-sm">{t("Decline")}</button>
             </div>
           )}
+          {b.can_review && <ReviewForm b={b} act={act} send={(rating, comment) => api.reviewChildLesson(b.id, rating, comment)} />}
+          {b.my_review && <p className="text-sm font-bold text-[var(--navy)]">{t("Your rating:")} {"★".repeat(b.my_review.rating)} {b.my_review.comment}</p>}
         </BookingSummary>
       ))}
     </div>

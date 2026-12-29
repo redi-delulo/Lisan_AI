@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_call.dart';
+import 'lesson_rating.dart';
 import 'lesson_report.dart';
 import 'report.dart';
 
@@ -65,6 +66,7 @@ class TutorScreen extends StatefulWidget {
 
 class _TutorScreenState extends State<TutorScreen> {
   int _duration = 60;
+  int _weeks = 1;
   String? _start;
   String? _subject;
   final _note = TextEditingController();
@@ -74,7 +76,7 @@ class _TutorScreenState extends State<TutorScreen> {
     if (_start == null) return;
     setState(() => _busy = true);
     try {
-      final b = await context.read<Session>().api.post('/bookings', {'tutor_id': widget.id, 'start_at': _start, 'duration_minutes': _duration, 'subject': _subject, 'note': _note.text});
+      final b = await context.read<Session>().api.post('/bookings', {'tutor_id': widget.id, 'start_at': _start, 'duration_minutes': _duration, 'subject': _subject, 'note': _note.text, 'weeks': _weeks});
       if (!mounted) return;
       toast(context, b['status'] == 'pending_guardian' ? tr('Request sent to your parent or guardian for approval.') : tr('Request sent. The tutor will answer soon.'));
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LessonsScreen()));
@@ -135,16 +137,26 @@ class _TutorScreenState extends State<TutorScreen> {
               DropdownButtonFormField<String>(initialValue: _subject, decoration: InputDecoration(labelText: tr('Subject')),
                   items: [for (final x in t['subjects'] as List) DropdownMenuItem(value: x as String, child: Text(x))], onChanged: (v) => setState(() => _subject = v)),
               const SizedBox(height: 10),
+              DropdownButtonFormField<int>(key: const Key('weeks'), initialValue: _weeks, decoration: InputDecoration(labelText: tr('How often')),
+                  items: [
+                    DropdownMenuItem(value: 1, child: Text(tr('Just this lesson'))),
+                    for (var n = 2; n <= 8; n++) DropdownMenuItem(value: n, child: Text(tr('Every week for {n} weeks', {'n': n}))),
+                  ],
+                  onChanged: (v) => setState(() => _weeks = v ?? 1)),
+              if (_weeks > 1) Padding(padding: const EdgeInsets.only(top: 6),
+                  child: Muted(tr('Same day and time each week. The tutor answers all the lessons at once. You pay for each lesson on its own, and you can cancel any one of them.'), size: 12)),
+              const SizedBox(height: 10),
               TextField(controller: _note, maxLength: 1000, maxLines: 2, decoration: InputDecoration(hintText: tr('What do you want help with? (optional)'))),
               const Muted('You pay after the tutor accepts. Cancel at least 24 hours before for a full refund. Don’t share phone numbers or pay outside Lisan.', size: 12),
               const SizedBox(height: 10),
-              FilledButton(onPressed: _start == null || _busy ? null : _book, child: Text(_start == null ? tr('Choose a time') : tr('Send request for {when}', {'when': when(_start!)}))),
+              FilledButton(onPressed: _start == null || _busy ? null : _book, child: Text(_start == null ? tr('Choose a time')
+                      : _weeks > 1 ? tr('Send request for {n} weeks from {when}', {'n': _weeks, 'when': when(_start!)}) : tr('Send request for {when}', {'when': when(_start!)}))),
             ],
             if ((t['recent_reviews'] as List).isNotEmpty) ...[
               const Divider(height: 28),
               const H('Reviews from completed lessons'),
               for (final r in t['recent_reviews'] as List)
-                ListTile(contentPadding: EdgeInsets.zero, title: Text('${'★' * (r['rating'] as int)}  ${r['student']}'), subtitle: Text(r['comment'] as String),
+                ListTile(contentPadding: EdgeInsets.zero, title: Text('${'★' * (r['rating'] as int)}  ${r['by_parent'] == true ? tr('A parent') : (r['student'] as String? ?? '').isEmpty ? tr('A student') : r['student']}'), subtitle: Text(r['comment'] as String),
                     trailing: IconButton(icon: const Icon(Icons.flag_outlined, size: 18), tooltip: tr('Report review'), onPressed: () => reportContent(context, 'review', r['id'] as String))),
             ],
           ]);
@@ -176,6 +188,12 @@ class BookingCard extends StatelessWidget {
         Expanded(child: H('${tr(b['subject'] as String)} · ${when(b['start_at'] as String)}', size: 15)),
       ]),
       Muted('${b['role'] == 'tutor' ? tr('Student: {name}', {'name': b['student_name']}) : tr('Tutor: {name}', {'name': b['tutor_name']})} · ${birr(b['price_amount'] as num)} · ${tr('{n} min', {'n': b['duration_minutes']})}', size: 12),
+      if ((b['series_size'] as int? ?? 1) > 1)
+        Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+          const Icon(Icons.repeat, size: 14, color: Brand.navy),
+          const SizedBox(width: 4),
+          Text(tr('Weekly lesson {i} of {n}', {'i': b['series_index'], 'n': b['series_size']}), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        ])),
       const SizedBox(height: 6),
       Pill(label as String, color: awaiting || b['status'] == 'requested' || b['status'] == 'pending_guardian' ? Brand.orangeDark : Brand.navy),
       if ((b['status_reason'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(b['status_reason'] as String, size: 12)),
@@ -195,6 +213,7 @@ class BookingCard extends StatelessWidget {
         )),
       VideoJoinButton(b: b),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
+      LessonRating(b: b, onChanged: onChanged),
       if (b['meeting_url'] != null)
         Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
           icon: const Icon(Icons.videocam, color: Brand.orange),

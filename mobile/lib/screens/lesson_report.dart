@@ -6,7 +6,7 @@ import '../session.dart';
 import '../ui.dart';
 
 const _howKeys = ['needs_practice', 'doing_well', 'excellent'];
-String _howText(String k) => switch (k) {
+String howText(String k) => switch (k) {
       'needs_practice' => tr('Needs more practice'),
       'doing_well' => tr('Doing well'),
       _ => tr('Excellent'),
@@ -24,7 +24,7 @@ class LessonReportView extends StatelessWidget {
     return Padding(padding: const EdgeInsets.only(top: 10), child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         H(tr('Lesson report'), size: 14),
-        if (how != null) ...[const SizedBox(width: 8), Pill(_howText(how), color: how == 'excellent' ? Brand.green : how == 'needs_practice' ? Brand.orangeDark : Brand.navy)],
+        if (how != null) ...[const SizedBox(width: 8), Pill(howText(how), color: how == 'excellent' ? Brand.green : how == 'needs_practice' ? Brand.orangeDark : Brand.navy)],
       ]),
       const SizedBox(height: 4),
       Text('${tr('Covered')}: ${r['covered']}'),
@@ -84,7 +84,7 @@ class _ReportSheetState extends State<_ReportSheet> {
           Text(tr('How did it go? (optional)'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, children: [
-            for (final k in _howKeys) ChoiceChip(label: Text(_howText(k)), selected: _how == k, onSelected: (_) => setState(() => _how = _how == k ? null : k)),
+            for (final k in _howKeys) ChoiceChip(label: Text(howText(k)), selected: _how == k, onSelected: (_) => setState(() => _how = _how == k ? null : k)),
           ]),
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Brand.error, fontWeight: FontWeight.w700))),
           const SizedBox(height: 12),

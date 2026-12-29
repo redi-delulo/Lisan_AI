@@ -63,6 +63,19 @@ const i18nServerTexts = [
   'Time to learn',
   'A few minutes today keeps your {streak}-day streak going.',
   'A few minutes of learning today starts a new streak.',
+  'Please approve weekly tutor lessons',
+  '{name} asked for {n} weekly {subject} lessons, starting {when}. Open Family to approve or decline them.',
+  'New weekly lesson request',
+  'You have a new request for {n} weekly {subject} lessons, starting {when}. Open Lessons to accept or decline them.',
+  "You have a new request for {n} weekly {subject} lessons, starting {when}, approved by the student's guardian.",
+  'New rating',
+  'You got {rating} out of 5 for the {subject} lesson on {when}.',
+  'Your weekly lessons were accepted',
+  '{n} weekly {subject} lessons, starting {when}, were accepted.',
+  '{n} weekly {subject} lessons, starting {when}, were accepted. Pay for each lesson in Lessons to confirm it.',
+  "A tutor accepted your child's weekly lessons",
+  '{n} weekly {subject} lessons, starting {when}, were accepted. Pay for each lesson in Family to confirm it.',
+  'Your request for {n} weekly {subject} lessons, starting {when}, was declined by the tutor.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.
