@@ -26,6 +26,11 @@ Approval grants the `teacher` role (`tutor:teach`). Editing a live profile hides
 - **Messages:** `POST /tutors/{id}/messages` (start or continue), `GET /messages`, `GET|POST /messages/{id}`, `/block`, `/unblock`, `/report`; staff: `GET /admin/messages/reported`, `GET /admin/messages/{id}` (reported only, audit-logged), `POST /admin/messages/{id}` (close / reopen). Children can't use messages; tutors can't start a conversation; contact details are refused; 30 messages an hour and 10 new conversations a day per person.
 - **Calendar:** `GET|POST|DELETE /calendar/feed`, the feed `GET /calendar/{token}.ics` (no sign-in; the token is the key), and `GET /bookings/{id}/calendar.ics`.
 
+## Extra free times and lesson files
+
+- **Extra free times:** `GET|POST /tutors/me/extra-times`, `DELETE /tutors/me/extra-times/{id}`. A one-off window (UTC, quarter hours, 30 min to 8 h, up to 60 days ahead, not on time off, no overlaps, at most 40). Open times include it in 30-minute steps; a booking (or each week of a series) must sit inside the weekly hours or an extra time. Removing one keeps lessons already booked.
+- **Lesson files:** `GET|POST /bookings/{id}/files`, `GET|POST /tutors/me/groups/{id}/files`, `GET|DELETE /lesson-files/{id}`. PDF, Word, JPG or PNG up to 10 MB (the usual upload checks and virus scan), 10 a lesson; shared once the lesson is confirmed and readable until 30 days after it, by the student, their parent and the tutor (group: every confirmed seat). Downloads are attachments with a sandbox CSP. One notice per lesson per hour.
+
 ## Children and guardians
 
 - A minor needs an active guardian link to book.

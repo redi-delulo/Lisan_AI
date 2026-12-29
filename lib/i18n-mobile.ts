@@ -188,6 +188,12 @@ export const amM: Record<string, string> = {
   "Lesson packages and your intro video are set on the website (Teach on Lisan).": "የትምህርት ጥቅሎችና የመግቢያ ቪዲዮዎ የሚዘጋጁት በድረ-ገጹ ላይ ነው («በሊሳን ያስተምሩ»)።",
   "Add new group lessons on the website (Teach on Lisan). Here you see who joined, open the room and mark them done.": "አዲስ የቡድን ትምህርቶችን በድረ-ገጹ ላይ ያክሉ («በሊሳን ያስተምሩ»)። እዚህ ማን እንደተቀላቀለ ያያሉ፣ ክፍሉን ይከፍታሉ፣ እንደተጠናቀቁም ምልክት ያደርጋሉ።",
   "Teach 2 to 6 students at once, at a lower price for each.": "ከ2 እስከ 6 ተማሪዎችን በአንድ ጊዜ፣ ለእያንዳንዳቸው በዝቅተኛ ዋጋ ያስተምሩ።",
+  "Messages, {n} new": "መልእክቶች፣ {n} አዲስ",
+  "Share a photo of a worksheet": "የሥራ ሉህ ፎቶ ያጋሩ",
+  "Copy link": "ሊንኩን ቅዳ",
+  "File not found.": "ፋይሉ አልተገኘም።",
+  "Saved on your phone. If it doesn't open, use the Lisan website to open it.": "በስልክዎ ላይ ተቀምጧል። ካልተከፈተ በሊሳን ድረ-ገጽ ይክፈቱት።",
+  "Add a title and choose a day and time.": "ርዕስ ያክሉና ቀንና ሰዓት ይምረጡ።",
 }
 
 export const arM: Record<string, string> = {
@@ -374,4 +380,10 @@ export const arM: Record<string, string> = {
   "Lesson packages and your intro video are set on the website (Teach on Lisan).": "تُضبط باقات الدروس وفيديوك التعريفي على الموقع («درّس على لسان»).",
   "Add new group lessons on the website (Teach on Lisan). Here you see who joined, open the room and mark them done.": "أضف الدروس الجماعية الجديدة على الموقع («درّس على لسان»). هنا ترى من انضم، وتفتح الغرفة، وتحدد انتهاءها.",
   "Teach 2 to 6 students at once, at a lower price for each.": "درّس من 2 إلى 6 طلاب في وقت واحد بسعر أقل لكل منهم.",
+  "Messages, {n} new": "الرسائل، {n} جديدة",
+  "Share a photo of a worksheet": "شارك صورة ورقة عمل",
+  "Copy link": "انسخ الرابط",
+  "File not found.": "لم يتم العثور على الملف.",
+  "Saved on your phone. If it doesn't open, use the Lisan website to open it.": "تم الحفظ على هاتفك. إن لم يُفتح، استخدم موقع لسان لفتحه.",
+  "Add a title and choose a day and time.": "أضف عنوانًا واختر اليوم والوقت.",
 }

@@ -99,9 +99,12 @@ class Api {
   }
   Future<dynamic> delete(String path) => request('DELETE', path);
 
+  /// Upload a file as multipart field "file" (POST), e.g. a worksheet for a lesson.
+  Future<dynamic> postFile(String path, List<int> bytes, String filename) => putFile(path, bytes, filename, method: 'POST');
+
   /// Upload a file as multipart field "file" (PUT), e.g. a profile photo.
-  Future<dynamic> putFile(String path, List<int> bytes, String filename) async {
-    final req = http.MultipartRequest('PUT', _uri(path))
+  Future<dynamic> putFile(String path, List<int> bytes, String filename, {String method = 'PUT'}) async {
+    final req = http.MultipartRequest(method, _uri(path))
       ..headers['Accept'] = 'application/json'
       ..headers['X-Lisan-Lang'] = Lang.instance.code
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));

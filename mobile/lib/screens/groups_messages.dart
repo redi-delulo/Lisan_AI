@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'lesson_call.dart';
+import 'lesson_extras.dart';
 
 /// Group lessons, messages with tutors, the calendar link and discount codes (rc47).
 
@@ -188,7 +189,9 @@ class MyGroupsView extends StatelessWidget {
           }
         }
         return RefreshIndicator(onRefresh: () async => reload(), child: ListView(padding: const EdgeInsets.all(16), children: [
-          Muted(tr('Add new group lessons on the website (Teach on Lisan). Here you see who joined, open the room and mark them done.'), size: 12),
+          FilledButton.icon(key: const Key('new-group'), icon: const Icon(Icons.add), label: Text(tr('New group lesson')), onPressed: () async {
+            if (await newGroupLesson(context)) reload();
+          }),
           const SizedBox(height: 10),
           if (list.isEmpty) const Empty('No group lessons yet', 'Teach 2 to 6 students at once, at a lower price for each.', icon: Icons.groups_outlined),
           for (final g in list.cast<Map<String, dynamic>>())
@@ -198,6 +201,11 @@ class MyGroupsView extends StatelessWidget {
                   : tr('{taken} of {seats} seats taken', {'taken': (g['seats'] as int) - (g['seats_left'] as int), 'seats': g['seats']})}', size: 12),
               if ((g['students'] as List).isNotEmpty)
                 Padding(padding: const EdgeInsets.only(top: 4), child: Text('${tr('Students')}: ${(g['students'] as List).map((x) => '${x['name']}${x['is_minor'] == true ? ' (${tr('under 18')})' : ''}').join(', ')}')),
+              if (g['status'] != 'cancelled')
+                FutureBuilder<dynamic>(
+                  future: api.get('/tutors/me/groups/${g['id']}/files'),
+                  builder: (context, snap) => snap.data is List ? LessonFilesList(files: snap.data as List, uploadPath: '/tutors/me/groups/${g['id']}/files') : const SizedBox.shrink(),
+                ),
               if (g['room_booking_id'] != null && g['status'] == 'open')
                 FutureBuilder<dynamic>(
                   future: api.get('/bookings/${g['room_booking_id']}'),

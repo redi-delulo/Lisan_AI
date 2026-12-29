@@ -239,7 +239,10 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Roles are not set up. Run database migrations.")
     db.add(UserRole(user_id=user.id, role_id=role.id))
     db.flush()  # autoflush is off; make the role visible to build_me()
-    audit.record(db, "auth.signup", actor_user_id=user.id, target_type="user", target_id=user.id, request=request, details={"role": role_key})
+    from app.services import referrals
+    invited = referrals.attach(db, user, body.ref)
+    audit.record(db, "auth.signup", actor_user_id=user.id, target_type="user", target_id=user.id, request=request,
+                 details={"role": role_key, **({"invited": True} if invited else {})})
     _send_verification(db, user)
     if minor and body.guardian_email:
         send_guardian_invite(db, user, body.guardian_email)

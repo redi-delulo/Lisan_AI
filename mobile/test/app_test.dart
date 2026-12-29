@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +20,7 @@ import 'package:lisan_ai/screens/lesson_rating.dart';
 import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/groups_messages.dart';
+import 'package:lisan_ai/screens/lesson_extras.dart';
 import 'package:lisan_ai/screens/tutor_more.dart';
 import 'package:lisan_ai/screens/tutor_ratings.dart';
 import 'package:lisan_ai/screens/tutors.dart';
@@ -62,7 +64,7 @@ Map<String, dynamic> lesson() {
     'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'student_name': 'Sara Ali', 'student_is_minor': false, 'needs_guardian': false, 'can_review': false, 'my_review': null,
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
-    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false, 'group_id': null, 'group_title': null, 'group_seats': 0, 'group_taken': 0,
+    'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false, 'group_id': null, 'group_title': null, 'group_seats': 0, 'group_taken': 0, 'files': [],
   };
 }
 
@@ -324,6 +326,21 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
         case '/api/v1/calendar/feed':
           return json({'active': true, 'created_at': '2026-12-21T10:00:00Z', 'last_used_at': null, 'url': 'https://api.example.com/api/v1/calendar/abc.ics',
                        'webcal_url': 'webcal://api.example.com/api/v1/calendar/abc.ics', 'google_url': 'https://calendar.google.com/calendar/r?cid=webcal'});
+        case '/api/v1/messages/unread':
+          return json({'count': 2});
+        case '/api/v1/lesson-files/F1':
+          return http.Response.bytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='), 200,
+              headers: {'content-type': 'image/png'});
+        case '/api/v1/tutors/me/extra-times':
+          if (req.method == 'POST') return json({'id': 'X2', 'start_at': '2027-01-09T09:00:00Z', 'end_at': '2027-01-09T11:00:00Z', 'booked': 0}, 201);
+          return json([{'id': 'X1', 'start_at': '2027-01-09T09:00:00Z', 'end_at': '2027-01-09T11:00:00Z', 'booked': 1}]);
+        case '/api/v1/tutors/me/extra-times/X1':
+          return http.Response('', 204);
+        case '/api/v1/tutors/me/groups/G1/files':
+          return json([]);
+        case '/api/v1/referrals/me':
+          return json({'code': 'K7M2Q9PX', 'link': 'https://lisan.example/signup?ref=K7M2Q9PX', 'invited': 3, 'rewarded': 1, 'reward_percent': 10,
+                       'rewards': [{'code': 'THANKS-ABC234', 'percent': 10, 'ends_at': '2027-03-01T00:00:00Z', 'used': false, 'expired': false}]});
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -1489,6 +1506,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Add to Google Calendar'), findsOneWidget);
     expect(seen.last.method, 'POST');
+  });
+
+
+  testWidgets('unread messages badge; lesson files open in the app', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(home: Scaffold(appBar: AppBar(actions: [MessagesIcon(onPressed: () {})])))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Messages, 2 new'), findsOneWidget);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'files': [{'id': 'F1', 'name': 'Fractions.png', 'size_bytes': 2048, 'content_type': 'image/png', 'created_at': '2026-12-20T09:00:00Z',
+                                                       'for_group': false, 'can_delete': false}]}, onChanged: () {}))))));
+    expect(find.text('Lesson files'), findsOneWidget);
+    expect(find.byKey(const Key('share-file')), findsNothing);  // students don't share files
+    await tester.tap(find.text('Fractions.png'));
+    await tester.pumpAndSettle();
+    expect(seen.last.url.path, '/api/v1/lesson-files/F1');
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    // Tutors can share a photo of a worksheet on a confirmed lesson.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'role': 'tutor'}, onChanged: () {}))))));
+    expect(find.byKey(const Key('share-file')), findsOneWidget);
+  });
+
+  testWidgets('tutors see and remove extra free times; invite friends', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ExtraTimesSection())))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Extra free times'), findsOneWidget);
+    expect(find.textContaining('1 booked'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove extra time'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.where((r) => r.method == 'DELETE' && r.url.path == '/api/v1/tutors/me/extra-times/X1'), hasLength(1));
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const InviteFriendsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Your code: K7M2Q9PX'), findsOneWidget);
+    expect(find.text('THANKS-ABC234'), findsOneWidget);
+    expect(find.text('3 friends joined · 1 had their first lesson'), findsOneWidget);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    await tester.tap(find.byKey(const Key('copy-invite')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Copied'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
 }

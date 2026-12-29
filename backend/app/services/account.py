@@ -27,7 +27,7 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageReco
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
-from app.models.marketplace import AvailabilitySlot, Booking, CalendarFeed, GroupLesson, MessageThread, TutorDocument, TutorMessage, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
 from app.models.payments import Payment, Payout, PayoutAccount
@@ -104,6 +104,9 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
             {"title": g.title, "subject": g.subject, "start_at": _iso(g.start_at), "seats": g.seats, "price": g.price_amount, "status": g.status}
             for g in db.scalars(select(GroupLesson).where(GroupLesson.tutor_profile_id == tutor.id).order_by(GroupLesson.start_at))],
         "calendar_link_on": db.scalar(select(CalendarFeed.id).where(CalendarFeed.user_id == user.id)) is not None,
+        "invite_code": db.scalar(select(ReferralCode.code).where(ReferralCode.user_id == user.id)),
+        "friends_invited": len(db.scalars(select(Referral.id).where(Referral.referrer_user_id == user.id)).all()),
+        "invited_by_a_friend": db.scalar(select(Referral.id).where(Referral.referred_user_id == user.id)) is not None,
         "children": [{"child_user_id": link.child_user_id, "status": link.status}
                      for link in db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == user.id))],
     }
@@ -148,6 +151,7 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(delete(Classroom).where(Classroom.id == cid))
     db.execute(delete(UserBadge).where(UserBadge.user_id == user.id))
     db.execute(delete(CalendarFeed).where(CalendarFeed.user_id == user.id))
+    db.execute(delete(ReferralCode).where(ReferralCode.user_id == user.id))
     # Messages with tutors: the person's own conversations (and those about their children) go.
     th_ids = list(db.scalars(select(MessageThread.id).where(or_(MessageThread.user_id == user.id, MessageThread.child_user_id == user.id))))
     if th_ids:
@@ -183,6 +187,7 @@ def delete_account(db: Session, user: User) -> None:
                     pass
                 db.delete(f)
         db.execute(delete(AvailabilitySlot).where(AvailabilitySlot.tutor_profile_id == tutor.id))
+        db.execute(delete(AvailabilityExtra).where(AvailabilityExtra.tutor_profile_id == tutor.id))
         for g in db.scalars(select(GroupLesson).where(GroupLesson.tutor_profile_id == tutor.id, GroupLesson.status == "open")):
             g.status, g.status_reason = "cancelled", "The tutor deleted their account."
         # A tutor's answers in conversations go; the other person keeps their own messages.

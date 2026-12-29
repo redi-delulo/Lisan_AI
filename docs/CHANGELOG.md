@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc48 — Tutor tools in the app, invite rewards, lesson files, extra free times (2026-12-29)
+
+- **App for tutors:** make group lessons in the app (Teaching → Group lessons → New group lesson), share a photo of a worksheet on a lesson or group, extra free times next to time off, and an unread count on the Messages icon (Find Tutors, My lessons, Teaching).
+- **Invite friends:** Profile → Invite friends (website and app): your code and link, how many joined and had a lesson, and your reward codes. Sign-up accepts `?ref=`. After an invited friend's first paid lesson is marked done, both get a personal 10% lesson code for 90 days (only the owner can use it). Children can't invite. docs/PAYMENTS.md.
+- **Lesson files:** tutors share PDF, Word, JPG or PNG files (10 MB) with a lesson or a whole group; students and parents download them from the lesson (website) or open them in the app (images in the app, other files with the phone's viewer). Readable until 30 days after the lesson. One notice per lesson per hour.
+- **Extra free times:** one-off windows on a single day (Teach page and app); students book them like weekly times; people who saved the tutor hear about new times.
+- Migration 0036. Help Center: 3 new questions in 3 languages. Privacy policy and terms updated.
+- Tests: backend 5 new (extra times, lesson files, group files, invite rewards, children); app 56/56; browser test `invites_files.py`.
+
 ## 1.0.0-rc47 — Group lessons, messages with tutors, calendar export, discount codes (2026-12-29)
 
 - **Group lessons:** tutors offer one lesson for 2 to 6 students at a time they choose, at a price per seat no higher than their one-to-one price (Teach page). Students find them under Find Tutors → Group lessons and on the tutor's page, join a seat and pay in Lessons. Each seat is a booking of its own (paid, cancelled and rated on its own); everyone meets in one video room; the tutor marks the group done and writes one report for all, and can cancel it (full refunds). Children's groups are only for under-18s from cleared tutors, with the parent approving and paying each seat; adults' groups only for adults. Group times count as busy for one-to-one bookings; the tutor gets one reminder per group. App: join groups, see seats, and Teaching → Group lessons (open the room, mark done, cancel). Migration 0035.

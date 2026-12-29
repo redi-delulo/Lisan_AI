@@ -147,6 +147,8 @@ export function SignUpScreen() {
   const t = useT()
   const router = useRouter()
   const { setUser } = useAuth()
+  const params = useSearchParams()
+  const ref = (params?.get("ref") ?? "").trim().toUpperCase().slice(0, 16)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [role, setRole] = useState("student")
@@ -177,6 +179,7 @@ export function SignUpScreen() {
         preferred_language: nativeLang as LanguageCode,
         learning_language: targetLang as LanguageCode,
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        ref: ref || null,
       })
       setUser(session.user)
       router.push("/verify-email")
@@ -190,6 +193,7 @@ export function SignUpScreen() {
   return (
     <AuthShell title="Create Account" subtitle="Free to start. No card needed.">
       <form method="post" onSubmit={submit} className="space-y-4">
+        {ref && <p className="rounded-xl bg-[var(--success-bg)] p-3 text-sm font-bold text-[var(--green-dark)]" data-testid="invited">{t("A friend invited you. After your first paid lesson, you both get a discount on a lesson.")}</p>}
         {error && <ErrorState message={error} />}
         <Field label="Full name" name="full_name" autoComplete="name" placeholder="Your full name" icon={User} required minLength={2} maxLength={120} />
         <Field label="Email address" name="email" type="email" autoComplete="email" placeholder="you@example.com" icon={Mail} required />

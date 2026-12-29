@@ -335,7 +335,7 @@ export type TutorDetail = TutorCard & { recent_reviews: TutorReview[] }
 export type TutorSort = "recommended" | "rating" | "price_low" | "price_high"
 export type MyReview = TutorReview & { subject: string; lesson_at: string; hidden: boolean; can_reply: boolean }
 export type AdminReview = TutorReview & { tutor_id: string; tutor_name: string; hidden: boolean; reports: number }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number; files: LessonFileInfo[] }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
 export type CallInfo = { url: string; token: string; room: string; expires_at: string; role: "student" | "tutor" | "guardian"; server: "primary" | "backup"; has_backup: boolean; subject: string; tutor_name: string; student_name: string }
@@ -361,6 +361,12 @@ export type AdminThread = MessageThread & { user_name: string; reported_by: stri
 export type CalendarFeed = { active: boolean; created_at: string | null; last_used_at: string | null }
 export type NewCalendarFeed = CalendarFeed & { url: string; webcal_url: string; google_url: string }
 export type DiscountCode = { id: string; code: string; percent: number; applies_to: "lessons" | "membership" | "all"; max_uses: number | null; uses: number; discount_given_cents: number; starts_at: string | null; ends_at: string | null; active: boolean; note: string; created_at: string }
+
+// --- Extra free times, lesson files, referrals (rc48) ---
+export type ExtraTime = { id: string; start_at: string; end_at: string; booked: number }
+export type LessonFileInfo = { id: string; name: string; size_bytes: number; content_type: string; created_at: string; for_group: boolean; can_delete: boolean }
+export type RewardCode = { code: string; percent: number; ends_at: string | null; used: boolean; expired: boolean }
+export type MyReferrals = { code: string; link: string; invited: number; rewarded: number; reward_percent: number; rewards: RewardCode[] }
 
 // --- Membership (Phase 8b) ---
 export type Plan = { key: string; name: string; price_birr: number; period_days: number; ai_uses_per_day: number; description: string; features: string[]; active: boolean }
@@ -433,6 +439,7 @@ export const api = {
     preferred_language: LanguageCode
     learning_language: LanguageCode | null
     time_zone: string
+    ref?: string | null
   }) => request<SessionResponse>("POST", "/auth/signup", body),
   login: (login: string, password: string) => request<SessionResponse>("POST", "/auth/login", { login, password, client: "web" }),
   reauth: (password: string) => request<void>("POST", "/auth/reauth", { password }),
@@ -645,6 +652,16 @@ export const api = {
   newCalendarFeed: () => request<NewCalendarFeed>("POST", "/calendar/feed"),
   stopCalendarFeed: () => request<void>("DELETE", "/calendar/feed"),
   booking: (id: string) => request<Booking>("GET", `/bookings/${encodeURIComponent(id)}`),
+  extraTimes: () => request<ExtraTime[]>("GET", "/tutors/me/extra-times"),
+  addExtraTime: (start_at: string, end_at: string) => request<ExtraTime>("POST", "/tutors/me/extra-times", { start_at, end_at }),
+  removeExtraTime: (id: string) => request<void>("DELETE", `/tutors/me/extra-times/${encodeURIComponent(id)}`),
+  lessonFiles: (bookingId: string) => request<LessonFileInfo[]>("GET", `/bookings/${encodeURIComponent(bookingId)}/files`),
+  shareLessonFile: (bookingId: string, file: File) => { const f = new FormData(); f.append("file", file); return request<LessonFileInfo>("POST", `/bookings/${encodeURIComponent(bookingId)}/files`, f) },
+  groupFiles: (groupId: string) => request<LessonFileInfo[]>("GET", `/tutors/me/groups/${encodeURIComponent(groupId)}/files`),
+  shareGroupFile: (groupId: string, file: File) => { const f = new FormData(); f.append("file", file); return request<LessonFileInfo>("POST", `/tutors/me/groups/${encodeURIComponent(groupId)}/files`, f) },
+  removeLessonFile: (id: string) => request<void>("DELETE", `/lesson-files/${encodeURIComponent(id)}`),
+  lessonFileUrl: (id: string) => `${BASE}/lesson-files/${encodeURIComponent(id)}`,
+  myReferrals: () => request<MyReferrals>("GET", "/referrals/me"),
   lessonIcsUrl: (bookingId: string) => `${BASE}/bookings/${encodeURIComponent(bookingId)}/calendar.ics`,
   // Discount codes
   checkCode: (code: string, purpose: "lesson" | "package" | "membership") => request<{ code: string; percent: number }>("POST", "/discounts/check", { code, purpose }),

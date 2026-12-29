@@ -97,7 +97,8 @@ def _stats(db: Session, ids: list[str]) -> dict[str, tuple[int, int]]:
 
 @router.get("/admin/discounts", response_model=list[CodeOut])
 def list_codes(ctx: AuthContext = Depends(require_permission("finance:read")), db: Session = Depends(get_db)) -> list[CodeOut]:
-    codes = list(db.scalars(select(DiscountCode).order_by(DiscountCode.created_at.desc()).limit(300)))
+    # Personal reward codes (invite a friend) are not listed one by one; their uses are in the payments.
+    codes = list(db.scalars(select(DiscountCode).where(DiscountCode.owner_user_id.is_(None)).order_by(DiscountCode.created_at.desc()).limit(300)))
     stats = _stats(db, [c.id for c in codes])
     return [_out(db, c, stats) for c in codes]
 

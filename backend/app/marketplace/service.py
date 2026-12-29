@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.base import as_utc, utcnow
-from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilitySlot, Booking, GroupLesson, TutorProfile, TutorTimeOff
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilityExtra, AvailabilitySlot, Booking, GroupLesson, TutorProfile, TutorTimeOff
 from app.i18n import tx
 
 DURATIONS = (30, 60, 90, 120)
@@ -43,6 +43,16 @@ def inside_availability(slots: list[AvailabilitySlot], tz: ZoneInfo, start: date
     s_min = ls.hour * 60 + ls.minute
     e_min = s_min + int((end - start).total_seconds() // 60)
     return any(sl.weekday == ls.weekday() and sl.start_minute <= s_min and e_min <= sl.end_minute for sl in slots)
+
+
+def extras_of(db: Session, tutor_id: str) -> list[tuple[datetime, datetime]]:
+    """One-off extra free times that haven't ended yet, as (start, end) in UTC."""
+    return [(as_utc(x.start_at), as_utc(x.end_at)) for x in db.scalars(
+        select(AvailabilityExtra).where(AvailabilityExtra.tutor_profile_id == tutor_id, AvailabilityExtra.end_at > utcnow()).order_by(AvailabilityExtra.start_at))]
+
+
+def in_extra(extras: list[tuple[datetime, datetime]], start: datetime, end: datetime) -> bool:
+    return any(a <= start and end <= b for a, b in extras)
 
 
 def days_off(db: Session, tutor_id: str) -> list[tuple[date, date]]:
@@ -108,6 +118,14 @@ def open_times(db: Session, tutor: TutorProfile, duration: int, days: int = 14) 
                     out.append(start_utc)
                 m += STEP_MINUTES
         day += timedelta(days=1)
+    # One-off extra free times, every 30 minutes inside each.
+    for a, b in extras_of(db, tutor.id):
+        s = a
+        while s + timedelta(minutes=duration) <= b:
+            e = s + timedelta(minutes=duration)
+            if earliest <= s <= horizon and not any(x < e and y > s for x, y in busy) and not on_time_off(off, tz, s, e):
+                out.append(s)
+            s += timedelta(minutes=STEP_MINUTES)
     return sorted(set(out))
 
 

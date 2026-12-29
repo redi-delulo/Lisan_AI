@@ -9,6 +9,7 @@ import 'lesson_call.dart';
 import 'lesson_rating.dart';
 import 'tutor_more.dart';
 import 'groups_messages.dart';
+import 'lesson_extras.dart';
 import 'lesson_report.dart';
 import 'report.dart';
 
@@ -75,7 +76,7 @@ class _TutorsScreenState extends State<TutorsScreen> {
     final filtered = _maxRate > 0 || _goodRating || _freeWeek;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Find Tutors')), actions: [
-        IconButton(key: const Key('open-messages'), tooltip: tr('Messages'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen())), icon: const Icon(Icons.chat_bubble_outline)),
+        MessagesIcon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
         TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())), icon: const Icon(Icons.event), label: Text(tr('My lessons'))),
       ]),
       body: Column(children: [
@@ -383,6 +384,8 @@ class BookingCard extends StatelessWidget {
         PayWithCode(amount: b['price_amount'] as num, purpose: 'lesson',
             pay: (code) async => (await api.post('/payments/bookings/${b['id']}/checkout', {'code': ?code}))['checkout_url'] as String?),
       VideoJoinButton(b: b),
+      LessonFilesList(files: (b['files'] as List?) ?? const [], uploadPath: b['role'] == 'tutor' && b['group_id'] == null && ['accepted', 'completed'].contains(b['status'])
+          && ['paid', 'not_required'].contains(b['payment_status']) ? '/bookings/${b['id']}/files' : null),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
       LessonRating(b: b, onChanged: onChanged),
       if (b['role'] == 'student' && b['status'] == 'completed')
@@ -424,7 +427,7 @@ class LessonsScreen extends StatelessWidget {
     final api = context.read<Session>().api;
     return Scaffold(
       appBar: AppBar(title: Text(tr('My lessons')), actions: [
-        IconButton(tooltip: tr('Messages'), icon: const Icon(Icons.chat_bubble_outline), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+        MessagesIcon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
       ]),
       body: Loader<(List<dynamic>, List<dynamic>)>(
         // Lessons I take, and my lesson packages. Tutors see the lessons they teach in Profile → Teaching.

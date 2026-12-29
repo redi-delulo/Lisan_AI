@@ -108,6 +108,13 @@ const i18nServerTexts = [
   '{tutor} answered your message.',
   'Your group lesson starts soon',
   'Your group lesson “{title}” starts at {when}.',
+  'A thank-you gift',
+  'Thanks for your first lesson! Your code {code} takes {n}% off a lesson or package until {date}.',
+  'Your friend joined',
+  '{name} had their first lesson. Thank you for inviting them! Your code {code} takes {n}% off a lesson or package until {date}.',
+  'New lesson file',
+  '{tutor} shared a file for your {subject} lesson on {when}.',
+  "{tutor} shared a file for your child's {subject} lesson on {when}.",
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

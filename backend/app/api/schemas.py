@@ -31,6 +31,7 @@ class SignupIn(StrictModel):
     preferred_language: LanguageCode = "en"
     learning_language: LanguageCode | None = None
     time_zone: str = Field(default="UTC", max_length=64)
+    ref: str | None = Field(default=None, max_length=16)  # a friend's invite code
 
 
 class LoginIn(StrictModel):

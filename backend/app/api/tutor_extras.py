@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.payments import CheckoutIn, PaymentOut, _out, _require, priced, provider_dep
@@ -27,9 +27,9 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.rate_limit import limiter
 from app.i18n import message_of, tx
-from app.marketplace.service import price_for, zone
+from app.marketplace.service import days_off, on_time_off, price_for, zone
 from app.models.base import as_utc, utcnow
-from app.models.marketplace import Booking, FavouriteTutor, LessonPackage, TutorProfile, TutorTimeOff
+from app.models.marketplace import OPEN_BOOKING_STATUSES, AvailabilityExtra, Booking, FavouriteTutor, LessonPackage, TutorProfile, TutorTimeOff
 from app.models.payments import Payment
 from app.models.school import StoredFile
 from app.models.user import User
@@ -126,6 +126,80 @@ def remove_time_off(off_id: str, ctx: AuthContext = Depends(_applicant), db: Ses
     if o is None or o.tutor_profile_id != t.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
     db.delete(o)
+    db.commit()
+
+
+# =============================================================================================
+# Extra free times (one-off, on top of the weekly hours)
+# =============================================================================================
+MAX_EXTRAS = 40
+EXTRA_MAX_HOURS = 8
+
+
+class ExtraIn(StrictModel):
+    start_at: datetime
+    end_at: datetime
+
+
+class ExtraOut(BaseModel):
+    id: str
+    start_at: datetime
+    end_at: datetime
+    booked: int   # lessons (waiting or confirmed) inside this time
+
+
+def _extra_out(db: Session, x: AvailabilityExtra) -> ExtraOut:
+    n = db.scalar(select(func.count(Booking.id)).where(Booking.tutor_profile_id == x.tutor_profile_id, Booking.status.in_(OPEN_BOOKING_STATUSES),
+                                                       Booking.start_at >= x.start_at, Booking.end_at <= x.end_at)) or 0
+    return ExtraOut(id=x.id, start_at=as_utc(x.start_at), end_at=as_utc(x.end_at), booked=int(n))
+
+
+@router.get("/tutors/me/extra-times", response_model=list[ExtraOut])
+def list_extra_times(ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> list[ExtraOut]:
+    t = _my_profile(db, ctx.user.id)
+    rows = db.scalars(select(AvailabilityExtra).where(AvailabilityExtra.tutor_profile_id == t.id, AvailabilityExtra.end_at > utcnow()).order_by(AvailabilityExtra.start_at))
+    return [_extra_out(db, x) for x in rows]
+
+
+@router.post("/tutors/me/extra-times", response_model=ExtraOut, status_code=status.HTTP_201_CREATED)
+def add_extra_time(body: ExtraIn, request: Request, ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> ExtraOut:
+    """One extra free time on a single day, for example a Saturday morning before exams. Students can book inside it."""
+    t = _my_profile(db, ctx.user.id)
+    start, end = (body.start_at if body.start_at.tzinfo else body.start_at.replace(tzinfo=timezone.utc)), (body.end_at if body.end_at.tzinfo else body.end_at.replace(tzinfo=timezone.utc))
+    start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+    if start.minute % 15 or end.minute % 15 or start.second or end.second:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Times start and end on the quarter hour.")
+    if end - start < timedelta(minutes=30):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "An extra free time is at least 30 minutes.")
+    if end - start > timedelta(hours=EXTRA_MAX_HOURS):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("An extra free time can be at most {n} hours.", n=EXTRA_MAX_HOURS))
+    if start <= utcnow():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a time in the future.")
+    if start > utcnow() + timedelta(days=get_settings().booking_max_days_ahead):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("Extra free times can be added up to {days} days ahead.", days=get_settings().booking_max_days_ahead))
+    if on_time_off(days_off(db, t.id), zone(t.time_zone), start, end):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That day is in your time off.")
+    if db.scalar(select(AvailabilityExtra.id).where(AvailabilityExtra.tutor_profile_id == t.id, AvailabilityExtra.start_at < end, AvailabilityExtra.end_at > start).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This overlaps an extra free time you already added.")
+    if (db.scalar(select(func.count(AvailabilityExtra.id)).where(AvailabilityExtra.tutor_profile_id == t.id, AvailabilityExtra.end_at > utcnow())) or 0) >= MAX_EXTRAS:
+        raise HTTPException(status.HTTP_409_CONFLICT, tx("You can have up to {n} extra free times.", n=MAX_EXTRAS))
+    x = AvailabilityExtra(tutor_profile_id=t.id, start_at=start, end_at=end)
+    db.add(x)
+    db.flush()
+    audit.record(db, "tutor.extra_time_added", actor_user_id=ctx.user.id, target_type="tutor_profile", target_id=t.id, request=request)
+    db.commit()
+    announce_new_times(db, t)  # people who saved the tutor hear about it (at most once a day)
+    return _extra_out(db, x)
+
+
+@router.delete("/tutors/me/extra-times/{extra_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_extra_time(extra_id: str, ctx: AuthContext = Depends(_applicant), db: Session = Depends(get_db)) -> None:
+    """Lessons already booked inside it stay; nobody new can book there."""
+    t = _my_profile(db, ctx.user.id)
+    x = db.get(AvailabilityExtra, extra_id)
+    if x is None or x.tutor_profile_id != t.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    db.delete(x)
     db.commit()
 
 

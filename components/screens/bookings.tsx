@@ -10,6 +10,7 @@ import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/comp
 import { money } from "@/components/screens/tutors"
 import { CalendarLink } from "@/components/screens/calendar-link"
 import { PayWithCode } from "@/components/screens/discount"
+import { LessonFiles } from "@/components/screens/lesson-extras"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -167,6 +168,7 @@ export function BookingSummary({ b, children }: { b: Booking; children?: React.R
         <a href={api.lessonIcsUrl(b.id)} download className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--navy)] underline"><CalendarPlus className="h-4 w-4" /> {t("Add to my calendar")}</a>
       )}
       <LessonReportCard b={b} />
+      <LessonFiles initial={b.files ?? []} upload={b.role === "tutor" && !b.group_id && ["accepted", "completed"].includes(b.status) && ["paid", "not_required"].includes(b.payment_status) ? (f) => api.shareLessonFile(b.id, f) : undefined} />
       {b.can_pay && <PayButton b={b} />}
       {b.role === "tutor" && b.status === "accepted" && b.payment_status === "awaiting_payment" && <p className="text-sm font-semibold text-[var(--orange-text)]">{b.student_is_minor ? t("Waiting for the student’s parent to pay. The meeting link is shared after payment.") : t("Waiting for the student to pay. The meeting link is shared after payment.")}</p>}
       {children}

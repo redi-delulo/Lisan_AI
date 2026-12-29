@@ -44,7 +44,8 @@ export function PrivacyScreen() {
         <li><strong>Lessons and payments:</strong> lesson requests, times, notes, reviews, and the tutor’s report after a lesson (what was covered, homework, how it went), which the student and their parent or guardian see; ratings of lessons (on the tutor’s page with an adult student’s first name only; for a child’s lesson the parent rates it and no name is shown; the tutor may answer a rating once); lesson packages (how many lessons are left) and the tutors you saved; payment amounts and status. Card, bank and Telebirr details are entered on Chapa’s page — we never see or store them. Tutors’ payout account numbers are stored encrypted.</li>
         <li><strong>Messages with tutors:</strong> what you and a tutor write to each other on Lisan, and whether a conversation was closed or reported. Our team reads a conversation only when one side reports it, and each read is recorded. Children can’t send messages; a parent can write about their child.</li>
         <li><strong>Group lessons and calendar:</strong> the group lessons tutors offer and who took a seat (other students in the group see your first name only). If you turn on the calendar link, we keep a one-way code of it so your calendar app can read your confirmed lesson times and subjects; anyone with the link can read them too, so keep it private and turn it off or make a new one at any time.</li>
-        <li><strong>Discount codes:</strong> which code you used on a payment and how much it took off.</li>
+        <li><strong>Discount codes and invites:</strong> which code you used on a payment and how much it took off; your invite code, who signed up with it and whether they had a paid lesson (to give the reward codes).</li>
+        <li><strong>Lesson files:</strong> worksheets and notes a tutor shares with a lesson. Only the student, their parent or guardian and the tutor (in a group lesson, everyone with a seat) can download them, until 30 days after the lesson.</li>
         <li><strong>Video lessons:</strong> who joined a lesson’s video room and when. Lessons are not recorded: we never store the sound, video, chat messages or anything said.</li>
         <li><strong>Safety and security:</strong> reports you send, and a security log of important actions (for example sign-ins) with the IP address.</li>
       </ul>
@@ -114,6 +115,7 @@ export function TermsScreen() {
         <li>Lessons are paid after the tutor accepts. Full refund if you cancel at least 24 hours before the lesson or if the tutor cancels; later cancellations are not refunded.</li>
         <li>Tutors receive 75% of the lesson price; Lisan keeps 25% for running the platform and payment costs.</li>
         <li>Group lessons are paid per seat, with the same refund rules. If the tutor cancels a group lesson, everyone who paid gets a full refund. Children’s groups are only for students under 18 and adults’ groups only for adults.</li>
+        <li>Invite rewards: when a friend you invited has their first paid lesson, you both get a personal 10% lesson code, valid for 90 days. Codes have no cash value. We may stop rewards that are abused (for example fake accounts).</li>
         <li>Discount codes can be used once per person. For lessons, Lisan pays the discount from its share, so the tutor’s share does not change.</li>
         <li>Lesson packages are paid in advance. Lessons not booked yet can be refunded at any time; a lesson cancelled at least 24 hours before goes back into the package, a later cancellation uses it up.</li>
       </ul>

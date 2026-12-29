@@ -156,6 +156,51 @@ class CalendarFeed(IdMixin, Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AvailabilityExtra(IdMixin, Base):
+    """A one-off extra free time (UTC), on top of the weekly hours: for example one Saturday morning."""
+
+    __tablename__ = "availability_extras"
+    __table_args__ = (Index("ix_availability_extras_tutor_start", "tutor_profile_id", "start_at"),)
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), nullable=False)
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class LessonFile(IdMixin, Base):
+    """A worksheet or other file a tutor shares with one lesson, or with a whole group lesson."""
+
+    __tablename__ = "lesson_files"
+
+    booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
+    group_id: Mapped[str | None] = mapped_column(ForeignKey("group_lessons.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), nullable=False)
+    uploaded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ReferralCode(IdMixin, Base):
+    """A person's own invite code (adults only)."""
+
+    __tablename__ = "referral_codes"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class Referral(IdMixin, Base):
+    """Someone signed up with a friend's invite code. Both get a reward code after the new person's first paid lesson is done."""
+
+    __tablename__ = "referrals"
+
+    referrer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    referred_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    rewarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TutorDocument(IdMixin, Base):
     __tablename__ = "tutor_documents"
 

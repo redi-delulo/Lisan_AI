@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'groups_messages.dart';
+import 'lesson_extras.dart';
 
 /// The tutor's approved intro video. Nothing is downloaded until the person taps it (saves mobile data).
 class TutorVideo extends StatefulWidget {
@@ -197,6 +198,9 @@ class TimeOffView extends StatelessWidget {
     return Loader<List<dynamic>>(
       load: () async => await api.get('/tutors/me/time-off') as List<dynamic>,
       builder: (context, list, reload) => ListView(padding: const EdgeInsets.all(16), children: [
+        const ExtraTimesSection(),
+        const Divider(height: 28),
+        H(tr('Time off'), size: 16),
         Muted(tr("Days you can't teach, like holidays or exams. Students can't book them. Days are in your time zone."), size: 12),
         const SizedBox(height: 10),
         for (final o in list.cast<Map<String, dynamic>>())

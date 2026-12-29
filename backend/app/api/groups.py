@@ -282,15 +282,18 @@ def complete_group(group_id: str, ctx: AuthContext = Depends(require_permission(
     if g.status != "open" or as_utc(g.end_at) > utcnow():
         db.commit()
         raise HTTPException(status.HTTP_409_CONFLICT, "You can mark a lesson as done after it ends.")
-    done = 0
+    done: list[Booking] = []
     for b in db.scalars(select(Booking).where(Booking.group_id == g.id, Booking.status == "accepted", Booking.payment_status.in_(("paid", "not_required")))):
         b.status = "completed"
-        done += 1
+        done.append(b)
     if not done:
         db.commit()
         raise HTTPException(status.HTTP_409_CONFLICT, "No student had a confirmed seat in this group lesson.")
     g.status = "completed"
     db.commit()
+    from app.services import referrals
+    for b in done:
+        referrals.reward_if_due(db, b)
     return _mine(db, g)
 
 

@@ -5,7 +5,7 @@ Rules:
 - A code works for lessons (single lessons, group lessons and packages), for membership plans, or for all.
 - For lessons Lisan pays the discount out of its own 25%, so a lesson code takes at most 25% off and the
   tutor's share does not change. Membership codes can take up to 90% off.
-- Each person can use a code once. A code can also have a total number of uses and start and end dates.
+- Each person can use a code once. A personal code (a referral reward) works only for its owner. A code can also have a total number of uses and start and end dates.
 - A use counts once the payment is made. Payments still open don't count, so a few people paying at the
   same moment can go past the limit by a little; finance sees every use.
 """
@@ -48,7 +48,7 @@ def find(db: Session, user_id: str, code: str, purpose: Purpose) -> DiscountCode
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Please try again later.")
     c = db.scalar(select(DiscountCode).where(DiscountCode.code == normalise(code)))
     now = utcnow()
-    if c is None or not c.active or (c.starts_at and as_utc(c.starts_at) > now):
+    if c is None or not c.active or (c.starts_at and as_utc(c.starts_at) > now) or (c.owner_user_id and c.owner_user_id != user_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This discount code doesn't exist or isn't active.")
     if c.ends_at and as_utc(c.ends_at) <= now:
         raise HTTPException(status.HTTP_409_CONFLICT, "This discount code has ended.")

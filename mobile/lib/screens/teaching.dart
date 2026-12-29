@@ -8,6 +8,7 @@ import 'lesson_report.dart';
 import 'tutor_more.dart';
 import 'tutor_ratings.dart';
 import 'groups_messages.dart';
+import 'lesson_extras.dart';
 import 'tutors.dart';
 
 /// For verified tutors (tutor:teach): lesson requests and lessons, and earnings with payout requests.
@@ -18,7 +19,9 @@ class TeachingScreen extends StatelessWidget {
   Widget build(BuildContext context) => DefaultTabController(
         length: 5,
         child: Scaffold(
-          appBar: AppBar(title: Text(tr('Teaching')),
+          appBar: AppBar(title: Text(tr('Teaching')), actions: [
+            MessagesIcon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+          ],
               bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
                   tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Group lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings')), Tab(text: tr('Time off'))])),
           body: const TabBarView(children: [TeachingLessons(), MyGroupsView(), EarningsView(), TutorRatingsView(), TimeOffView()]),

@@ -24,7 +24,7 @@ from app.api.schemas import StrictModel
 from app.core.db import get_db
 from app.core.rate_limit import limiter
 from app.marketplace.service import (
-    DURATIONS, clashes, days_off, expire_stale, inside_availability, notice_window, on_time_off, open_times, price_for, slots_of, valid_zone, zone,
+    DURATIONS, clashes, days_off, expire_stale, extras_of, in_extra, inside_availability, notice_window, on_time_off, open_times, price_for, slots_of, valid_zone, zone,
 )
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
@@ -473,6 +473,7 @@ class BookingOut(BaseModel):
     group_title: str | None
     group_seats: int               # seats in the group (0 for a one-to-one lesson)
     group_taken: int               # seats taken now
+    files: list[dict]              # worksheets and notes the tutor shared (with this lesson or its group)
     on_time_off: bool              # for the tutor: this open lesson falls on a day they marked as time off
     report: dict | None            # the tutor's lesson report, for the tutor, the student and the parent
     can_report: bool               # the tutor can write or change the report now
@@ -483,6 +484,8 @@ class BookingOut(BaseModel):
 
 
 def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
+    from app.api import lesson_files
+
     t = db.get(TutorProfile, b.tutor_profile_id)
     tu = db.get(User, t.user_id) if t else None
     st = db.get(User, b.student_user_id)
@@ -521,6 +524,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         my_review={"rating": rev.rating, "comment": rev.comment} if rev and reviewer else None,
         series_id=b.series_id, series_index=index, series_size=size, series_waiting=waiting, package_id=b.package_id,
         group_id=b.group_id, group_title=g.title if g else None, group_seats=g.seats if g else 0, group_taken=g_taken,
+        files=[x.model_dump(mode="json") for x in lesson_files.files_for(db, b, role == "tutor")] if b.status in ("accepted", "completed") else [],
         on_time_off=role == "tutor" and b.status in ("requested", "accepted") and t is not None and as_utc(b.start_at) > utcnow()
         and on_time_off(days_off(db, t.id), zone(t.time_zone), as_utc(b.start_at), as_utc(b.end_at)),
         calls_available=lesson_on and calls.available(), call_opens_at=opens, call_closes_at=closes, joined=joined,
@@ -583,13 +587,13 @@ def create_booking(body: BookingIn, request: Request, ctx: AuthContext = Depends
     if starts[-1] > latest:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, tx("The last weekly lesson must be within the next {days} days. Choose fewer weeks.",
                                                                       days=get_settings().booking_max_days_ahead))
-    slots, tz, off = slots_of(db, t), zone(t.time_zone), days_off(db, t.id)
+    slots, tz, off, extra = slots_of(db, t), zone(t.time_zone), days_off(db, t.id), extras_of(db, t.id)
     many = len(starts) > 1
     # Lock the tutor while checking and booking, so two students cannot take the same time at the same moment.
     db.execute(select(TutorProfile.id).where(TutorProfile.id == t.id).with_for_update())
     for week, s0 in enumerate(starts, 1):
         e0 = s0 + timedelta(minutes=body.duration_minutes)
-        if not inside_availability(slots, tz, s0, e0) or on_time_off(off, tz, s0, e0):
+        if not (inside_availability(slots, tz, s0, e0) or in_extra(extra, s0, e0)) or on_time_off(off, tz, s0, e0):
             raise HTTPException(status.HTTP_409_CONFLICT, tx("Week {n}: the tutor is not available at that time.", n=week) if many
                                 else "The tutor is not available at that time.")
         if clashes(db, tutor_id=t.id, start=s0, end=e0):
@@ -832,6 +836,8 @@ def complete_booking(booking_id: str, ctx: AuthContext = Depends(require_permiss
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson was not paid.")
     b.status = "completed"
     db.commit()
+    from app.services import referrals
+    referrals.reward_if_due(db, b)  # an invited friend's first paid lesson: both get a reward code
     return _booking_out(db, b, "tutor")
 
 

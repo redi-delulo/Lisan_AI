@@ -9,6 +9,7 @@ import { useT } from "@/components/i18n-provider"
 import { Card, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { HOW } from "@/components/screens/bookings"
 import { groupWhen } from "@/components/screens/groups"
+import { GroupFiles } from "@/components/screens/lesson-extras"
 import { ApiError, api, HowItWent, MyGroup, MyTutor } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -138,6 +139,7 @@ function GroupRow({ g, act }: { g: MyGroup; act: (fn: () => Promise<unknown>, do
       {g.students.length > 0 && (
         <p className="text-sm text-[var(--navy)]"><span className="font-bold">{t("Students")}:</span> {g.students.map((s) => `${s.name}${s.is_minor ? ` (${t("under 18")})` : ""}${s.status === "pending_guardian" ? ` – ${t("waiting for a parent")}` : SEAT_PAY[s.payment_status] ? ` – ${t(SEAT_PAY[s.payment_status])}` : ""}`).join(", ")}</p>
       )}
+      {g.status !== "cancelled" && <GroupFiles groupId={g.id} />}
       {g.report && !writing && (
         <div className="text-sm">
           <p className="font-black text-[var(--navy)]">{t("Lesson report")}</p>
