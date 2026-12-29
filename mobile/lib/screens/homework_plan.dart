@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../session.dart';
@@ -500,6 +501,137 @@ class _PlanFormState extends State<_PlanForm> {
           if (widget.onCancel != null) TextButton(onPressed: widget.onCancel, child: Text(tr('Cancel'))),
         ]);
       },
+    );
+  }
+}
+
+
+// --- Missed-lesson disputes (rc50) ---------------------------------------------------------------------
+class DisputeTools extends StatelessWidget {
+  const DisputeTools({super.key, required this.b, required this.onChanged});
+  final Map<String, dynamic> b;
+  final VoidCallback onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final d = b['dispute'] as Map<String, dynamic>?;
+    if (d == null) return const SizedBox.shrink();
+    if (d['status'] == 'can_dispute') {
+      if (b['role'] != 'tutor') return const SizedBox.shrink();
+      return Padding(padding: const EdgeInsets.only(top: 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Muted(tr("The student said you didn't come. If you were there, you can dispute it until {when}.", {'when': when(d['until'] as String)}), size: 12),
+        TextButton.icon(key: const Key('dispute'), icon: const Icon(Icons.gavel_outlined), label: Text(tr('I did come: dispute')), onPressed: () async {
+          final note = TextEditingController();
+          final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            content: TextField(key: const Key('dispute-note'), controller: note, maxLines: 3, maxLength: 1000, decoration: InputDecoration(labelText: tr('What happened? (at least 10 characters, for our team)'))),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('I did come: dispute')))],
+          ));
+          if (ok != true || !context.mounted) return;
+          try {
+            await context.read<Session>().api.post('/bookings/${b['id']}/dispute', {'note': note.text.trim()});
+            if (context.mounted) toast(context, 'Thank you. Our team checks the video-room records and decides; the refund waits until then.');
+            onChanged();
+          } catch (e) {
+            if (context.mounted) toast(context, errorText(e), error: true);
+          }
+        }),
+      ]));
+    }
+    final text = d['status'] == 'open' ? tr('Missed lesson disputed: our team is checking.')
+        : d['status'] == 'refunded' ? tr('Missed lesson checked: refunded.') : tr('Missed lesson checked: it counts as taught.');
+    return Padding(padding: const EdgeInsets.only(top: 6), child: Text('$text${(d['decision_note'] as String? ?? '').isNotEmpty ? '\n“${d['decision_note']}”' : ''}',
+        style: TextStyle(fontWeight: FontWeight.w800, color: d['status'] == 'open' ? Brand.orangeDark : Brand.navy)));
+  }
+}
+
+// --- Gifts (rc50) --------------------------------------------------------------------------------------
+class GiftsScreen extends StatefulWidget {
+  const GiftsScreen({super.key});
+  @override
+  State<GiftsScreen> createState() => _GiftsScreenState();
+}
+
+class _GiftsScreenState extends State<GiftsScreen> {
+  int _v = 0;
+  final _code = TextEditingController();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _message = TextEditingController();
+  int _amount = 400;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_code, _name, _email, _message]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<Session>().api;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Gifts'))),
+      body: Loader<Map<String, dynamic>>(
+        key: ValueKey(_v),
+        load: () async => await api.get('/gifts') as Map<String, dynamic>,
+        builder: (context, g, reload) {
+          final mine = (g['mine'] as List).cast<Map<String, dynamic>>();
+          final bought = (g['bought'] as List).cast<Map<String, dynamic>>();
+          return RefreshIndicator(onRefresh: () async => reload(), child: ListView(padding: const EdgeInsets.all(16), children: [
+            if (mine.isNotEmpty) ...[
+              H(tr('Your gift money: {amount}', {'amount': birr((g['balance_cents'] as num) / 100)}), size: 16),
+              Muted(tr('It pays for lessons and packages when you press Pay (for you, or for your child).'), size: 12),
+              for (final x in mine)
+                ListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text(x['code'] as String? ?? ''),
+                    subtitle: Text(tr('{left} of {amount} left', {'left': birr(((x['balance_cents'] as num?) ?? 0) / 100), 'amount': birr((x['amount_cents'] as num) / 100)}))),
+              const Divider(),
+            ],
+            Row(children: [
+              Expanded(child: TextField(key: const Key('gift-code'), controller: _code, textCapitalization: TextCapitalization.characters, maxLength: 24,
+                  decoration: InputDecoration(labelText: tr('Got a gift code?'), hintText: 'GIFT-…', counterText: ''))),
+              TextButton(key: const Key('claim-gift'), onPressed: () async {
+                try {
+                  final x = await api.post('/gifts/claim', {'code': _code.text.trim()}) as Map<String, dynamic>;
+                  if (context.mounted) toast(context, tr('Gift added: {amount} for your lessons.', {'amount': birr(((x['balance_cents'] as num?) ?? 0) / 100)}));
+                  _code.clear();
+                  setState(() => _v++);
+                } catch (e) {
+                  if (context.mounted) toast(context, errorText(e), error: true);
+                }
+              }, child: Text(tr('Add gift'))),
+            ]),
+            const SizedBox(height: 14),
+            H(tr('Send a lesson gift'), size: 16),
+            DropdownButtonFormField<int>(initialValue: _amount, decoration: InputDecoration(labelText: tr('Amount')),
+                items: [for (final n in [100, 200, 400, 800, 1200, 2000]) DropdownMenuItem(value: n, child: Text(birr(n)))], onChanged: (n) => setState(() => _amount = n ?? 400)),
+            TextField(controller: _name, maxLength: 100, decoration: InputDecoration(labelText: tr('Their name'))),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Their email (optional: we email them the code)'))),
+            TextField(controller: _message, maxLength: 200, decoration: InputDecoration(labelText: tr('Message (optional)'), hintText: tr('e.g. Good luck with your exams!'))),
+            Muted(tr('The gift works for a year, for lessons and lesson packages with any tutor. Pay with Chapa (Telebirr, bank or card).'), size: 12),
+            const SizedBox(height: 8),
+            FilledButton(key: const Key('buy-gift'), onPressed: _busy ? null : () async {
+              setState(() => _busy = true);
+              try {
+                final p = await api.post('/gifts', {'amount_birr': _amount, 'recipient_name': _name.text.trim(), 'recipient_email': _email.text.trim().isEmpty ? null : _email.text.trim(),
+                  'message': _message.text.trim()}) as Map<String, dynamic>;
+                if (p['checkout_url'] != null) await launchUrl(Uri.parse(p['checkout_url'] as String), mode: LaunchMode.externalApplication);
+                if (context.mounted) toast(context, 'After paying, come back and pull down to refresh.');
+              } catch (e) {
+                if (context.mounted) toast(context, errorText(e), error: true);
+              }
+              if (mounted) setState(() => _busy = false);
+            }, child: Text(tr('Pay for the gift'))),
+            if (bought.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              H(tr('Gifts you sent'), size: 16),
+              for (final x in bought)
+                ListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('${x['recipient_name']} · ${birr((x['amount_cents'] as num) / 100)}'),
+                    subtitle: Text('${x['code'] ?? ''} · ${x['claimed'] == true ? tr('claimed') : tr('not claimed yet')}')),
+            ],
+          ]));
+        },
+      ),
     );
   }
 }

@@ -59,15 +59,35 @@ def _birr(cents: int) -> str:
 # --- Checkout ------------------------------------------------------------------------------------
 class CheckoutIn(StrictModel):
     code: str | None = Field(default=None, max_length=24)  # a discount code, if the person has one
+    gift_code: str | None = Field(default=None, max_length=24)  # a claimed gift card to pay with (lessons and packages)
 
 
-def priced(db: Session, user: User, code: str | None, purpose: discounts.Purpose, full_cents: int, tutor_share: bool = True) -> dict:
-    """The Payment amount fields for a checkout, with a discount code taken off. Lisan pays a lesson discount from its share."""
+def priced(db: Session, user: User, code: str | None, purpose: discounts.Purpose, full_cents: int, tutor_share: bool = True,
+           gift_code: str | None = None) -> dict:
+    """The Payment amount fields for a checkout, with a discount code taken off, then a gift card used.
+    Lisan pays a lesson discount from its share. amount_cents is what is left for Chapa (it can be 0)."""
+    from app.payments import gifts
+
     c, cut = discounts.apply(db, user.id, code, purpose, full_cents)
     paid = full_cents - cut
     tutor_part = split(full_cents)[1] if tutor_share else 0
-    return {"amount_cents": paid, "platform_fee_cents": paid - tutor_part, "tutor_amount_cents": tutor_part,
-            "discount_code_id": c.id if c else None, "discount_cents": cut}
+    card, by_gift = gifts.take(db, user.id, gift_code, paid) if purpose in ("lesson", "package") else (None, 0)
+    return {"amount_cents": paid - by_gift, "platform_fee_cents": paid - tutor_part, "tutor_amount_cents": tutor_part,
+            "discount_code_id": c.id if c else None, "discount_cents": cut, "gift_card_id": card.id if card else None, "gift_cents": by_gift}
+
+
+def paid_by_gift(db: Session, p: Payment) -> None:
+    """A gift card paid the whole price: no Chapa payment. Confirm the lesson or package now."""
+    p.provider, p.status, p.paid_at = "gift", "paid", utcnow()
+    if p.purpose == "package":
+        pk = db.get(LessonPackage, p.package_id) if p.package_id else None
+        if pk is not None:
+            pk.status = "active"
+    else:
+        b = db.get(Booking, p.booking_id) if p.booking_id else None
+        if b is not None:
+            b.payment_status = "paid"
+    _after_paid(db, p)
 
 
 class PaymentOut(BaseModel):
@@ -78,6 +98,7 @@ class PaymentOut(BaseModel):
     status: str
     amount_cents: int
     discount_cents: int = 0
+    gift_cents: int = 0
     currency: str
     checkout_url: str | None
     failure_reason: str
@@ -85,7 +106,7 @@ class PaymentOut(BaseModel):
 
 
 def _out(p: Payment) -> PaymentOut:
-    return PaymentOut(id=p.id, purpose=p.purpose, booking_id=p.booking_id, subscription_id=p.subscription_id, status=p.status, amount_cents=p.amount_cents, discount_cents=p.discount_cents, currency=p.currency,
+    return PaymentOut(id=p.id, purpose=p.purpose, booking_id=p.booking_id, subscription_id=p.subscription_id, status=p.status, amount_cents=p.amount_cents, discount_cents=p.discount_cents, gift_cents=p.gift_cents, currency=p.currency,
                       checkout_url=p.checkout_url if p.status == "initiated" else None, failure_reason=p.failure_reason, created_at=as_utc(p.created_at))
 
 
@@ -114,13 +135,22 @@ def checkout(booking_id: str, request: Request, body: CheckoutIn | None = Body(d
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found.")
     if b.status != "accepted" or b.payment_status != "awaiting_payment" or as_utc(b.start_at) <= utcnow():
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson doesn't need a payment now.")
-    prov = _require(provider)
     if not ctx.user.email:
         raise HTTPException(status.HTTP_409_CONFLICT, "An email address is needed to pay.")
     if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many payment attempts. Please wait a little.")
-    money = priced(db, ctx.user, body.code if body else None, "lesson", b.price_amount * 100)
+    money = priced(db, ctx.user, body.code if body else None, "lesson", b.price_amount * 100, gift_code=body.gift_code if body else None)
     amount = money["amount_cents"]
+    if amount == 0 and money["gift_cents"] > 0:
+        p = Payment(booking_id=b.id, payer_user_id=ctx.user.id, provider="gift", tx_ref=f"gift-{secrets.token_hex(12)}", currency=b.currency, **money)
+        db.add(p)
+        db.flush()
+        paid_by_gift(db, p)
+        audit.record(db, "payment.paid_by_gift", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
+                     details={"gift_cents": p.gift_cents, "booking_id": b.id})
+        db.commit()
+        return _out(p)
+    prov = _require(provider)
     names = (ctx.user.profile.full_name or "Lisan User").split()
     p = Payment(booking_id=b.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}", currency=b.currency, **money)
     db.add(p)
@@ -136,12 +166,17 @@ def checkout(booking_id: str, request: Request, body: CheckoutIn | None = Body(d
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The payment service is not available right now. Please try again.") from None
     p.checkout_url = co.checkout_url
     audit.record(db, "payment.initiated", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
-                 details={"amount_cents": amount, "booking_id": b.id, "discount_cents": p.discount_cents})
+                 details={"amount_cents": amount, "booking_id": b.id, "discount_cents": p.discount_cents, "gift_cents": p.gift_cents})
     db.commit()
     return _out(p)
 
 
 def _after_paid(db: Session, p: Payment) -> None:
+    if p.purpose == "gift":
+        from app.payments.gift_mail import gift_paid
+
+        gift_paid(db, p)
+        return
     if p.purpose == "package":
         pk = db.get(LessonPackage, p.package_id) if p.package_id else None
         t = db.get(TutorProfile, pk.tutor_profile_id) if pk else None
@@ -493,6 +528,7 @@ class FinancePaymentOut(PaymentOut):
     paid_at: datetime | None
     refund_cents: int | None = None   # part refund (unused package lessons); None = the whole amount
     discount_code: str | None = None  # a discount code used; discount_cents (in PaymentOut) is what it took off
+    disputed: bool = False            # a tutor disputes this missed lesson: decide the dispute before refunding
 
 
 def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
@@ -507,7 +543,14 @@ def _fin_payment(db: Session, p: Payment) -> FinancePaymentOut:
                              lesson_at=as_utc(b.start_at) if b else as_utc(p.created_at), platform_fee_cents=p.platform_fee_cents,
                              tutor_amount_cents=p.tutor_amount_cents, provider_reference=p.provider_reference, refund_reason=p.refund_reason,
                              refund_reference=p.refund_reference, paid_at=as_utc(p.paid_at) if p.paid_at else None, refund_cents=p.refund_cents,
-                             discount_code=dc.code if (dc := db.get(DiscountCode, p.discount_code_id) if p.discount_code_id else None) else None)
+                             discount_code=dc.code if (dc := db.get(DiscountCode, p.discount_code_id) if p.discount_code_id else None) else None,
+                             disputed=bool(p.booking_id and _disputed(db, p.booking_id)))
+
+
+def _disputed(db: Session, booking_id: str) -> bool:
+    from app.api.disputes import open_dispute
+
+    return open_dispute(db, booking_id) is not None
 
 
 @router.get("/finance/summary")
@@ -553,6 +596,10 @@ def mark_refunded(payment_id: str, body: ReferenceIn, request: Request, ctx: Aut
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
     if p.status != "refund_pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "This payment is not waiting for a refund.")
+    from app.api.disputes import open_dispute
+
+    if p.booking_id and open_dispute(db, p.booking_id) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The tutor disputes this missed lesson. Decide the dispute first.")
     p.status, p.refund_reference, p.refunded_at, p.refunded_by = "refunded", body.reference, utcnow(), ctx.user.id
     pk = db.get(LessonPackage, p.package_id) if p.package_id else None
     if pk is not None and pk.status == "refund_pending":

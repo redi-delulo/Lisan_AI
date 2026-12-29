@@ -5,6 +5,9 @@
 Only confirmed lessons (accepted and paid, or free). The tutor and an adult student get a notice (in Lisan, by
 email and on their phones); for a child's lesson the parent or guardian gets it instead, as with other lesson
 notices. Lessons starting in less than 10 minutes are skipped (too late to help). Safe to re-run.
+
+It also reminds students about homework from a tutor that is due in the next 24 hours and not handed in yet
+(once per homework; a child's parent gets it instead).
 """
 from __future__ import annotations
 
@@ -62,10 +65,35 @@ def send_due(db: Session) -> int:
     return len(due)
 
 
+HOMEWORK_AHEAD = timedelta(hours=24)
+
+
+def homework_due(db: Session) -> int:
+    """Remind students (or a child's parent) about homework due within a day that they haven't handed in."""
+    from app.api.homework import _bookings_of, _tell_student
+    from app.models.marketplace import LessonHomework, LessonHomeworkSubmission
+
+    now = utcnow()
+    sent = 0
+    for h in db.scalars(select(LessonHomework).where(LessonHomework.reminded_at.is_(None), LessonHomework.due_at > now,
+                                                     LessonHomework.due_at <= now + HOMEWORK_AHEAD)).all():
+        h.reminded_at = now
+        db.commit()
+        done = set(db.scalars(select(LessonHomeworkSubmission.student_user_id).where(LessonHomeworkSubmission.homework_id == h.id)))
+        t = db.get(TutorProfile, h.tutor_profile_id)
+        tutor = db.get(User, t.user_id) if t else None
+        for b in _bookings_of(db, h):
+            if b.student_user_id in done or b.status not in ("accepted", "completed"):
+                continue
+            _tell_student(db, b, "tutor_homework.due_soon", tutor=tutor.profile.full_name if tutor else "", title=h.title, when=iso(h.due_at))
+            sent += 1
+    return sent
+
+
 def main() -> int:
     with track("lesson_reminders") as run, SessionLocal() as db:
-        run.count = send_due(db)
-    print(f"Sent reminders for {run.count} lesson(s).")
+        run.count = send_due(db) + homework_due(db)
+    print(f"Sent {run.count} lesson and homework reminder(s).")
     return 0
 
 

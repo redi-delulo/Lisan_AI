@@ -16,6 +16,7 @@ import { AIProvidersPanel, AIUsagePanel } from "@/components/screens/admin-ai"
 import { ReadingPrefsCard } from "@/components/screens/reading-prefs"
 import { SecurityCard } from "@/components/screens/security"
 import { InviteFriendsCard } from "@/components/screens/lesson-extras"
+import { GiftsCard } from "@/components/screens/gifts"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -119,6 +120,7 @@ export function ProfileScreen() {
       {user.roles.includes("student") && <StudyReminderCard />}
       {user.permissions.includes("family:manage") && <WeeklyEmailCard />}
       {!user.is_minor && <InviteFriendsCard />}
+      {!user.is_minor && <GiftsCard />}
       <YourDataCard />
 
       <SecurityCard />

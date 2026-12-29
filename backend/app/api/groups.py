@@ -26,7 +26,7 @@ from app.i18n import tx
 from app.marketplace.service import clashes, days_off, expire_stale, notice_window, on_time_off, price_for, zone
 from app.models.base import as_utc, utcnow
 from app.models.family import ParentChildLink
-from app.models.marketplace import OPEN_BOOKING_STATUSES, Booking, GroupLesson, LessonReport, TutorProfile
+from app.models.marketplace import OPEN_BOOKING_STATUSES, Booking, GroupLesson, GroupWaitlist, LessonReport, TutorProfile
 from app.models.user import User
 from app.payments.service import start_refund
 from app.rbac.deps import AuthContext, current_auth, optional_auth, require_permission
@@ -80,6 +80,8 @@ class GroupCard(BaseModel):
     audience: str          # adults | children
     status: str
     my_booking_id: str | None  # the viewer's seat, if they have one
+    waiting: int = 0           # people on the waiting list
+    my_waitlist_place: int | None = None  # the viewer's place on the waiting list (1 = next)
 
 
 def _cards(db: Session, groups: list[GroupLesson], viewer_id: str | None) -> list[GroupCard]:
@@ -91,14 +93,21 @@ def _cards(db: Session, groups: list[GroupLesson], viewer_id: str | None) -> lis
             mine[gid] = bid
     tutors = {t.id: t for t in db.scalars(select(TutorProfile).where(TutorProfile.id.in_({g.tutor_profile_id for g in groups})))} if groups else {}
     names = {u.id: (u.profile.full_name if u.profile else "") for u in db.scalars(select(User).where(User.id.in_({t.user_id for t in tutors.values()})))} if tutors else {}
+    queues: dict[str, list[str]] = {}
+    if groups:
+        for gid, uid in db.execute(select(GroupWaitlist.group_id, GroupWaitlist.user_id).where(GroupWaitlist.group_id.in_([g.id for g in groups]),
+                                                                                             GroupWaitlist.status == "waiting").order_by(GroupWaitlist.created_at)):
+            queues.setdefault(gid, []).append(uid)
     out = []
     for g in groups:
         t = tutors.get(g.tutor_profile_id)
+        q = queues.get(g.id, [])
         out.append(GroupCard(id=g.id, tutor_id=g.tutor_profile_id, tutor_name=names.get(t.user_id, "") if t else "", title=g.title, description=g.description,
                              subject=g.subject, start_at=as_utc(g.start_at), end_at=as_utc(g.end_at), duration_minutes=g.duration_minutes, seats=g.seats,
                              seats_left=max(0, g.seats - n.get(g.id, 0)), price_amount=g.price_amount, currency=g.currency,
                              full_price=price_for(t, g.duration_minutes) if t else g.price_amount, audience=g.audience, status=g.status,
-                             my_booking_id=mine.get(g.id)))
+                             my_booking_id=mine.get(g.id), waiting=len(q),
+                             my_waitlist_place=q.index(viewer_id) + 1 if viewer_id and viewer_id in q else None))
     return out
 
 
@@ -349,6 +358,95 @@ class JoinOut(BaseModel):
     payment_status: str
 
 
+def _check(db: Session, user: User, g: GroupLesson, *, need_seat: bool) -> tuple[TutorProfile, bool]:
+    """The rules for taking a seat (or waiting for one). Returns (tutor, is the person under 18)."""
+    t = db.get(TutorProfile, g.tutor_profile_id)
+    if t is None or t.status != "approved":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
+    if t.user_id == user.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can't book yourself.")
+    earliest, _ = notice_window()
+    if g.status != "open" or as_utc(g.start_at) < earliest:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This group lesson can't be joined any more.")
+    minor = family.is_minor(db, user.id)
+    if minor and g.audience != "children":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This group lesson is for adults.")
+    if not minor and g.audience == "children":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This group lesson is for students under 18.")
+    if minor and not t.minors_cleared:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
+    if db.scalar(select(Booking.id).where(Booking.group_id == g.id, Booking.student_user_id == user.id, Booking.status.in_(HOLDS_SEAT)).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a seat in this group lesson.")
+    if need_seat and taken(db, [g.id]).get(g.id, 0) >= g.seats:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This group lesson is full.")
+    if clashes(db, student_id=user.id, start=as_utc(g.start_at), end=as_utc(g.end_at)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a lesson at that time.")
+    if minor and _guardian_for(db, user.id) is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A parent or guardian must be linked to your account before you can book a tutor.")
+    return t, minor
+
+
+def _seat(db: Session, user: User, g: GroupLesson, t: TutorProfile, minor: bool, note: str) -> tuple[Booking, User | None, bool]:
+    """Make the seat booking. Returns (booking, guardian, needs the guardian's approval)."""
+    guardian = _guardian_for(db, user.id) if minor else None
+    needs_guardian = False
+    if guardian is not None:
+        c = family.controls_for(db, user.id)
+        needs_guardian = c.require_tutor_approval or c.require_booking_approval
+    pay = "awaiting_payment" if g.price_amount > 0 else "not_required"
+    b = Booking(student_user_id=user.id, tutor_profile_id=t.id, start_at=g.start_at, end_at=g.end_at, duration_minutes=g.duration_minutes,
+                subject=g.subject, note=note, status="pending_guardian" if needs_guardian else "accepted",
+                guardian_user_id=guardian.id if guardian else None, price_amount=g.price_amount, currency=g.currency,
+                payment_status="not_required" if needs_guardian else pay, group_id=g.id)
+    db.add(b)
+    db.flush()
+    return b, guardian, needs_guardian
+
+
+def fill_from_waitlist(db: Session, g: GroupLesson) -> int:
+    """Give free seats to the people waiting, first come first served. Someone who can't take the seat any more
+    (a clash, too late, no guardian) is skipped. Returns how many got a seat. The caller holds the group lock."""
+    done = 0
+    while taken(db, [g.id]).get(g.id, 0) < g.seats:
+        w = db.scalar(select(GroupWaitlist).where(GroupWaitlist.group_id == g.id, GroupWaitlist.status == "waiting").order_by(GroupWaitlist.created_at).limit(1))
+        if w is None:
+            break
+        user = db.get(User, w.user_id)
+        try:
+            if user is None or not user.is_active:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+            t, minor = _check(db, user, g, need_seat=True)
+        except HTTPException as e:
+            w.status, w.note, w.decided_at = "skipped", str(e.detail)[:300], utcnow()
+            continue
+        b, guardian, needs_guardian = _seat(db, user, g, t, minor, "")
+        w.status, w.booking_id, w.decided_at = "seated", b.id, utcnow()
+        audit.record(db, "group.waitlist_seated", actor_user_id=None, target_type="booking", target_id=b.id, details={"group_id": g.id})
+        db.commit()
+        if needs_guardian:
+            notify(db, guardian, "lesson.guardian_approval_group", name=user.profile.full_name, title=g.title, when=iso(g.start_at))
+        elif minor:
+            if b.payment_status == "awaiting_payment":
+                notify(db, guardian, "group.child_waitlist_seat", name=_first_name(user), title=g.title, when=iso(g.start_at))
+            t_user = db.get(User, t.user_id)
+            notify(db, t_user, "group.joined", name=_first_name(user), title=g.title, when=iso(g.start_at), taken=taken(db, [g.id]).get(g.id, 0), seats=g.seats)
+        else:
+            notify(db, user, "group.waitlist_seat" if b.payment_status == "awaiting_payment" else "group.waitlist_seat_free", title=g.title, when=iso(g.start_at))
+            joined_seat(db, g, b)
+        done += 1
+    db.commit()
+    return done
+
+
+def seat_freed(db: Session, group_id: str | None) -> None:
+    """Call after a seat booking was cancelled or declined."""
+    if not group_id:
+        return
+    g = db.scalar(select(GroupLesson).where(GroupLesson.id == group_id).with_for_update())
+    if g is not None and g.status == "open":
+        fill_from_waitlist(db, g)
+
+
 @router.post("/groups/{group_id}/join", response_model=JoinOut, status_code=status.HTTP_201_CREATED)
 def join_group(group_id: str, body: JoinIn, request: Request, ctx: AuthContext = Depends(require_permission("bookings:create")),
                db: Session = Depends(get_db)) -> JoinOut:
@@ -356,51 +454,65 @@ def join_group(group_id: str, body: JoinIn, request: Request, ctx: AuthContext =
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email first.")
     # Lock the group while counting seats, so two students can't take the last seat at the same moment.
     g = db.scalar(select(GroupLesson).where(GroupLesson.id == group_id).with_for_update())
-    t = db.get(TutorProfile, g.tutor_profile_id) if g else None
-    if g is None or t is None or t.status != "approved":
+    if g is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
-    if t.user_id == ctx.user.id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can't book yourself.")
-    earliest, _ = notice_window()
-    if g.status != "open" or as_utc(g.start_at) < earliest:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This group lesson can't be joined any more.")
-    minor = family.is_minor(db, ctx.user.id)
-    if minor and g.audience != "children":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "This group lesson is for adults.")
-    if not minor and g.audience == "children":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "This group lesson is for students under 18.")
-    if minor and not t.minors_cleared:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
-    if db.scalar(select(Booking.id).where(Booking.group_id == g.id, Booking.student_user_id == ctx.user.id, Booking.status.in_(HOLDS_SEAT)).limit(1)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a seat in this group lesson.")
     _settle(db, g)
-    if taken(db, [g.id]).get(g.id, 0) >= g.seats:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This group lesson is full.")
-    if clashes(db, student_id=ctx.user.id, start=as_utc(g.start_at), end=as_utc(g.end_at)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a lesson at that time.")
+    fill_from_waitlist(db, g)  # people waiting come first
+    g = db.scalar(select(GroupLesson).where(GroupLesson.id == group_id).with_for_update())
+    t, minor = _check(db, ctx.user, g, need_seat=True)  # type: ignore[arg-type]
     if not limiter.hit(f"booking:{ctx.user.id}", 10, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many booking requests this hour.")
-    guardian = _guardian_for(db, ctx.user.id) if minor else None
-    if minor and guardian is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "A parent or guardian must be linked to your account before you can book a tutor.")
-    needs_guardian = False
-    if guardian is not None:
-        c = family.controls_for(db, ctx.user.id)
-        needs_guardian = c.require_tutor_approval or c.require_booking_approval
-    pay = "awaiting_payment" if g.price_amount > 0 else "not_required"
-    b = Booking(student_user_id=ctx.user.id, tutor_profile_id=t.id, start_at=g.start_at, end_at=g.end_at, duration_minutes=g.duration_minutes,
-                subject=g.subject, note=body.note.strip(), status="pending_guardian" if needs_guardian else "accepted",
-                guardian_user_id=guardian.id if guardian else None, price_amount=g.price_amount, currency=g.currency,
-                payment_status="not_required" if needs_guardian else pay, group_id=g.id)
-    db.add(b)
-    db.flush()
-    audit.record(db, "group.joined", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request, details={"group_id": g.id})
+    b, guardian, needs_guardian = _seat(db, ctx.user, g, t, minor, body.note.strip())  # type: ignore[arg-type]
+    w = db.scalar(select(GroupWaitlist).where(GroupWaitlist.group_id == g.id, GroupWaitlist.user_id == ctx.user.id))  # type: ignore[union-attr]
+    if w is not None and w.status == "waiting":
+        w.status, w.booking_id, w.decided_at = "seated", b.id, utcnow()
+    audit.record(db, "group.joined", actor_user_id=ctx.user.id, target_type="booking", target_id=b.id, request=request, details={"group_id": g.id})  # type: ignore[union-attr]
     db.commit()
     if needs_guardian:
-        notify(db, guardian, "lesson.guardian_approval_group", name=ctx.user.profile.full_name, title=g.title, when=iso(g.start_at))
+        notify(db, guardian, "lesson.guardian_approval_group", name=ctx.user.profile.full_name, title=g.title, when=iso(g.start_at))  # type: ignore[union-attr]
     else:
-        joined_seat(db, g, b)
+        joined_seat(db, g, b)  # type: ignore[arg-type]
     return JoinOut(booking_id=b.id, status=b.status, payment_status=b.payment_status)
+
+
+MAX_WAITING = 20
+
+
+@router.post("/groups/{group_id}/waitlist", response_model=GroupCard)
+def wait_for_seat(group_id: str, request: Request, ctx: AuthContext = Depends(require_permission("bookings:create")), db: Session = Depends(get_db)) -> GroupCard:
+    if ctx.user.email is not None and ctx.user.email_verified_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Please verify your email first.")
+    g = db.scalar(select(GroupLesson).where(GroupLesson.id == group_id).with_for_update())
+    if g is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
+    _settle(db, g)
+    _check(db, ctx.user, g, need_seat=False)
+    if taken(db, [g.id]).get(g.id, 0) < g.seats:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This group lesson has a free seat: join it now.")
+    waiting = db.scalar(select(func.count(GroupWaitlist.id)).where(GroupWaitlist.group_id == g.id, GroupWaitlist.status == "waiting")) or 0
+    w = db.scalar(select(GroupWaitlist).where(GroupWaitlist.group_id == g.id, GroupWaitlist.user_id == ctx.user.id))
+    if w is None or w.status != "waiting":
+        if waiting >= MAX_WAITING:
+            raise HTTPException(status.HTTP_409_CONFLICT, tx("The waiting list is full ({n} people).", n=MAX_WAITING))
+        if w is None:
+            w = GroupWaitlist(group_id=g.id, user_id=ctx.user.id)
+            db.add(w)
+        w.status, w.created_at, w.decided_at, w.booking_id, w.note = "waiting", utcnow(), None, None, ""
+        audit.record(db, "group.waitlist_joined", actor_user_id=ctx.user.id, target_type="group_lesson", target_id=g.id, request=request)
+        db.commit()
+    return _cards(db, [g], ctx.user.id)[0]
+
+
+@router.delete("/groups/{group_id}/waitlist", response_model=GroupCard)
+def leave_waitlist(group_id: str, ctx: AuthContext = Depends(require_permission("bookings:create")), db: Session = Depends(get_db)) -> GroupCard:
+    g = db.get(GroupLesson, group_id)
+    if g is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group lesson not found.")
+    w = db.scalar(select(GroupWaitlist).where(GroupWaitlist.group_id == g.id, GroupWaitlist.user_id == ctx.user.id, GroupWaitlist.status == "waiting"))
+    if w is not None:
+        w.status, w.decided_at = "left", utcnow()
+        db.commit()
+    return _cards(db, [g], ctx.user.id)[0]
 
 
 def joined_seat(db: Session, g: GroupLesson, b: Booking) -> None:

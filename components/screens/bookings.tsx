@@ -12,6 +12,7 @@ import { CalendarLink } from "@/components/screens/calendar-link"
 import { PayWithCode } from "@/components/screens/discount"
 import { LessonFiles } from "@/components/screens/lesson-extras"
 import { HomeworkToDo, LessonHomework, LessonTimeTools } from "@/components/screens/homework"
+import { DisputeTools } from "@/components/screens/disputes"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -38,7 +39,7 @@ const PAY: Record<Booking["payment_status"], string> = {
 /** Sends the payer to the secure Chapa checkout page, with a discount code if they have one. */
 export function PayButton({ b }: { b: Booking }) {
   const t = useT()
-  return <PayWithCode amount={b.price_amount} currency={b.currency} purpose="lesson" pay={(code) => api.checkout(b.id, code)}
+  return <PayWithCode amount={b.price_amount} currency={b.currency} purpose="lesson" pay={(code, gift) => api.checkout(b.id, code, gift)}
     note={t("Secure payment with Chapa (Telebirr, bank or card). Pay before the lesson starts. Cancel at least 24 hours before for a full refund.")} />
 }
 
@@ -206,7 +207,7 @@ function Packages({ reload }: { reload: number }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {p.mine && p.status === "active" && p.left > 0 && <Link href={`/tutors?tutor=${p.tutor_id}`} className="btn-primary inline-flex min-h-0 items-center px-3 py-1.5 text-sm">{t("Book a lesson")}</Link>}
-              {p.can_pay && <PayWithCode amount={p.price_amount} currency={p.currency} purpose="package" pay={(code) => api.packageCheckout(p.id, code)} />}
+              {p.can_pay && <PayWithCode amount={p.price_amount} currency={p.currency} purpose="package" pay={(code, gift) => api.packageCheckout(p.id, code, gift)} />}
               {p.can_pay && <button type="button" onClick={() => void act(() => api.cancelPackage(p.id), "Package cancelled.")} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Cancel")}</button>}
               {p.can_refund && <button type="button" onClick={() => { if (window.confirm(t("Refund the {n} lessons you haven't booked? Lessons already booked stay.", { n: p.left }))) void act(() => api.refundPackage(p.id), "Refund requested. Our finance team sends it back, and you get an email.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm">{t("Refund unused lessons")}</button>}
             </div>
@@ -302,6 +303,7 @@ function StudentActions({ b, act }: { b: Booking; act: Act }) {
   return (
     <div className="space-y-2">
       <LessonTimeTools b={b} act={act} />
+      <DisputeTools b={b} />
       {["pending_guardian", "requested", "accepted"].includes(b.status) && future && (
         <button type="button" onClick={() => { const r = window.prompt(t("Cancel this lesson? You can add a short reason (optional).")); if (r !== null) void act(() => api.cancelBooking(b.id, r), "Lesson cancelled.") }} className="btn-secondary min-h-0 px-3 py-1.5 text-sm text-[var(--error)]">{t("Cancel")}</button>
       )}
@@ -364,6 +366,7 @@ function TutorActions({ b, act }: { b: Booking; act: Act }) {
       )}
       {b.status === "accepted" && ended && <button type="button" onClick={() => void act(() => api.completeBooking(b.id), "Marked as completed.")} className="btn-primary min-h-0 px-4 py-1.5 text-sm">{t("Mark as completed")}</button>}
       <div className="w-full"><LessonTimeTools b={b} act={act} /></div>
+      <div className="w-full"><DisputeTools b={b} act={act} /></div>
     </div>
   )
 }

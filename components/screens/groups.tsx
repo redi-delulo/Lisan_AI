@@ -33,6 +33,8 @@ export function GroupCardView({ g, showTutor = true }: { g: GroupCard; showTutor
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState(g.seats_left)
   const [mine, setMine] = useState(g.my_booking_id)
+  const [place, setPlace] = useState<number | null>(g.my_waitlist_place ?? null)
+  const [waiting, setWaiting] = useState(g.waiting ?? 0)
   const canBook = user?.permissions.includes("bookings:create")
   async function join() {
     setBusy(true)
@@ -46,6 +48,16 @@ export function GroupCardView({ g, showTutor = true }: { g: GroupCard; showTutor
       setError(errorText(e))
       setBusy(false)
     }
+  }
+  async function waitlist(join: boolean) {
+    setBusy(true)
+    setError(null)
+    try {
+      const c = join ? await api.waitForSeat(g.id) : await api.leaveWaitlist(g.id)
+      setPlace(c.my_waitlist_place ?? null)
+      setWaiting(c.waiting ?? 0)
+    } catch (e) { setError(errorText(e)) }
+    setBusy(false)
   }
   const saving = g.full_price > g.price_amount ? Math.round(100 - (g.price_amount * 100) / g.full_price) : 0
   return (
@@ -72,6 +84,17 @@ export function GroupCardView({ g, showTutor = true }: { g: GroupCard; showTutor
         <button type="button" disabled={busy} onClick={() => void join()} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} {g.price_amount === 0 ? t("Join for free") : t("Join for {amount}", { amount: money(g.price_amount, g.currency) })}
         </button>
+      ) : canBook && g.status === "open" ? (
+        <div className="space-y-1" data-testid="waitlist">
+          {place ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm font-black text-[var(--navy)]">{t("You are number {n} on the waiting list.", { n: place })}
+              <button type="button" disabled={busy} onClick={() => void waitlist(false)} className="text-sm font-bold text-[var(--text-secondary)] underline">{t("Leave the list")}</button></p>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void waitlist(true)} className="btn-secondary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t("Join the waiting list")}</button>
+          )}
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">{waiting > 0 ? t("{n} people waiting. If a seat frees up, the first in line gets it and we tell them.", { n: waiting }) : t("If a seat frees up, the first in line gets it and we tell them.")}</p>
+        </div>
       ) : null}
       {canBook && !mine && left > 0 && g.price_amount > 0 && <p className="text-xs font-semibold text-[var(--text-secondary)]">{t(g.audience === "children" ? "Your parent approves your seat and pays in Family. Cancel at least 24 hours before for a full refund." : "You pay in Lessons to keep your seat. Cancel at least 24 hours before for a full refund.")}</p>}
     </Card>

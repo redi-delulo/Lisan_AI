@@ -60,3 +60,32 @@ def lessons_text(items: list[dict]) -> str:
         if r["how_it_went"] in HOW:
             lines.append(f"  How it went: {HOW[r['how_it_went']]}")
     return "\n".join(lines)
+
+
+def week_homework(db: Session, child_id: str, first_day: date, last_day: date) -> list[dict]:
+    """Homework from tutors that was due, handed in or marked on first_day to last_day (UTC days), for the parent's week."""
+    from app.api.homework import child_homework
+
+    start = datetime.combine(first_day, time.min, tzinfo=timezone.utc)
+    end = datetime.combine(last_day + timedelta(days=1), time.min, tzinfo=timezone.utc)
+
+    out = []
+    for h in child_homework(db, child_id):
+        mine = h.mine
+        if not (start <= h.due_at < end or (mine and (start <= mine.submitted_at < end or (mine.marked_at and start <= mine.marked_at < end)))):
+            continue
+        out.append({"id": h.id, "title": h.title, "subject": h.subject, "tutor_name": h.tutor_name, "due_at": h.due_at.isoformat(),
+                    "handed_in": mine is not None, "late": bool(mine and mine.late), "score": mine.score if mine else None,
+                    "marked": bool(mine and mine.marked_at), "overdue": h.overdue})
+    return out
+
+
+def homework_text(items: list[dict]) -> str:
+    if not items:
+        return ""
+    lines = ["Homework from tutors:"]
+    for x in items:
+        state = ("marked" + (f", {x['score']} out of 100" if x["score"] is not None else "")) if x["marked"] else \
+            ("handed in" + (" late" if x["late"] else "")) if x["handed_in"] else ("not handed in, due date passed" if x["overdue"] else "not handed in yet")
+        lines.append(f"- {x['title']} ({x['subject']}): {state}")
+    return "\n".join(lines)

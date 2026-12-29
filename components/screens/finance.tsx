@@ -7,6 +7,7 @@ import { Eye } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
+import { DisputesPanel } from "@/components/screens/disputes"
 import { api, ApiError, DiscountCode, FinancePayment, FinanceSummary, Payout, Plan } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -53,6 +54,7 @@ export function FinanceScreen() {
         ))}
       </div>
       {tab === "payouts" && <Payouts key={tick} act={act} manage={can("finance:manage")} />}
+      {tab === "refunds" && <DisputesPanel key={`d${tick}`} />}
       {tab === "refunds" && <Payments key={`r${tick}`} status="refund_pending" act={act} manage={can("finance:manage")} />}
       {tab === "payments" && <Payments key={`p${tick}`} act={act} manage={false} />}
       {tab === "codes" && <Codes key={`c${tick}`} act={act} manage={can("finance:manage")} />}
@@ -114,7 +116,8 @@ function Payments({ status, act, manage }: { status?: string; act: Act; manage: 
           <p className="font-semibold text-[var(--text-secondary)]">{t("{subject} lesson {date}", { subject: t(p.subject), date: new Date(p.lesson_at).toLocaleString() })} · {t("fee {amount}", { amount: birr(p.platform_fee_cents) })} · {t("tutor {amount}", { amount: birr(p.tutor_amount_cents) })}{p.provider_reference && ` · ${t("Chapa ref {ref}", { ref: p.provider_reference })}`}{p.discount_code && ` · ${t("code {code}: {amount} off", { code: p.discount_code, amount: birr(p.discount_cents) })}`}</p>
           {p.refund_reason && <p className="font-semibold text-[var(--orange-text)]">{t("Refund: {reason}", { reason: p.refund_reason })}{p.refund_reference && ` · ${t("ref {ref}", { ref: p.refund_reference })}`}</p>}
           {p.failure_reason && <p className="font-semibold text-[var(--error)]">{p.failure_reason}</p>}
-          {manage && p.status === "refund_pending" && <button type="button" onClick={() => { const r = window.prompt(t("Refund reference from Chapa")); if (r && r.trim().length >= 3) void act(() => api.markRefunded(p.id, r.trim()), t("Refund recorded. The payer was emailed.")) }} className="btn-primary mt-1 min-h-0 px-3 py-1.5 text-sm">{t("Record refund")}</button>}
+          {p.disputed && <p className="font-black text-[var(--orange-text)]">{t("The tutor disputes this missed lesson: decide the dispute above first.")}</p>}
+          {manage && p.status === "refund_pending" && !p.disputed && <button type="button" onClick={() => { const r = window.prompt(t("Refund reference from Chapa")); if (r && r.trim().length >= 3) void act(() => api.markRefunded(p.id, r.trim()), t("Refund recorded. The payer was emailed.")) }} className="btn-primary mt-1 min-h-0 px-3 py-1.5 text-sm">{t("Record refund")}</button>}
         </Card>
       ))}
     </div>

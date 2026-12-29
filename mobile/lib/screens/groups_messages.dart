@@ -18,10 +18,13 @@ num priceAfter(num amount, int percent) => amount - (amount * percent / 100).flo
 
 /// A Pay button with "Have a discount code?". [pay] starts the checkout with the code and returns its link.
 class PayWithCode extends StatefulWidget {
-  const PayWithCode({super.key, required this.amount, required this.purpose, required this.pay});
+  const PayWithCode({super.key, required this.amount, required this.purpose, required this.pay, this.onPaid});
+  final VoidCallback? onPaid;
   final num amount;
   final String purpose; // lesson | package
-  final Future<String?> Function(String? code) pay;
+  /// Starts the checkout with a discount code and a gift code (either can be null). Returns the Chapa page, or null when
+  /// nothing is left to pay (a gift paid it all).
+  final Future<String?> Function(String? code, String? gift) pay;
   @override
   State<PayWithCode> createState() => _PayWithCodeState();
 }
@@ -31,6 +34,18 @@ class _PayWithCodeState extends State<PayWithCode> {
   bool _busy = false;
   final _text = TextEditingController();
   Map<String, dynamic>? _code;
+  Map<String, dynamic>? _gift; // the claimed gift with the most money left
+  bool _useGift = true;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<Session>().api.get('/gifts').then((g) {
+      final mine = ((g as Map)['mine'] as List).cast<Map<String, dynamic>>().where((x) => x['code'] != null && ((x['balance_cents'] as num?) ?? 0) > 0).toList()
+        ..sort((a, b) => (b['balance_cents'] as num).compareTo(a['balance_cents'] as num));
+      if (mine.isNotEmpty && mounted) setState(() => _gift = mine.first);
+    }).catchError((_) {});
+  }
 
   Future<void> _apply() async {
     if (_text.text.trim().isEmpty) return;
@@ -47,9 +62,15 @@ class _PayWithCodeState extends State<PayWithCode> {
   Future<void> _go() async {
     setState(() => _busy = true);
     try {
-      final url = await widget.pay(_code?['code'] as String?);
-      if (url != null) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      if (mounted) toast(context, 'After paying, come back and pull down to refresh.');
+      final gift = _useGift ? (_gift?['code'] as String?) : null;
+      final url = await widget.pay(_code?['code'] as String?, gift);
+      if (url != null) {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        if (mounted) toast(context, 'After paying, come back and pull down to refresh.');
+      } else if (mounted) {
+        toast(context, 'Paid with your gift.');
+        widget.onPaid?.call();
+      }
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
     }
@@ -58,9 +79,15 @@ class _PayWithCodeState extends State<PayWithCode> {
 
   @override
   Widget build(BuildContext context) {
-    final price = _code == null ? widget.amount : priceAfter(widget.amount, _code!['percent'] as int);
+    final afterCode = _code == null ? widget.amount : priceAfter(widget.amount, _code!['percent'] as int);
+    final fromGift = _gift != null && _useGift ? ((_gift!['balance_cents'] as num) / 100).clamp(0, afterCode) : 0;
+    final price = afterCode - fromGift;
     return Padding(padding: const EdgeInsets.only(top: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      FilledButton.icon(key: const Key('pay'), icon: const Icon(Icons.payment), onPressed: _busy ? null : _go, label: Text(tr('Pay {amount}', {'amount': birr(price)}))),
+      FilledButton.icon(key: const Key('pay'), icon: const Icon(Icons.payment), onPressed: _busy ? null : _go,
+          label: Text(price > 0 ? tr('Pay {amount}', {'amount': birr(price)}) : tr('Pay with my gift'))),
+      if (_gift != null)
+        CheckboxListTile(key: const Key('use-gift'), contentPadding: EdgeInsets.zero, dense: true, value: _useGift, onChanged: (v) => setState(() => _useGift = v ?? false),
+            title: Text(tr('Use my gift ({amount} left)', {'amount': birr((_gift!['balance_cents'] as num) / 100)}))),
       if (_code != null)
         Row(children: [
           const Icon(Icons.sell_outlined, size: 16, color: Brand.green),
@@ -93,6 +120,19 @@ class GroupTile extends StatefulWidget {
 class _GroupTileState extends State<GroupTile> {
   bool _busy = false;
   late String? _mine = widget.g['my_booking_id'] as String?;
+  late int? _place = widget.g['my_waitlist_place'] as int?;
+
+  Future<void> _wait(bool join) async {
+    final api = context.read<Session>().api;
+    setState(() => _busy = true);
+    try {
+      final c = join ? await api.post('/groups/${widget.g['id']}/waitlist') : await api.delete('/groups/${widget.g['id']}/waitlist');
+      if (mounted) setState(() => _place = (c as Map)['my_waitlist_place'] as int?);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
 
   Future<void> _join() async {
     setState(() => _busy = true);
@@ -129,6 +169,13 @@ class _GroupTileState extends State<GroupTile> {
       else if (s.can('bookings:create') && left > 0)
         Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton(key: Key('join-${g['id']}'), onPressed: _busy ? null : _join,
             child: Text(price == 0 ? tr('Join for free') : tr('Join for {amount}', {'amount': birr(price)})))),
+      if (_mine == null && s.can('bookings:create') && left <= 0 && g['status'] == 'open')
+        Padding(padding: const EdgeInsets.only(top: 8), child: _place != null
+            ? Row(children: [
+                Expanded(child: Text(tr('You are number {n} on the waiting list.', {'n': _place}), style: const TextStyle(fontWeight: FontWeight.w800))),
+                TextButton(onPressed: _busy ? null : () => _wait(false), child: Text(tr('Leave the list'))),
+              ])
+            : OutlinedButton(key: Key('wait-${g['id']}'), onPressed: _busy ? null : () => _wait(true), child: Text(tr('Join the waiting list')))),
     ]));
   }
 }

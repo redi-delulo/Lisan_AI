@@ -528,6 +528,10 @@ def refund_unused(package_id: str, request: Request, ctx: AuthContext = Depends(
     per_lesson = pay.amount_cents // pk.size
     pk.refunded_lessons, pk.status = left, "refund_pending"
     pay.status, pay.refund_cents = "refund_pending", per_lesson * left
+    # A gift card's part of the unused lessons goes back onto the card at once.
+    pay.gift_returned_cents = (pay.gift_cents // pk.size) * left
+    if pay.refund_cents == 0:
+        pay.status, pay.refunded_at, pk.status = "refunded", utcnow(), "refunded"
     pay.refund_reason = tx("{n} unused lessons of a package.", n=left)
     audit.record(db, "package.refund_requested", actor_user_id=ctx.user.id, target_type="lesson_package", target_id=pk.id, request=request,
                  details={"lessons": left, "refund_cents": pay.refund_cents})
@@ -542,13 +546,25 @@ def package_checkout(package_id: str, request: Request, body: CheckoutIn | None 
     pk = _payer_package(db, package_id, ctx.user)
     if pk.status != "awaiting_payment":
         raise HTTPException(status.HTTP_409_CONFLICT, "This package doesn't need a payment now.")
-    prov = _require(provider)
     if not ctx.user.email:
         raise HTTPException(status.HTTP_409_CONFLICT, "An email address is needed to pay.")
     if not limiter.hit(f"checkout:{ctx.user.id}", 10, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many payment attempts. Please wait a little.")
-    money = priced(db, ctx.user, body.code if body else None, "package", pk.price_amount * 100)
+    money = priced(db, ctx.user, body.code if body else None, "package", pk.price_amount * 100, gift_code=body.gift_code if body else None)
     amount = money["amount_cents"]
+    if amount == 0 and money["gift_cents"] > 0:
+        from app.api.payments import paid_by_gift
+
+        p = Payment(purpose="package", package_id=pk.id, payer_user_id=ctx.user.id, provider="gift", tx_ref=f"gift-{secrets.token_hex(12)}",
+                    currency=pk.currency, **money)
+        db.add(p)
+        db.flush()
+        paid_by_gift(db, p)
+        audit.record(db, "payment.paid_by_gift", actor_user_id=ctx.user.id, target_type="payment", target_id=p.id, request=request,
+                     details={"gift_cents": p.gift_cents, "package_id": pk.id})
+        db.commit()
+        return _out(p)
+    prov = _require(provider)
     names = (ctx.user.profile.full_name or "Lisan User").split()
     p = Payment(purpose="package", package_id=pk.id, payer_user_id=ctx.user.id, provider=prov.name, tx_ref=f"lisan-{secrets.token_hex(12)}",
                 currency=pk.currency, **money)

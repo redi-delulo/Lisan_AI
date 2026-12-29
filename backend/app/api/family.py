@@ -366,7 +366,7 @@ def weekly(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -
     from app.models.marketplace import Booking
     from app.reports.achievements import achievements
     from app.reports.learner import learner_report
-    from app.reports.tutor_lessons import week_lessons
+    from app.reports.tutor_lessons import week_homework, week_lessons
 
     children = []
     links = db.scalars(select(ParentChildLink).where(ParentChildLink.parent_user_id == ctx.user.id, ParentChildLink.status == "active"))
@@ -400,6 +400,7 @@ def weekly(ctx: AuthContext = Depends(_parent), db: Session = Depends(get_db)) -
             "strongest": now.strongest, "needs_practice": now.needs_practice,
             "homework": homework, "waiting": {"class_requests": len(waiting_classes), "lesson_approvals": len(waiting_lessons)},
             "tutor_lessons": week_lessons(db, child.id, now.period_start, now.period_end),
+            "tutor_homework": week_homework(db, child.id, now.period_start, now.period_end),
         })
     db.commit()  # badges seen for the first time are recorded
     return {"children": children}

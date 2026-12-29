@@ -234,7 +234,7 @@ def tutor_did_not_come(booking_id: str, body: NoShowIn, request: Request, ctx: A
     if side != "student" or not can_report_no_show(db, b):
         raise HTTPException(status.HTTP_409_CONFLICT, tx("You can say the tutor didn't come from {n} minutes after the start, if they never joined the video room.",
                                                          n=NO_SHOW_AFTER_MIN))
-    b.status, b.cancelled_by = "cancelled", "tutor"
+    b.status, b.cancelled_by, b.no_show_at = "cancelled", "tutor", utcnow()
     b.status_reason = (tx("The tutor didn't come to the lesson.") + (" " + body.note.strip() if body.note.strip() else "")).strip()
     refunded = start_refund(db, b, "The tutor didn't come to the lesson.")
     if b.payment_status == "awaiting_payment":

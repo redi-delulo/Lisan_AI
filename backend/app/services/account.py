@@ -27,10 +27,10 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageReco
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
-from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
+from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, GroupWaitlist, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
-from app.models.payments import Payment, Payout, PayoutAccount
+from app.models.payments import GiftCard, Payment, Payout, PayoutAccount
 from app.models.rbac import Role, UserRole
 from app.models.school import StoredFile
 from app.services import photos
@@ -107,6 +107,11 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "invite_code": db.scalar(select(ReferralCode.code).where(ReferralCode.user_id == user.id)),
         "friends_invited": len(db.scalars(select(Referral.id).where(Referral.referrer_user_id == user.id)).all()),
         "invited_by_a_friend": db.scalar(select(Referral.id).where(Referral.referred_user_id == user.id)) is not None,
+        "gifts_bought": [{"amount_cents": g.amount_cents, "recipient_name": g.recipient_name, "status": g.status, "created_at": _iso(g.created_at)}
+                         for g in db.scalars(select(GiftCard).where(GiftCard.buyer_user_id == user.id))],
+        "gifts_received": [{"amount_cents": g.amount_cents, "claimed_at": _iso(g.claimed_at) if g.claimed_at else None, "expires_at": _iso(g.expires_at) if g.expires_at else None}
+                           for g in db.scalars(select(GiftCard).where(GiftCard.owner_user_id == user.id))],
+        "group_waiting_lists": len(db.scalars(select(GroupWaitlist.id).where(GroupWaitlist.user_id == user.id, GroupWaitlist.status == "waiting")).all()),
         "study_plan": next(({"exam_name": p.exam_name, "exam_date": p.exam_date.isoformat(), "minutes_per_day": p.minutes_per_day, "days": p.days}
                             for p in db.scalars(select(StudyPlan).where(StudyPlan.user_id == user.id))), None),
         "homework_handed_in": [{"homework": h.title, "text": hs.text, "submitted_at": _iso(hs.submitted_at), "score": hs.score, "feedback": hs.feedback}
@@ -158,6 +163,10 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(CalendarFeed).where(CalendarFeed.user_id == user.id))
     db.execute(delete(ReferralCode).where(ReferralCode.user_id == user.id))
     db.execute(delete(StudyPlan).where(StudyPlan.user_id == user.id))
+    db.execute(delete(GroupWaitlist).where(GroupWaitlist.user_id == user.id))
+    # Gifts they bought keep their amounts for the books, without the receiver's email or the message.
+    for g in db.scalars(select(GiftCard).where(GiftCard.buyer_user_id == user.id)):
+        g.recipient_email, g.message = None, ""
     for hs in db.scalars(select(LessonHomeworkSubmission).where(LessonHomeworkSubmission.student_user_id == user.id)).all():
         f = db.get(StoredFile, hs.file_id) if hs.file_id else None
         db.delete(hs)

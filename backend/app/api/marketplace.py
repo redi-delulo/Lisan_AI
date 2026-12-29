@@ -486,10 +486,11 @@ class BookingOut(BaseModel):
     moves_left: int
     move: dict | None              # an open request to move the lesson: {id, start_at, end_at, note, by_me, proposed_by}
     can_report_no_show: bool       # the student or parent can say the tutor didn't come
+    dispute: dict | None           # a missed-lesson dispute: {status: can_dispute|open|refunded|tutor_paid, ...}
 
 
 def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "guardian"]) -> BookingOut:
-    from app.api import lesson_files, lesson_moves
+    from app.api import disputes, lesson_files, lesson_moves
 
     t = db.get(TutorProfile, b.tutor_profile_id)
     tu = db.get(User, t.user_id) if t else None
@@ -538,6 +539,7 @@ def _booking_out(db: Session, b: Booking, role: Literal["student", "tutor", "gua
         can_move=lesson_moves.can_move(b) and lesson_moves.pending(db, b) is None, moves_left=max(0, lesson_moves.MAX_MOVES - b.reschedule_count),
         move=lesson_moves.move_info(db, b, role) if b.status == "accepted" else None,
         can_report_no_show=role != "tutor" and lesson_moves.can_report_no_show(db, b),
+        dispute=disputes.dispute_info(db, b, role) if b.no_show_at else None,
     )
 
 
@@ -1022,6 +1024,10 @@ def cancel_booking(booking_id: str, body: ReasonIn, ctx: AuthContext = Depends(c
     if was_with_tutor:
         t = db.get(TutorProfile, b.tutor_profile_id)
         notify(db, db.get(User, t.user_id) if t else None, "lesson.cancelled_by_student", subject=b.subject, when=iso(b.start_at))
+    if b.group_id:
+        from app.api.groups import seat_freed
+
+        seat_freed(db, b.group_id)
     return _booking_out(db, b, "student")
 
 
@@ -1116,6 +1122,10 @@ def _guardian_group_seat(db: Session, parent: User, b: Booking, approve: bool, r
     g = db.get(GroupLesson, b.group_id)
     if approve and g is not None:
         joined_seat(db, g, b)
+    elif not approve:
+        from app.api.groups import seat_freed
+
+        seat_freed(db, b.group_id)
     return _booking_out(db, b, "guardian")
 
 

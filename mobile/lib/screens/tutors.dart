@@ -383,13 +383,15 @@ class BookingCard extends StatelessWidget {
       if ((b['status_reason'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(b['status_reason'] as String, size: 12)),
       if (b['can_pay'] == true)
         PayWithCode(amount: b['price_amount'] as num, purpose: 'lesson',
-            pay: (code) async => (await api.post('/payments/bookings/${b['id']}/checkout', {'code': ?code}))['checkout_url'] as String?),
+            onPaid: onChanged,
+            pay: (code, gift) async => (await api.post('/payments/bookings/${b['id']}/checkout', {'code': ?code, 'gift_code': ?gift}))['checkout_url'] as String?),
       VideoJoinButton(b: b),
       LessonFilesList(files: (b['files'] as List?) ?? const [], uploadPath: b['role'] == 'tutor' && b['group_id'] == null && ['accepted', 'completed'].contains(b['status'])
           && ['paid', 'not_required'].contains(b['payment_status']) ? '/bookings/${b['id']}/files' : null),
       LessonReportView(report: b['report'] as Map<String, dynamic>?),
       LessonHomeworkList(key: ValueKey('hw-${b['id']}'), b: b),
       LessonTimeTools(b: b, onChanged: onChanged),
+      DisputeTools(b: b, onChanged: onChanged),
       LessonRating(b: b, onChanged: onChanged),
       if (b['role'] == 'student' && b['status'] == 'completed')
         Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(

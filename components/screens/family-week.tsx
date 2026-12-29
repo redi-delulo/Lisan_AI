@@ -107,6 +107,21 @@ function ChildWeek({ k, onOpen }: { k: FamilyWeekChild; onOpen: () => void }) {
           </ul>
         </div>
       )}
+      {(k.tutor_homework ?? []).length > 0 && (
+        <div data-testid="week-tutor-homework">
+          <h4 className="text-sm font-black text-[var(--navy)]">{t("Homework from tutors")}</h4>
+          <ul className="mt-1 divide-y divide-[var(--border)]">
+            {(k.tutor_homework ?? []).map((h) => (
+              <li key={h.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span className="font-bold text-[var(--navy)]" dir="auto">{h.title} <span className="text-xs text-[var(--text-secondary)]">· {h.subject} · {due(h.due_at)}</span></span>
+                <span className={cn("text-xs font-black", h.marked ? "text-[var(--green-dark)]" : h.handed_in ? "text-[var(--navy)]" : h.overdue ? "text-[var(--error)]" : "text-[var(--text-secondary)]")}>
+                  {h.marked ? (h.score !== null ? t("Marked: {n} out of 100", { n: h.score }) : t("Marked")) : h.handed_in ? (h.late ? t("Handed in late") : t("Handed in")) : h.overdue ? t("Not handed in, and the due date has passed.") : t("Not handed in yet.")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {k.waiting.lesson_approvals > 0 && (
         <p className="text-sm font-black text-[#c2410c]">{t("{n} tutor lesson(s) waiting for your approval", { n: k.waiting.lesson_approvals })}</p>
       )}

@@ -170,7 +170,7 @@ class PackagesList extends StatelessWidget {
           Wrap(spacing: 6, children: [
             if (p['can_pay'] == true)
               PayWithCode(amount: p['price_amount'] as num, purpose: 'package',
-                  pay: (code) async => (await api.post('/payments/packages/${p['id']}/checkout', {'code': ?code}))['checkout_url'] as String?),
+                  pay: (code, gift) async => (await api.post('/payments/packages/${p['id']}/checkout', {'code': ?code, 'gift_code': ?gift}))['checkout_url'] as String?),
             if (p['can_pay'] == true) TextButton(onPressed: () => act(() => api.delete('/packages/${p['id']}'), 'Package cancelled.'), child: Text(tr('Cancel'))),
             if (p['can_refund'] == true)
               TextButton(onPressed: () async {

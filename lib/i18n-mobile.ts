@@ -199,6 +199,7 @@ export const amM: Record<string, string> = {
   "Photo added": "ፎቶ ታክሏል",
   "Download a yearly statement (CSV) on the website, under Earnings.": "የዓመት መግለጫ (CSV) በድረ-ገጹ ላይ በ«ገቢ» ስር ያውርዱ።",
   "Handed in.": "ተሰጥቷል።",
+  "Paid with your gift.": "በስጦታዎ ተከፍሏል።",
 }
 
 export const arM: Record<string, string> = {
@@ -396,4 +397,5 @@ export const arM: Record<string, string> = {
   "Photo added": "تمت إضافة الصورة",
   "Download a yearly statement (CSV) on the website, under Earnings.": "نزّل كشفًا سنويًا (CSV) من الموقع، ضمن الأرباح.",
   "Handed in.": "تم التسليم.",
+  "Paid with your gift.": "تم الدفع بهديتك.",
 }

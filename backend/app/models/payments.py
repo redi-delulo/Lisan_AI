@@ -17,7 +17,7 @@ class Payment(IdMixin, TimestampMixin, Base):
     __tablename__ = "payments"
     __table_args__ = (Index("ix_payments_paid_at", "paid_at"),)
 
-    purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership | package
+    purpose: Mapped[str] = mapped_column(String(16), default="lesson", server_default="lesson", nullable=False)  # lesson | membership | package | gift
     package_id: Mapped[str | None] = mapped_column(ForeignKey("lesson_packages.id", ondelete="RESTRICT"), index=True)
     booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True)
     subscription_id: Mapped[str | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="RESTRICT"), index=True)
@@ -44,6 +44,31 @@ class Payment(IdMixin, TimestampMixin, Base):
     # For lessons Lisan pays the discount from its share: tutor_amount_cents is still worked out from the full price.
     discount_code_id: Mapped[str | None] = mapped_column(ForeignKey("discount_codes.id", ondelete="RESTRICT"), index=True)
     discount_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # A gift card: for purpose "gift" the card being bought; for lessons and packages, the card that paid gift_cents of the price
+    # (amount_cents is then only what was paid with Chapa). gift_returned_cents went back onto the card after a refund.
+    gift_card_id: Mapped[str | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="RESTRICT"), index=True)
+    gift_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    gift_returned_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+
+
+class GiftCard(IdMixin, TimestampMixin, Base):
+    """A gift of lesson money (Birr) bought for someone else. The receiver claims the code; it then pays for their lessons
+    or packages (or their child's) until it is used up or a year has passed. The balance is worked out from payments."""
+
+    __tablename__ = "gift_cards"
+
+    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
+    buyer_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # who claimed it
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), default="ETB", nullable=False)
+    recipient_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    recipient_email: Mapped[str | None] = mapped_column(String(320))
+    message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="awaiting_payment", nullable=False)  # awaiting_payment | active | cancelled
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DiscountCode(IdMixin, TimestampMixin, Base):

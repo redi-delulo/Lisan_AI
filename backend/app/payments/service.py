@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from app.models.base import utcnow
 from app.membership.service import activate
 from app.models.marketplace import OPEN_BOOKING_STATUSES, Booking, LessonPackage
 from app.models.membership import Subscription
-from app.models.payments import Payment, Payout
+from app.models.payments import GiftCard, Payment, Payout
 from app.payments.providers import PaymentProvider, Verification
 
 
@@ -41,6 +42,14 @@ def apply_verification(db: Session, p: Payment, v: Verification) -> bool:
                 return False
             p.status = "paid"
             activate(db, sub)
+            return True
+        if p.purpose == "gift":
+            card = db.get(GiftCard, p.gift_card_id) if p.gift_card_id else None
+            p.paid_at, p.provider_reference = utcnow(), v.reference
+            if card is None or card.status != "awaiting_payment":
+                p.status, p.refund_reason = "refund_pending", "Duplicate or unknown gift payment."
+                return False
+            p.status, card.status, card.paid_at, card.expires_at = "paid", "active", utcnow(), utcnow() + timedelta(days=365)
             return True
         if p.purpose == "package":
             pk = db.get(LessonPackage, p.package_id) if p.package_id else None
@@ -87,6 +96,10 @@ def start_refund(db: Session, booking: Booking, reason: str) -> bool:
         return False
     p.status, p.refund_reason = "refund_pending", reason
     booking.payment_status = "refund_pending"
+    # The gift card part goes back onto the card at once; a lesson paid only by a gift has nothing for finance to send.
+    p.gift_returned_cents = p.gift_cents
+    if p.amount_cents == 0 and p.gift_cents > 0:
+        p.status, p.refunded_at, booking.payment_status = "refunded", utcnow(), "refunded"
     return True
 
 

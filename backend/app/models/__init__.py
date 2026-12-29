@@ -8,9 +8,9 @@ from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
 from app.models.marketplace import (
-    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, LessonHomework, LessonHomeworkSubmission, RescheduleRequest, StudyPlan, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
+    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, LessonHomework, LessonHomeworkSubmission, LessonDispute, GroupWaitlist, RescheduleRequest, StudyPlan, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
 )
-from app.models.payments import DiscountCode, Payment, Payout, PayoutAccount
+from app.models.payments import DiscountCode, GiftCard, Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
 from app.models.moderation import Report
 from app.models.achievement import OfflineStudyDay, UserBadge
@@ -28,6 +28,8 @@ __all__ = [
     "Referral",
     "ReferralCode",
     "LessonHomework",
+    "LessonDispute",
+    "GroupWaitlist",
     "LessonHomeworkSubmission",
     "RescheduleRequest",
     "StudyPlan",
@@ -36,6 +38,7 @@ __all__ = [
     "TutorMessage",
     "CalendarFeed",
     "DiscountCode",
+    "GiftCard",
     "UserBadge",
     "OfflineStudyDay",
     "Notice",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc50 — Missed-lesson disputes, group waiting lists, homework reminders, gift lessons (2026-12-29)
+
+- **Missed-lesson disputes:** when a student says the tutor didn't come, the tutor can dispute it within 72 hours ("I did come: dispute"). The refund waits; finance staff see both notes and the video-room records under Finance → Refunds and decide: refund the student, or pay the tutor (the lesson counts as taught). Both sides are told the reason. Website and app (tutors dispute in both; staff decide on the website).
+- **Waiting lists for group lessons:** when a group is full, students join a waiting list and see their place. When a seat frees up, the first in line gets it automatically and is told (they pay before the lesson, or a parent approves first). Website and app.
+- **Homework reminders:** a reminder the day before homework is due if it isn't handed in yet (to a child's parent for children), and homework in the parent's week page, app and weekly email.
+- **Gift lessons:** buy a lesson gift (50–10,000 Birr) for someone on Profile → Gifts; they claim the code and it pays for lessons and packages for a year, fully or partly (Chapa takes the rest). Refunds put the gift money back. Website and app.
+- Migration 0038. Help Center: 3 new questions in 3 languages. Privacy policy and terms updated.
+- Tests: backend 8 new; app 60/60; browser test `gifts_waitlist.py`.
+
 ## 1.0.0-rc49 — Homework from tutors, moving lessons, earnings by month, study plans (2026-12-29)
 
 - **Homework from tutors:** tutors set homework on a lesson or a group (title, what to do, due date). Students hand in text and a file or a photo, and can change it until it's marked; tutors mark it with a score and a comment. Parents see homework and marks in Family. "Homework to hand in" sits at the top of Lessons. Website and app.

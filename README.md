@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. Students practise English, Arabic, Amharic and Siltigna with an AI tutor. They can also study school subjects, prepare for exams and book verified human tutors for video lessons. The website and the mobile app are both available in English, Amharic (አማርኛ) and Arabic (العربية).
 
-> **Status: release candidate 1.0.0-rc49. Everything is built and tested, but it has not been launched yet.**
+> **Status: release candidate 1.0.0-rc50. Everything is built and tested, but it has not been launched yet.**
 > Before going live it still needs a hosting choice, AI and payment keys, a review of the translations by native speakers and a lawyer's review of the legal pages. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
 > Features that need a missing key say **"unavailable"** instead of showing invented data. Every release is listed in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -29,9 +29,9 @@ Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. S
 | Feature | Notes |
 | --- | --- |
 | Verified tutors | Tutors apply and have their documents checked. They set weekly hours, time off and extra free times. They can add an intro video and reply to ratings |
-| Booking | One-off and weekly lessons, lesson packages, group lessons, saved tutors, search filters and "Book again". A guardian approves lessons for children |
+| Booking | One-off and weekly lessons, lesson packages, group lessons with waiting lists, gift lessons, saved tutors, search filters and "Book again". A guardian approves lessons for children |
 | Video lessons | Video calls with a whiteboard and screen sharing (from the website, Android and iPhone), run on a self-hosted LiveKit server ([details](docs/VIDEO_LESSONS.md)) |
-| Around the lesson | Messages with tutors (with reporting), homework that is handed in and marked, lesson files and worksheets, lesson reports, ratings, reminders and calendar export. Lessons can be moved if both sides agree, and a full refund if the tutor doesn't come |
+| Around the lesson | Messages with tutors (with reporting), homework that is handed in and marked, lesson files and worksheets, lesson reports, ratings, reminders and calendar export. Lessons can be moved if both sides agree, and a full refund if the tutor doesn't come (tutors can dispute it, and finance staff decide) |
 | Money | The tutor gets 75 % and Lisan 25 %. Refunds, tutor payouts, earnings by month with a yearly statement, a finance dashboard, discount codes and invite-a-friend rewards ([details](docs/TEACHER_MARKETPLACE.md)) |
 
 ### Families, safety and administration
@@ -56,7 +56,7 @@ backend/                  FastAPI + SQLAlchemy 2 + Alembic API
   app/rbac/               Roles, permissions and checks
   app/ai/                 AI provider adapters and tutor logic
   app/i18n/               Server message translations
-  alembic/                Database migrations (0001–0037)
+  alembic/                Database migrations (0001–0038)
   tests/                  pytest suite
 mobile/                   Flutter app for iOS and Android
 docs/                     Architecture, security, API and process documents

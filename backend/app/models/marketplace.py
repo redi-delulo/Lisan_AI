@@ -213,6 +213,8 @@ class LessonHomework(IdMixin, Base):
     instructions: Mapped[str] = mapped_column(Text, default="", nullable=False)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    # When the "due tomorrow" reminder went out to students who hadn't handed it in.
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LessonHomeworkSubmission(IdMixin, Base):
@@ -261,6 +263,35 @@ class StudyPlan(IdMixin, Base):
     days: Mapped[str] = mapped_column(String(7), nullable=False)  # weekdays to study, Monday = "0" … Sunday = "6"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class LessonDispute(IdMixin, Base):
+    """A tutor says they did come to a lesson the student marked as missed. The refund waits until staff decide."""
+
+    __tablename__ = "lesson_disputes"
+
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
+    tutor_note: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)  # open | refunded | tutor_paid
+    decision_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GroupWaitlist(IdMixin, Base):
+    """Someone waiting for a seat in a full group lesson. When a seat frees up, the first in line gets it."""
+
+    __tablename__ = "group_waitlist"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_group_waitlist_pair"),)
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_lessons.id", ondelete="CASCADE"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), default="waiting", nullable=False)  # waiting | seated | left | skipped
+    booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)  # why a turn was skipped
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TutorDocument(IdMixin, Base):
@@ -321,6 +352,8 @@ class Booking(IdMixin, TimestampMixin, Base):
     group_id: Mapped[str | None] = mapped_column(ForeignKey("group_lessons.id", ondelete="SET NULL"), index=True)
     # How many times the lesson was moved to another time (at most 2).
     reschedule_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # When the student (or parent) said the tutor didn't come (see app/api/lesson_moves.py).
+    no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LessonReport(IdMixin, Base):

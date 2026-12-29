@@ -1,8 +1,8 @@
 "use client"
 
 /** "Have a discount code?" next to a Pay button. The server checks the code again at checkout. */
-import { FormEvent, useState } from "react"
-import { CreditCard, Loader2, Tag, X } from "lucide-react"
+import { FormEvent, useEffect, useState } from "react"
+import { CreditCard, Gift, Loader2, Tag, X } from "lucide-react"
 
 import { useT } from "@/components/i18n-provider"
 import { ApiError, api, PaymentInfo } from "@/lib/api"
@@ -72,18 +72,30 @@ export function DiscountField({ purpose, onChange }: { purpose: Purpose; onChang
 }
 
 /** A Pay button with a discount code field. `pay` starts the checkout with the code; the page then goes to Chapa. `note` is already translated. */
-export function PayWithCode({ amount, currency, purpose, pay, note }: { amount: number; currency: string; purpose: Purpose; pay: (code?: string) => Promise<PaymentInfo>; note?: string }) {
+export function PayWithCode({ amount, currency, purpose, pay, note }: { amount: number; currency: string; purpose: Purpose; pay: (code?: string, gift?: string) => Promise<PaymentInfo>; note?: string }) {
   const t = useT()
   const [code, setCode] = useState<{ code: string; percent: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const price = code ? priceAfter(amount, code.percent) : amount
+  const [gift, setGift] = useState<{ code: string; balance: number } | null>(null)
+  const [useGift, setUseGift] = useState(false)
+  useEffect(() => {
+    if (purpose === "membership") return
+    api.gifts().then((g) => {
+      const best = g.mine.filter((x) => x.code && (x.balance_cents ?? 0) > 0).sort((a, b) => (b.balance_cents ?? 0) - (a.balance_cents ?? 0))[0]
+      if (best?.code) { setGift({ code: best.code, balance: best.balance_cents ?? 0 }); setUseGift(true) }
+    }).catch(() => undefined)
+  }, [purpose])
+  const afterCode = code ? priceAfter(amount, code.percent) : amount
+  const fromGift = useGift && gift ? Math.min(gift.balance / 100, afterCode) : 0
+  const price = Math.round((afterCode - fromGift) * 100) / 100
   async function go() {
     setBusy(true)
     setError(null)
     try {
-      const p = await pay(code?.code)
+      const p = await pay(code?.code, useGift && gift ? gift.code : undefined)
       if (p.checkout_url) window.location.assign(p.checkout_url)
+      else if (p.status === "paid") window.location.assign(`/bookings?payment=${encodeURIComponent(p.id)}`)
       else setBusy(false)
     } catch (e) {
       setError(errorText(e))
@@ -94,11 +106,17 @@ export function PayWithCode({ amount, currency, purpose, pay, note }: { amount: 
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={() => void go()} className="btn-primary inline-flex min-h-0 items-center gap-2 px-4 py-2 text-sm">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {t("Pay {amount}", { amount: moneyText(price, currency) })}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {price > 0 ? t("Pay {amount}", { amount: moneyText(price, currency) }) : t("Pay with my gift")}
         </button>
-        {code && <span className="text-sm font-semibold text-[var(--text-secondary)] line-through">{moneyText(amount, currency)}</span>}
+        {(code || fromGift > 0) && <span className="text-sm font-semibold text-[var(--text-secondary)] line-through">{moneyText(amount, currency)}</span>}
         <DiscountField purpose={purpose} onChange={setCode} />
       </div>
+      {gift && (
+        <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]" data-testid="use-gift">
+          <input type="checkbox" checked={useGift} onChange={(e) => setUseGift(e.target.checked)} />
+          <Gift className="h-4 w-4 text-[var(--orange)]" /> {t("Use my gift ({amount} left)", { amount: moneyText(gift.balance / 100, currency) })}
+        </label>
+      )}
       {note && <p className="text-xs font-semibold text-[var(--text-secondary)]">{note}</p>}
       {error && <p className="text-sm font-bold text-[var(--error)]" role="alert">{t(error)}</p>}
     </div>

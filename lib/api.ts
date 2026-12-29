@@ -249,6 +249,7 @@ export interface FamilyWeekChild {
   homework: { class_name: string; title: string; due_at: string | null; status: string; best_percent: number | null; late: boolean }[]
   waiting: { class_requests: number; lesson_approvals: number }
   tutor_lessons: WeekTutorLesson[]
+  tutor_homework?: WeekHomework[]
 }
 export interface GuardianClassRequest { membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; asked_at: string }
 
@@ -335,6 +336,11 @@ export type TutorDetail = TutorCard & { recent_reviews: TutorReview[] }
 export type TutorSort = "recommended" | "rating" | "price_low" | "price_high"
 export type MyReview = TutorReview & { subject: string; lesson_at: string; hidden: boolean; can_reply: boolean }
 export type AdminReview = TutorReview & { tutor_id: string; tutor_name: string; hidden: boolean; reports: number }
+export type LessonDisputeInfo = { status: "can_dispute" | "open" | "refunded" | "tutor_paid"; until?: string; created_at?: string; decision_note?: string }
+export type Dispute = { id: string; booking_id: string; status: "open" | "refunded" | "tutor_paid"; subject: string; start_at: string; end_at: string; tutor_name: string; student_name: string; student_note: string; tutor_note: string; reported_at: string | null; created_at: string; decision_note: string; decided_at: string | null; payment_status: string; amount_cents: number; joins: { role: string; joined_at: string; server: string }[] }
+export type Gift = { id: string; code: string | null; amount_cents: number; balance_cents: number | null; recipient_name: string; message: string; status: "awaiting_payment" | "active" | "cancelled" | "expired"; claimed: boolean; expires_at: string | null; created_at: string }
+export type MyGifts = { bought: Gift[]; mine: Gift[]; balance_cents: number }
+export type WeekHomework = { id: string; title: string; subject: string; tutor_name: string; due_at: string; handed_in: boolean; late: boolean; score: number | null; marked: boolean; overdue: boolean }
 export type LessonMove = { id: string; start_at: string; end_at: string; note: string; by_me: boolean; proposed_by: "student" | "tutor" }
 export type TutorHomeworkSubmission = { id: string; student_name: string; text: string; file_name: string | null; submitted_at: string; late: boolean; score: number | null; feedback: string; marked_at: string | null }
 export type TutorHomework = { id: string; title: string; instructions: string; due_at: string; created_at: string; subject: string; tutor_name: string; lesson_start: string | null; booking_id: string | null; for_group: boolean; overdue: boolean; can_submit: boolean; mine: TutorHomeworkSubmission | null; submissions: TutorHomeworkSubmission[]; seats: number }
@@ -349,7 +355,7 @@ export type StudyPlanView = {
   today?: string; tasks?: PlanTask[]; pending?: number; study_day?: boolean; week?: PlanDay[]; days_left?: number; no_material?: boolean; practised_chapters?: number; chapters?: number
 }
 export type ChildPlan = { exam_name: string; exam_date: string; days_left: number; planned: number; done: number }
-export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number; files: LessonFileInfo[]; free_cancel_until: string | null; can_move: boolean; moves_left: number; move: LessonMove | null; can_report_no_show: boolean }
+export type Booking = { id: string; role: "student" | "tutor" | "guardian"; status: "pending_guardian" | "requested" | "accepted" | "declined" | "cancelled" | "completed" | "expired"; status_reason: string; start_at: string; end_at: string; duration_minutes: number; subject: string; note: string; price_amount: number; currency: string; payment_status: "not_required" | "awaiting_payment" | "paid" | "refund_pending" | "refunded" | "not_refunded" | "returned"; can_pay: boolean; meeting_url: string | null; tutor_id: string; tutor_name: string; student_name: string; student_is_minor: boolean; needs_guardian: boolean; can_review: boolean; my_review: { rating: number; comment: string } | null; calls_available: boolean; call_opens_at: string; call_closes_at: string; joined: { tutor: boolean; student: boolean }; report: LessonReport | null; can_report: boolean; series_id: string | null; series_index: number; series_size: number; series_waiting: number; package_id: string | null; on_time_off: boolean; group_id: string | null; group_title: string | null; group_seats: number; group_taken: number; files: LessonFileInfo[]; free_cancel_until: string | null; can_move: boolean; moves_left: number; move: LessonMove | null; can_report_no_show: boolean; dispute: LessonDisputeInfo | null }
 export type HowItWent = "needs_practice" | "doing_well" | "excellent"
 export type LessonReport = { covered: string; homework: string; how_it_went: HowItWent | null; updated_at: string }
 export type CallInfo = { url: string; token: string; room: string; expires_at: string; role: "student" | "tutor" | "guardian"; server: "primary" | "backup"; has_backup: boolean; subject: string; tutor_name: string; student_name: string }
@@ -357,14 +363,14 @@ export type AdminTutor = MyTutor & { user_id: string; name: string; email: strin
 
 // --- Payments (Phase 8) ---
 export type PaymentsConfig = { enabled: boolean; provider: string | null; platform_fee_percent: number; full_refund_hours: number; min_payout_birr: number }
-export type PaymentInfo = { id: string; purpose: "lesson" | "membership" | "package"; booking_id: string | null; subscription_id: string | null; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; discount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
+export type PaymentInfo = { id: string; purpose: "lesson" | "membership" | "package" | "gift"; gift_cents?: number; booking_id: string | null; subscription_id: string | null; status: "initiated" | "paid" | "failed" | "refund_pending" | "refunded"; amount_cents: number; discount_cents: number; currency: string; checkout_url: string | null; failure_reason: string; created_at: string }
 export type Payout = { id: string; amount_cents: number; currency: string; status: "requested" | "paid" | "rejected"; method: string; bank_name: string; account_name: string; account_last4: string; reference: string | null; note: string; created_at: string; processed_at: string | null; tutor_name: string | null }
 export type Earnings = { currency: string; platform_fee_percent: number; pending_cents: number; available_cents: number; requested_cents: number; paid_out_cents: number; min_payout_cents: number; account: { method: string; bank_name: string; account_name: string; account_last4: string } | null; lines: Array<{ booking_id: string; subject: string; start_at: string; booking_status: string; amount_cents: number; platform_fee_cents: number; tutor_amount_cents: number }>; payouts: Payout[] }
-export type FinancePayment = PaymentInfo & { payer_name: string; tutor_name: string; subject: string; lesson_at: string; platform_fee_cents: number; tutor_amount_cents: number; provider_reference: string | null; refund_reason: string; refund_reference: string | null; paid_at: string | null; refund_cents?: number | null; discount_code?: string | null }
+export type FinancePayment = PaymentInfo & { payer_name: string; tutor_name: string; subject: string; lesson_at: string; platform_fee_cents: number; tutor_amount_cents: number; provider_reference: string | null; refund_reason: string; refund_reference: string | null; paid_at: string | null; refund_cents?: number | null; discount_code?: string | null; disputed?: boolean }
 export type FinanceSummary = { currency: string; gross_received_cents: number; platform_fees_cents: number; tutor_share_cents: number; refunds_pending_cents: number; refunded_cents: number; payouts_requested_cents: number; payouts_paid_cents: number; membership_revenue_cents: number; discounts_given_cents: number; refunds_waiting: number; payouts_waiting: number }
 
 // --- Group lessons, messages, calendar, discount codes (rc47) ---
-export type GroupCard = { id: string; tutor_id: string; tutor_name: string; title: string; description: string; subject: string; start_at: string; end_at: string; duration_minutes: number; seats: number; seats_left: number; price_amount: number; currency: string; full_price: number; audience: "adults" | "children"; status: "open" | "cancelled" | "completed"; my_booking_id: string | null }
+export type GroupCard = { id: string; tutor_id: string; tutor_name: string; title: string; description: string; subject: string; start_at: string; end_at: string; duration_minutes: number; seats: number; seats_left: number; price_amount: number; currency: string; full_price: number; audience: "adults" | "children"; status: "open" | "cancelled" | "completed"; my_booking_id: string | null; waiting?: number; my_waitlist_place?: number | null }
 export type GroupSeat = { booking_id: string; name: string; is_minor: boolean; status: string; payment_status: string }
 export type MyGroup = GroupCard & { status_reason: string; students: GroupSeat[]; room_booking_id: string | null; can_cancel: boolean; can_complete: boolean; can_report: boolean; report: LessonReport | null }
 export type GroupIn = { start_at: string; duration_minutes: number; subject: string; title: string; description: string; seats: number; price_amount: number; audience: "adults" | "children" }
@@ -639,7 +645,7 @@ export const api = {
   buyPackage: (body: { tutor_id: string; size: number; duration_minutes: number; subject: string; child_id?: string }) => request<LessonPackage>("POST", "/packages", body),
   cancelPackage: (id: string) => request<void>("DELETE", `/packages/${encodeURIComponent(id)}`),
   refundPackage: (id: string) => request<LessonPackage>("POST", `/packages/${encodeURIComponent(id)}/refund`),
-  packageCheckout: (id: string, code?: string) => request<PaymentInfo>("POST", `/payments/packages/${encodeURIComponent(id)}/checkout`, code ? { code } : undefined),
+  packageCheckout: (id: string, code?: string, gift_code?: string) => request<PaymentInfo>("POST", `/payments/packages/${encodeURIComponent(id)}/checkout`, code || gift_code ? { code: code ?? null, gift_code: gift_code ?? null } : undefined),
   // Group lessons
   groups: (subject?: string) => request<GroupCard[]>("GET", `/groups${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`),
   tutorGroups: (tutorId: string) => request<GroupCard[]>("GET", `/tutors/${encodeURIComponent(tutorId)}/groups`),
@@ -694,6 +700,17 @@ export const api = {
     return request<TutorHomework>("PUT", `/homework/${encodeURIComponent(id)}/submission`, f)
   },
   homeworkFileUrl: (submissionId: string) => `${BASE}/homework-submissions/${encodeURIComponent(submissionId)}/file`,
+  // Missed-lesson disputes
+  disputeLesson: (bookingId: string, note: string) => request<Booking>("POST", `/bookings/${encodeURIComponent(bookingId)}/dispute`, { note }),
+  disputes: () => request<Dispute[]>("GET", "/admin/disputes"),
+  decideDispute: (id: string, decision: "refund" | "pay_tutor", note: string) => request<Dispute>("POST", `/admin/disputes/${encodeURIComponent(id)}/decide`, { decision, note }),
+  // Group waiting list
+  waitForSeat: (groupId: string) => request<GroupCard>("POST", `/groups/${encodeURIComponent(groupId)}/waitlist`),
+  leaveWaitlist: (groupId: string) => request<GroupCard>("DELETE", `/groups/${encodeURIComponent(groupId)}/waitlist`),
+  // Gifts
+  gifts: () => request<MyGifts>("GET", "/gifts"),
+  buyGift: (body: { amount_birr: number; recipient_name: string; recipient_email: string | null; message: string }) => request<PaymentInfo>("POST", "/gifts", body),
+  claimGift: (code: string) => request<Gift>("POST", "/gifts/claim", { code }),
   // Earnings by month
   earningsMonths: () => request<EarningMonths>("GET", "/payments/earnings/months"),
   earningsStatementUrl: (year: number) => `${BASE}/payments/earnings/statement?year=${year}`,
@@ -720,7 +737,7 @@ export const api = {
 
   // Payments
   paymentsConfig: () => request<PaymentsConfig>("GET", "/payments/config"),
-  checkout: (bookingId: string, code?: string) => request<PaymentInfo>("POST", `/payments/bookings/${encodeURIComponent(bookingId)}/checkout`, code ? { code } : undefined),
+  checkout: (bookingId: string, code?: string, gift_code?: string) => request<PaymentInfo>("POST", `/payments/bookings/${encodeURIComponent(bookingId)}/checkout`, code || gift_code ? { code: code ?? null, gift_code: gift_code ?? null } : undefined),
   paymentStatus: (id: string) => request<PaymentInfo>("GET", `/payments/${encodeURIComponent(id)}/status`),
   earnings: () => request<Earnings>("GET", "/payments/earnings"),
   setPayoutAccount: (body: { method: "bank" | "telebirr"; bank_name: string; account_name: string; account_number: string }) => request<Earnings["account"]>("PUT", "/payments/payout-account", body),

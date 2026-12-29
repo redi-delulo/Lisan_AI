@@ -67,13 +67,15 @@ Map<String, dynamic> lesson() {
     'report': null, 'can_report': false, 'calls_available': callServers != 'none', 'call_opens_at': start.subtract(const Duration(minutes: 10)).toIso8601String(),
     'call_closes_at': start.add(const Duration(minutes: 70)).toIso8601String(), 'joined': {'tutor': false, 'student': false},
     'series_id': null, 'series_index': 1, 'series_size': 1, 'series_waiting': 0, 'package_id': null, 'on_time_off': false, 'group_id': null, 'group_title': null, 'group_seats': 0, 'group_taken': 0, 'files': [],
-    'free_cancel_until': start.subtract(const Duration(hours: 24)).toIso8601String(), 'can_move': false, 'moves_left': 2, 'move': null, 'can_report_no_show': false,
+    'free_cancel_until': start.subtract(const Duration(hours: 24)).toIso8601String(), 'can_move': false, 'moves_left': 2, 'move': null, 'can_report_no_show': false, 'dispute': null,
   };
 }
 
 Map<String, dynamic> groupLesson() => {'id': 'G1', 'tutor_id': 'T1', 'tutor_name': 'Selam Ahmed', 'title': 'Fractions together', 'description': 'Bring paper.', 'subject': 'Mathematics',
       'start_at': '2027-01-10T09:00:00Z', 'end_at': '2027-01-10T10:00:00Z', 'duration_minutes': 60, 'seats': 4, 'seats_left': 2, 'price_amount': 150, 'currency': 'ETB',
       'full_price': 400, 'audience': 'adults', 'status': 'open', 'my_booking_id': null};
+
+bool withGift = false;
 
 Map<String, dynamic> homework({Map<String, dynamic>? mine, List<Map<String, dynamic>> subs = const []}) => {
       'id': 'H1', 'title': 'Fractions page 12', 'instructions': 'Questions 1 to 5.', 'due_at': '2027-01-05T15:00:00Z', 'created_at': '2026-12-28T10:00:00Z',
@@ -379,6 +381,15 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
                          {'date': d, 'study_day': i < 5, 'planned': i < 5 ? 2 : 0, 'done': i == 1 ? 1 : 0}]});
         case '/api/v1/exams/chapters/CH2/practice':
           return json({'id': 'A1'}, 201);
+        case '/api/v1/gifts':
+          if (!withGift) return json({'bought': [], 'balance_cents': 0, 'mine': []});
+          return json({'bought': [], 'balance_cents': 50000, 'mine': [
+            {'id': 'GC1', 'code': 'GIFT-ABCDEFGHJK', 'amount_cents': 50000, 'balance_cents': 50000, 'recipient_name': 'Sara', 'message': '', 'status': 'active',
+             'claimed': true, 'expires_at': '2027-12-29T00:00:00Z', 'created_at': '2026-12-29T00:00:00Z'}]});
+        case '/api/v1/groups/G1/waitlist':
+          return json({...groupLesson(), 'seats_left': 0, 'waiting': 1, 'my_waitlist_place': req.method == 'POST' ? 1 : null});
+        case '/api/v1/bookings/R1/dispute':
+          return json({...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'cancelled', 'dispute': {'status': 'open', 'created_at': '2026-12-29T10:00:00Z', 'decision_note': ''}}, 201);
         case '/api/v1/auth/logout':
           return http.Response('', 204);
       }
@@ -1677,6 +1688,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('2 lessons · 300 Birr more after upcoming lessons'), findsOneWidget);
     expect(find.text('600 Birr'), findsOneWidget);
+  });
+
+
+  testWidgets('gift pays a lesson; waiting list; tutor disputes a missed lesson', (tester) async {
+    withGift = true;
+    addTearDown(() => withGift = false);
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'payment_status': 'awaiting_payment', 'can_pay': true}, onChanged: () {}))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Use my gift (500 Birr left)'), findsOneWidget);
+    expect(find.text('Pay with my gift'), findsOneWidget);  // the gift covers the 400 Birr lesson
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final co = seen.lastWhere((r) => r.url.path == '/api/v1/payments/bookings/B1/checkout');
+    expect(jsonDecode(co.body)['gift_code'], 'GIFT-ABCDEFGHJK');
+    await tester.pump(const Duration(seconds: 5));
+    // A full group: join the waiting list.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: GroupTile(g: {...groupLesson(), 'seats_left': 0, 'waiting': 0, 'my_waitlist_place': null}))))));
+    await tester.tap(find.byKey(const Key('wait-G1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(seen.last.method, 'POST');
+    expect(find.text('You are number 1 on the waiting list.'), findsOneWidget);
+    // The tutor disputes a lesson the student marked as missed.
+    var changed = 0;
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: Scaffold(body: SingleChildScrollView(
+        child: BookingCard(b: {...lesson(), 'id': 'R1', 'role': 'tutor', 'status': 'cancelled', 'payment_status': 'refund_pending',
+                               'dispute': {'status': 'can_dispute', 'until': '2027-01-02T10:00:00Z'}}, onChanged: () => changed++))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.byKey(const Key('dispute')));
+    await tester.tap(find.byKey(const Key('dispute')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('dispute-note')), 'I waited in the room for 30 minutes.');
+    await tester.tap(find.widgetWithText(FilledButton, 'I did come: dispute'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.last.body)['note'], 'I waited in the room for 30 minutes.');
+    expect(changed, 1);
+    await tester.pump(const Duration(seconds: 5));
+    // Gifts screen.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const GiftsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Your gift money: 500 Birr'), findsOneWidget);
   });
 
 }

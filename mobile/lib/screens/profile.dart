@@ -7,6 +7,7 @@ import '../language.dart';
 import '../photo.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'notices.dart';
 import 'family_week.dart';
@@ -64,6 +65,7 @@ class ProfileScreen extends StatelessWidget {
         link(Icons.notifications_active_outlined, tr('Phone notifications'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneNoticesScreen()))),
         if (((u['roles'] as List?) ?? const []).contains('student')) link(Icons.alarm, tr('Daily study reminder'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyReminderScreen()))),
         if (u['is_minor'] != true) link(Icons.card_giftcard, tr('Invite friends'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteFriendsScreen()))),
+        if (u['is_minor'] != true) link(Icons.redeem, tr('Gifts'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftsScreen()))),
         link(Icons.notifications_none, tr('Notices'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()))),
         if (s.can('bookings:create')) link(Icons.event, tr('My lessons'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen()))),
         if (s.can('family:manage')) link(Icons.family_restroom, tr('Family'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()))),

@@ -189,6 +189,21 @@ class _ChildWeek extends StatelessWidget {
               ]),
             ),
         ],
+        if ((k['tutor_homework'] as List? ?? []).isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const H('Homework from tutors', size: 15),
+          for (final h in (k['tutor_homework'] as List).cast<Map>())
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                Expanded(child: Text('${h['title']} · ${tr(h['subject'] as String)}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                Text(h['marked'] == true ? (h['score'] != null ? tr('Marked: {n} out of 100', {'n': h['score']}) : tr('Marked'))
+                    : h['handed_in'] == true ? (h['late'] == true ? tr('Handed in late') : tr('Handed in'))
+                    : h['overdue'] == true ? tr('Not handed in, and the due date has passed.') : tr('Not handed in yet.'),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: h['marked'] == true ? Brand.green : h['overdue'] == true && h['handed_in'] != true ? Brand.error : Brand.navy)),
+              ]),
+            ),
+        ],
         if ((k['waiting'] as Map)['lesson_approvals'] as int > 0) ...[
           const SizedBox(height: 8),
           Text(tr('{n} tutor lesson(s) waiting for your approval', {'n': (k['waiting'] as Map)['lesson_approvals']}),

@@ -22,7 +22,7 @@ from app.models.base import utcnow
 from app.models.family import ParentChildLink
 from app.models.user import User
 from app.reports.learner import learner_report, report_text
-from app.reports.tutor_lessons import lessons_text, week_lessons
+from app.reports.tutor_lessons import homework_text, lessons_text, week_homework, week_lessons
 from app.services import audit
 from app.services.mailer import send_email
 
@@ -52,7 +52,8 @@ def run(db: Session, dry_run: bool = False) -> int:
                 continue
             r = learner_report(db, child_id, 7)
             lessons = lessons_text(week_lessons(db, child_id, r.period_start, r.period_end))
-            parts.append(report_text(r) + ("\n" + lessons if lessons else ""))
+            hw = homework_text(week_homework(db, child_id, r.period_start, r.period_end))
+            parts.append(report_text(r) + ("\n" + lessons if lessons else "") + ("\n" + hw if hw else ""))
         if not parts:
             continue
         web = get_settings().web_base_url.rstrip("/")
