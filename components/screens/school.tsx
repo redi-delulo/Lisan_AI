@@ -62,6 +62,7 @@ function GradesView({ grade }: { grade: number | null }) {
         <h1 className="flex items-center gap-2 text-3xl font-black text-[var(--navy)]"><GraduationCap className="h-8 w-8 text-[var(--orange)]" /> {t("Ethio School")}</h1>
         <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Choose your grade, then a subject and a textbook.")}</p>
         <Link href="/exams" className="btn-secondary mt-3 inline-flex min-h-0 items-center gap-2 px-4 py-2"><ClipboardCheck className="h-5 w-5" /> {t("Exam practice & my results")}</Link>
+        <Link href="/placement" className="btn-secondary ms-2 mt-3 inline-flex min-h-0 items-center gap-2 px-4 py-2">{t("Not sure which grade? Placement test")}</Link>
       </header>
       {!grade && <SavedChaptersList />}
       {error && <ErrorState message={error} />}

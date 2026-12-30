@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc56 — Placement test, class notes, offline practice, quiz duels (2026-12-29)
+
+- **Placement test:** learners pick a subject and their grade and answer up to 12 checked questions; two per grade, one grade up when both are right, down otherwise. It suggests a grade to start at and links to it. Answers are never shown (the questions stay in the bank). Website and app.
+- **Class notes:** teachers post short notes to a class (no links, phone numbers or emails). Students get a notice and see the latest notes in Classes; guardians of students under 18 get a notice and see them in My Family. Website and app.
+- **Offline practice (app):** save a chapter's practice set, answer it without internet, and send the answers later for marking (they go automatically when the phone is back online). Counts as a learning day.
+- **Quiz duels:** when the teacher turns them on (off by default), classmates challenge each other to the same 5 checked questions from the class's subject, within 48 hours. More right answers wins, then the faster one. First names only, no chat; the one challenged can say no; 5 new duels a day. Website and app.
+- Migration 0042. Help Center: 4 new questions in 3 languages. Privacy policy updated.
+- Tests: backend 7 new; app 64/64; browser test `placement_duels.py`.
+
 ## 1.0.0-rc55 — Launch preparation, part 2 (2026-12-29)
 
 - Privacy policy and terms name the company (MeliQ Tech) and support email (support@meliqtech.com); still marked as a draft until a lawyer reviews them.

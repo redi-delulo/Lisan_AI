@@ -205,6 +205,16 @@ export const amM: Record<string, string> = {
   "No monthly reports yet": "እስካሁን ወርሃዊ ሪፖርት የለም",
   "Tutors write one each month for students they taught.": "አስጠኚዎች ላስተማሯቸው ተማሪዎች በየወሩ አንድ ይጽፋሉ።",
   "Your choice applies on all your devices.": "ምርጫዎ በሁሉም መሣሪያዎችዎ ላይ ይሠራል።",
+  "Answer without internet. Your answers are sent and marked when you are online.": "ያለ ኢንተርኔት ይመልሱ። መልሶችዎ ኢንተርኔት ሲኖር ይላካሉ፤ ይታረማሉም።",
+  "In a chapter, tap “Save a practice set for offline”.": "በአንድ ምዕራፍ ውስጥ «ለኦፍላይን የልምምድ ስብስብ አስቀምጥ»ን ይንኩ።",
+  "No saved practice": "የተቀመጠ ልምምድ የለም",
+  "Offline practice": "የኦፍላይን ልምምድ",
+  "Offline practice ({n})": "የኦፍላይን ልምምድ ({n})",
+  "Posted.": "ተለጥፏል።",
+  "Save a practice set for offline": "ለኦፍላይን የልምምድ ስብስብ አስቀምጥ",
+  "Saved. Answer it any time in School → Offline practice.": "ተቀምጧል። በማንኛውም ጊዜ በ«ትምህርት ቤት» → «የኦፍላይን ልምምድ» ይመልሱት።",
+  "Waiting for internet to send your answers.": "መልሶችዎን ለመላክ ኢንተርኔት በመጠበቅ ላይ።",
+  "You are offline. Your answers are saved and will be sent when you are back online.": "ኢንተርኔት የለዎትም። መልሶችዎ ተቀምጠዋል፤ ኢንተርኔት ሲመለስ ይላካሉ።",
 }
 
 export const arM: Record<string, string> = {
@@ -408,4 +418,14 @@ export const arM: Record<string, string> = {
   "No monthly reports yet": "لا تقارير شهرية بعد",
   "Tutors write one each month for students they taught.": "يكتب المدرسون تقريرًا كل شهر للطلاب الذين درّسوهم.",
   "Your choice applies on all your devices.": "يُطبَّق اختيارك على جميع أجهزتك.",
+  "Answer without internet. Your answers are sent and marked when you are online.": "أجب دون إنترنت. تُرسَل إجاباتك وتُصحَّح عندما تتصل بالإنترنت.",
+  "In a chapter, tap “Save a practice set for offline”.": "في أي فصل، اضغط «احفظ مجموعة تدريب دون إنترنت».",
+  "No saved practice": "لا يوجد تدريب محفوظ",
+  "Offline practice": "تدريب دون إنترنت",
+  "Offline practice ({n})": "تدريب دون إنترنت ({n})",
+  "Posted.": "تم النشر.",
+  "Save a practice set for offline": "احفظ مجموعة تدريب دون إنترنت",
+  "Saved. Answer it any time in School → Offline practice.": "تم الحفظ. أجب عنها في أي وقت من «المدرسة» ← «تدريب دون إنترنت».",
+  "Waiting for internet to send your answers.": "بانتظار الإنترنت لإرسال إجاباتك.",
+  "You are offline. Your answers are saved and will be sent when you are back online.": "أنت دون إنترنت. حُفظت إجاباتك وستُرسَل عند عودة الاتصال.",
 }

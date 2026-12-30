@@ -141,6 +141,19 @@ class OfflineStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forget one saved item (for example a practice set whose answers were sent).
+  Future<void> remove(String key) async {
+    await _load();
+    _entries.remove(key);
+    _memory.remove(key);
+    try {
+      final f = await _file(_name(key));
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
+    await _saveIndex();
+    notifyListeners();
+  }
+
   /// Pinned items, newest first: (key, title, savedAt).
   Future<List<({String key, String title, DateTime savedAt})>> pinned() async {
     await _load();

@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'goals_access.dart';
+import 'placement_duels.dart';
 import 'exams.dart';
 import 'teach.dart';
 
@@ -101,6 +102,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                     H(c['name'] as String, size: 17),
                     Text(tr('Teacher: {name}', {'name': c['teacher']}), style: const TextStyle(color: Brand.textSecondary)),
                     const SizedBox(height: 8),
+                    ClassNotesView(notes: (c['announcements'] as List?) ?? const []),
                     if ((c['homework'] as List).isEmpty) const Muted('No homework yet.', size: 13),
                     for (final h in (c['homework'] as List).cast<Map>()) _HomeworkRow(h),
                     const SizedBox(height: 8),
@@ -112,6 +114,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                       help: c['can_share'] == true ? null : 'Your parent or guardian can turn this on.',
                       onChanged: reload,
                     ),
+                    if (c['duels_on'] == true) ...[const SizedBox(height: 10), DuelsView(classId: c['id'] as String)],
                     if (c['leaderboard_on'] == true) ...[
                       const SizedBox(height: 10),
                       ClassBoardView(key: ValueKey('${c['id']}-${c['on_board']}'), classId: c['id'] as String),

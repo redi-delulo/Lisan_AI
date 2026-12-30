@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, false, true, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, false, true, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, utcnow
@@ -25,6 +25,8 @@ class Classroom(IdMixin, Base):
     status: Mapped[str] = mapped_column(String(12), default="active", nullable=False)  # active | archived
     # Weekly practice board for the class (first names only). Off until the teacher turns it on.
     leaderboard_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    # Quiz duels between classmates (first names only, no chat). Off until the teacher turns them on.
+    duels_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -58,3 +60,42 @@ class Homework(IdMixin, Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ClassAnnouncement(IdMixin, Base):
+    """A short note from the teacher to the whole class (students and, for children, their guardians)."""
+    __tablename__ = "class_announcements"
+    __table_args__ = (Index("ix_class_announcements_class_created", "class_id", "created_at"),)
+
+    class_id: Mapped[str] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False)
+    author_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class Duel(IdMixin, Base):
+    """Two classmates answer the same checked questions, each in their own time. No chat."""
+    __tablename__ = "duels"
+    __table_args__ = (Index("ix_duels_challenger", "challenger_id", "created_at"), Index("ix_duels_opponent", "opponent_id", "created_at"))
+
+    class_id: Mapped[str] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False)
+    challenger_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    opponent_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    question_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)  # open | done | declined | expired
+    winner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class DuelTurn(IdMixin, Base):
+    __tablename__ = "duel_turns"
+    __table_args__ = (UniqueConstraint("duel_id", "user_id", name="uq_duel_turns_pair"),)
+
+    duel_id: Mapped[str] = mapped_column(ForeignKey("duels.id", ondelete="CASCADE"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    answers: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)  # [{question_id, response, correct}]
+    score: Mapped[int | None] = mapped_column(Integer)
+    seconds: Mapped[int | None] = mapped_column(Integer)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

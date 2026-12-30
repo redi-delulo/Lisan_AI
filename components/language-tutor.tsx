@@ -33,6 +33,7 @@ const LOAD = {
   study_plan: () => import("@/components/screens/study-plan"),
   certificates: () => import("@/components/screens/certificates"),
   reviews: () => import("@/components/screens/reviews"),
+  placement: () => import("@/components/screens/placement"),
   exams: () => import("@/components/screens/exams"),
   family: () => import("@/components/screens/family"),
   finance: () => import("@/components/screens/finance"),
@@ -78,6 +79,7 @@ const LessonScreen = dynamic(() => LOAD.lesson().then((m) => m.LessonScreen), { 
 const MessagesScreen = dynamic(() => LOAD.messages().then((m) => m.MessagesScreen), { loading: () => <LoadingState /> })
 const BookingsScreen = dynamic(() => LOAD.bookings().then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
 const EarningsScreen = dynamic(() => LOAD.earnings().then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
+const PlacementScreen = dynamic(() => LOAD.placement().then((m) => m.PlacementScreen), { loading: () => <LoadingState /> })
 const WordReviewScreen = dynamic(() => LOAD.reviews().then((m) => m.WordReviewScreen), { loading: () => <LoadingState /> })
 const CertificatesScreen = dynamic(() => LOAD.certificates().then((m) => m.CertificatesScreen), { loading: () => <LoadingState /> })
 const VerifyScreen = dynamic(() => LOAD.certificates().then((m) => m.VerifyScreen), { loading: () => <LoadingState /> })
@@ -106,6 +108,7 @@ const SCREENS: Record<string, ScreenDef> = {
   progress: { nav: "none", auth: true, load: LOAD.progress, render: () => <ProgressScreen /> },
   "study-plan": { nav: "school", auth: true, load: LOAD.study_plan, render: () => <StudyPlanScreen /> },
   "word-review": { nav: "learn", auth: true, load: LOAD.reviews, render: () => <WordReviewScreen /> },
+  placement: { nav: "school", auth: true, load: LOAD.placement, render: () => <PlacementScreen /> },
   certificates: { nav: "school", auth: true, load: LOAD.certificates, render: () => <CertificatesScreen /> },
   verify: { nav: "none", load: LOAD.certificates, render: () => <VerifyScreen /> },
   notices: { nav: "none", auth: true, load: LOAD.notices, render: () => <NoticesScreen /> },

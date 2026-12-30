@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'goals_access.dart';
+import 'placement_duels.dart';
 
 String gsText(dynamic gs) => gs is Map ? '${tr('Grade {n}', {'n': gs['grade']})} · ${tr(gs['subject'] as String)}' : '';
 
@@ -294,7 +295,17 @@ class _TeachClassScreenState extends State<TeachClassScreen> {
                 onChanged: (v) => _act(() => api.patch('/classes/${widget.id}', {'leaderboard_on': v}), 'Saved.'),
               ),
               if (c['leaderboard_on'] == true) ClassBoardView(classId: widget.id),
+              SwitchListTile(
+                key: const Key('duels-toggle'),
+                contentPadding: EdgeInsets.zero,
+                value: c['duels_on'] == true,
+                title: Text(tr('Quiz duels'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(tr("Off by default. Students challenge a classmate to 5 checked questions from this class's subject. First names only, no chat."), style: const TextStyle(fontSize: 12)),
+                onChanged: (v) => _act(() => api.patch('/classes/${widget.id}', {'duels_on': v}), 'Saved.'),
+              ),
             ])),
+            const SizedBox(height: 12),
+            TeacherNotesView(classId: widget.id),
           ]),
         );
       },

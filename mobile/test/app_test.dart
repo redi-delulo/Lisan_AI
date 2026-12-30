@@ -1,3 +1,4 @@
+import 'package:intl/date_symbol_data_local.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,6 +24,7 @@ import 'package:lisan_ai/screens/groups_messages.dart';
 import 'package:lisan_ai/screens/badges_certs.dart';
 import 'package:lisan_ai/screens/reviews_reports.dart';
 import 'package:lisan_ai/screens/goals_access.dart';
+import 'package:lisan_ai/screens/placement_duels.dart';
 import 'package:lisan_ai/screens/homework_plan.dart';
 import 'package:lisan_ai/ui.dart' show birr, lisanTheme;
 import 'package:lisan_ai/screens/lesson_extras.dart';
@@ -283,6 +285,23 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'badges': [{'key': 'id_checked', 'label': 'ID checked', 'detail': ''}, {'key': 'qualification', 'label': 'Qualification checked', 'detail': 'BEd Mathematics'}],
              'years_experience': 6, 'promo': {'kind': 'first_discount', 'percent': 20}},
           ]);
+        case '/api/v1/placement/subjects':
+          return json([{'id': 'S1', 'name': 'Mathematics', 'grades': [6, 7]}]);
+        case '/api/v1/placement':
+          return json({'id': 'P1', 'subject': 'Mathematics', 'status': 'in_progress', 'answered': 0, 'max_questions': 12, 'start_grade': 6,
+            'question': {'id': 'PQ1', 'kind': 'true_false', 'stem': 'Seven is prime.', 'options': [], 'language': 'en'}});
+        case '/api/v1/placement/P1/answer':
+          return json({'id': 'P1', 'subject': 'Mathematics', 'status': 'done', 'answered': 1, 'max_questions': 12, 'start_grade': 6, 'result_grade': 7, 'question': null});
+        case '/api/v1/exams/chapters/CH1/practice':
+          return json({'id': 'AT9', 'title': 'Practice — Fractions', 'status': 'in_progress', 'questions': [
+            {'id': 'OQ1', 'kind': 'true_false', 'stem': 'Half is 1/2.', 'options': [], 'language': 'en'}]});
+        case '/api/v1/exams/attempts/AT9/offline-submit':
+          return json({'id': 'AT9', 'title': 'Practice — Fractions', 'status': 'submitted', 'score': 1, 'max_score': 1, 'questions': []});
+        case '/api/v1/duels/D1/start':
+          return json({'id': 'D1', 'items': [{'id': 'DQ1', 'kind': 'true_false', 'stem': 'Ten is even.', 'options': [], 'language': 'en'}]});
+        case '/api/v1/duels/D1/finish':
+          return json({'id': 'D1', 'status': 'done', 'other': 'Abel', 'my_score': 1, 'other_score': 0, 'questions': 1, 'result': 'win', 'review': [
+            {'id': 'DQ1', 'stem': 'Ten is even.', 'is_correct': true, 'correct_answer': 'True'}]});
         case '/api/v1/goals/me':
           if (req.method == 'PUT') {
             final b = jsonDecode(req.body) as Map;
@@ -1896,6 +1915,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('1. Sara (you)'), findsOneWidget);
     expect(find.text('10 points'), findsOneWidget);
+  });
+
+  testWidgets('placement test; offline practice; quiz duel; class notes', (tester) async {
+    final seen = <http.Request>[];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    Widget app(Widget home) => ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: home));
+    // Placement.
+    await tester.pumpWidget(app(const PlacementScreen()));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('placement-start')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1. Seven is prime.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('q-PQ1-true')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('placement-next')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/placement/P1/answer').body), {'value': true, 'question_id': 'PQ1'});
+    expect(find.text('Start Mathematics at Grade 7'), findsOneWidget);
+    // Offline practice: save, answer, send.
+    await tester.pumpWidget(app(const Scaffold(body: SaveOfflinePractice(chapterId: 'CH1'))));
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('save-practice-offline')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump(const Duration(seconds: 5));
+    final packs = await tester.runAsync(() => OfflineStore.instance.pinned());
+    expect(packs!.single.key, '${practicePackPrefix}AT9');
+    await tester.pumpWidget(app(OfflinePackScreen(storeKey: packs.single.key)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('q-OQ1-true')));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('pack-send')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/exams/attempts/AT9/offline-submit').body), {'answers': [{'value': true, 'question_id': 'OQ1'}]});
+    expect(await tester.runAsync(() => OfflineStore.instance.pinned()), isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    // Quiz duel.
+    await tester.pumpWidget(app(const DuelPlayScreen(id: 'D1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('q-DQ1-true')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('duel-finish')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('You won! You 1 – 0 Abel'), findsOneWidget);
+    // Class notes.
+    await tester.runAsync(() => initializeDateFormatting('en'));
+    await tester.pumpWidget(app(const Scaffold(body: ClassNotesView(notes: [{'id': 'N1', 'text': 'Bring your ruler.', 'author': 'Selam', 'created_at': '2026-12-29T10:00:00Z'}]))));
+    expect(find.text('Bring your ruler.'), findsOneWidget);
   });
 
 }

@@ -120,11 +120,17 @@ class ClassIn(StrictModel):
     grade_subject_id: str | None = Field(default=None, max_length=64)
 
 
+def latest_announcements(db: Session, class_id: str, limit: int = 20) -> list[dict]:
+    from app.api.class_extras import latest_announcements as _latest
+    return _latest(db, class_id, limit)
+
+
 def _class_card(db: Session, c: Classroom) -> dict:
     members = db.scalars(select(ClassMember.status).where(ClassMember.class_id == c.id)).all()
     return {"id": c.id, "name": c.name, "status": c.status, "join_code": c.join_code, "grade_subject": _gs_label(db, c.grade_subject_id),
             "students": sum(1 for m in members if m == "active"), "waiting": sum(1 for m in members if m == "pending_guardian"),
-            "homework": len(_homework(db, c.id)), "created_at": as_utc(c.created_at).isoformat(), "leaderboard_on": c.leaderboard_on}
+            "homework": len(_homework(db, c.id)), "created_at": as_utc(c.created_at).isoformat(), "leaderboard_on": c.leaderboard_on,
+            "duels_on": c.duels_on}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -169,7 +175,8 @@ def my_classes(ctx: AuthContext = Depends(require_permission("exams:take")), db:
         card["homework"] = [{**_hw_out(h), **_result(db, h, ctx.user.id)} for h in _homework(db, c.id)]
         # Children can stop sharing themselves; turning it on is their guardian's choice.
         card |= {"membership_id": m.id, "shares_week": m.shares_week, "can_share": not minor, "can_stop": m.shares_week,
-                 "leaderboard_on": c.leaderboard_on, "on_board": m.on_board, "can_show_on_board": not minor}
+                 "leaderboard_on": c.leaderboard_on, "on_board": m.on_board, "can_show_on_board": not minor,
+                 "duels_on": c.duels_on, "announcements": latest_announcements(db, c.id, 3)}
         out.append(card)
     return {"classes": out, "waiting_for_guardian": waiting}
 
@@ -198,7 +205,8 @@ def guardian_classes(ctx: AuthContext = Depends(require_permission("family:manag
         c = db.get(Classroom, m.class_id)
         if c and c.status == "active":
             out.append({"membership_id": m.id, "child": _name(db, m.student_id), "class_name": c.name, "teacher": _name(db, c.teacher_id),
-                        "grade_subject": _gs_label(db, c.grade_subject_id), "shares_week": m.shares_week, "on_board": m.on_board, "board_on": c.leaderboard_on})
+                        "grade_subject": _gs_label(db, c.grade_subject_id), "shares_week": m.shares_week, "on_board": m.on_board, "board_on": c.leaderboard_on,
+                        "class_id": c.id, "announcements": latest_announcements(db, c.id, 3)})
     return sorted(out, key=lambda x: (x["child"], x["class_name"]))
 
 
@@ -303,6 +311,7 @@ class ClassPatch(StrictModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     status: Literal["active", "archived"] | None = None
     leaderboard_on: bool | None = None
+    duels_on: bool | None = None
 
 
 @router.patch("/{class_id}")
@@ -314,6 +323,8 @@ def update_class(class_id: str, body: ClassPatch, ctx: AuthContext = Depends(req
         c.status = body.status
     if body.leaderboard_on is not None:
         c.leaderboard_on = body.leaderboard_on
+    if body.duels_on is not None:
+        c.duels_on = body.duels_on
     db.commit()
     return _class_card(db, c)
 

@@ -168,6 +168,13 @@ const i18nServerTexts = [
   'You reached your learning goal for this week. Well done!',
   'Your weekly goal',
   'You’re at {progress} of {target} this week. A little each day gets you there.',
+  "New class note",
+  "{teacher} posted a note in “{class_name}”.",
+  "{teacher} posted a note in {name}’s class “{class_name}”.",
+  "Quiz duel",
+  "{name} challenged you to a quiz duel in “{class_name}”. You have 48 hours to play.",
+  "Quiz duel finished",
+  "Your quiz duel with {name} in “{class_name}” is finished. Open Classes to see who won.",
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

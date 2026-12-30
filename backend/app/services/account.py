@@ -29,6 +29,8 @@ from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.reviews import ReviewCard
 from app.models.goals import LearningGoal, StreakFreeze
+from app.models.placement import PlacementTest
+from app.models.classroom import Duel, DuelTurn
 from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, GroupWaitlist, LessonNote, Certificate, TutorMonthlyReport, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
@@ -116,6 +118,10 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "group_waiting_lists": len(db.scalars(select(GroupWaitlist.id).where(GroupWaitlist.user_id == user.id, GroupWaitlist.status == "waiting")).all()),
         "weekly_goal": [{"kind": g.kind, "target": g.target} for g in db.scalars(select(LearningGoal).where(LearningGoal.user_id == user.id))],
         "streak_freezes": [f.day.isoformat() for f in db.scalars(select(StreakFreeze).where(StreakFreeze.user_id == user.id))],
+        "placement_tests": [{"subject_id": t.subject_id, "start_grade": t.start_grade, "result_grade": t.result_grade, "status": t.status,
+                             "started_at": t.started_at.isoformat()} for t in db.scalars(select(PlacementTest).where(PlacementTest.user_id == user.id))],
+        "quiz_duels": [{"class_id": d.class_id, "status": d.status, "won": d.winner_id == user.id, "created_at": d.created_at.isoformat()}
+                       for d in db.scalars(select(Duel).where((Duel.challenger_id == user.id) | (Duel.opponent_id == user.id)))],
         "word_cards": [{"language": c.language, "front": c.front, "back": c.back, "example": c.example, "due_at": c.due_at.isoformat()}
                        for c in db.scalars(select(ReviewCard).where(ReviewCard.user_id == user.id))],
         "monthly_reports_about_me": [{"month": r.month, "progress": r.progress, "next_steps": r.next_steps}
@@ -179,6 +185,11 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user.id))
     db.execute(delete(LearningGoal).where(LearningGoal.user_id == user.id))
     db.execute(delete(StreakFreeze).where(StreakFreeze.user_id == user.id))
+    db.execute(delete(PlacementTest).where(PlacementTest.user_id == user.id))
+    duel_ids = list(db.scalars(select(Duel.id).where((Duel.challenger_id == user.id) | (Duel.opponent_id == user.id))))
+    if duel_ids:
+        db.execute(delete(DuelTurn).where(DuelTurn.duel_id.in_(duel_ids)))
+        db.execute(delete(Duel).where(Duel.id.in_(duel_ids)))
     db.execute(delete(TutorMonthlyReport).where(TutorMonthlyReport.student_user_id == user.id))
     db.execute(delete(Certificate).where(Certificate.user_id == user.id))  # a deleted account's certificates no longer check as valid
     # Gifts they bought keep their amounts for the books, without the receiver's email or the message.
