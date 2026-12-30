@@ -10,7 +10,7 @@ import Link from "next/link"
 import { ReactNode } from "react"
 import {
   ArrowRight, Atom, BarChart3, BookOpen, Calculator, CheckCircle2, ClipboardCheck, Flame, Globe2, GraduationCap,
-  Headphones, Landmark, Languages, Leaf, MessageCircle, Mic, Monitor, ShieldCheck, SpellCheck, Sparkles, School, Target, Trophy, Users,
+  Headphones, Landmark, Languages, Layers, Leaf, MessageCircle, Mic, Monitor, ShieldCheck, SpellCheck, Sparkles, School, Target, Trophy, Users,
 } from "lucide-react"
 
 import { useAchievements, WeekDots } from "@/components/achievements"
@@ -19,6 +19,7 @@ import { useT } from "@/components/i18n-provider"
 import { api } from "@/lib/api"
 import { Card, EmptyState, SoonBadge, TutorAvatar } from "@/components/shell"
 import { cn } from "@/lib/utils"
+import { ReviewDueLink } from "@/components/screens/reviews"
 
 const languages = [
   { code: "en", name: "English", native: "English", text: "Speaking, grammar, reading & writing", tone: "bg-blue-50 text-blue-700", available: true },
@@ -252,6 +253,7 @@ export function LearnScreen() {
     { title: "Conversation practice", icon: MessageCircle, text: "Chat with the AI tutor in English, Arabic or Amharic.", href: "/ai-tutor", available: true },
     { title: "Grammar feedback", icon: SpellCheck, text: "Get corrections, simple explanations and tips.", href: "/ai-tutor", available: true },
     { title: "Vocabulary builder", icon: BookOpen, text: "5 new words with meanings, examples and read-aloud.", href: "/practice?type=vocabulary", available: true, cta: "Practise words" },
+    { title: "Word review", icon: Layers, text: "Words you saved come back just before you would forget them.", href: "/word-review", available: true, cta: "Review words" },
     { title: "Grammar quiz", icon: SpellCheck, text: "One question at a time, checked straight away.", href: "/practice?type=grammar", available: true, cta: "Start quiz" },
     { title: "Speaking practice", icon: Mic, text: "Talk to the AI tutor with your microphone instead of typing. (Pronunciation scoring is not available yet.)", href: "/ai-tutor", available: true, cta: "Start speaking" },
     { title: "Listening lab", icon: Headphones, text: "Your device reads a short story aloud; answer 3 questions.", href: "/practice?type=listening", available: true, cta: "Start listening" },
@@ -262,6 +264,7 @@ export function LearnScreen() {
     <div>
       <h1 className="text-3xl font-black text-[var(--navy)]">{t("Learn")}</h1>
       <p className="mt-1 font-semibold text-[var(--text-secondary)]">{t("Choose how you want to practise today.")}</p>
+      <div className="mt-3"><ReviewDueLink /></div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <Card key={item.title} className="flex flex-col">

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc53 — Word review, data saver, monthly tutor reports (2026-12-29)
+
+- **Word review (spaced repetition):** learners save words ("Save for review" on AI vocabulary sets and reviewed Siltigna words) or add their own; each comes back when due (SM-2: Again / Hard / Good / Easy; 1 day, 3 days, then × ease). Learn shows how many are due. Website and app.
+- **Data saver:** a Profile setting (on by default when the browser asks to save data). Video lessons start with the camera off and show others' cameras in low quality (shared screens stay sharp); intro videos don't preload. Shows about how much this browser (or the app, since it opened) downloaded from Lisan. Website and app.
+- **Monthly tutor reports:** tutors write a short progress note per student for each month with finished lessons (this month or last); the student (or a child's parent) gets a notice and reads it in Lessons / Family. Contact details are refused. Tutors get one reminder on the 1st–3rd of the month (part of the 10-minute lesson reminder job). Website and app.
+- Migration 0040. Help Center: 3 new questions in 3 languages. Privacy policy updated.
+- Tests: backend 6 new; app 62/62; browser test `reviews_reports.py`.
+
 ## 1.0.0-rc52 — Launch preparation (2026-12-29)
 
 - **AI is adults-only on Gemini:** Gemini's terms do not allow apps for under-18s, so the code never chooses it for a child's account, and Admin → AI providers cannot switch it on for them. Children see the "not available yet for students under 18" message on AI features; everything else works. Privacy policy updated.

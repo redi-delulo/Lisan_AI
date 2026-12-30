@@ -1,5 +1,6 @@
 "use client"
 import type React from "react"
+import { startUsageCounter } from "@/lib/data-saver"
 
 /**
  * Client-side screen router for the web app. Each URL maps to one screen;
@@ -31,6 +32,7 @@ const LOAD = {
   earnings: () => import("@/components/screens/earnings"),
   study_plan: () => import("@/components/screens/study-plan"),
   certificates: () => import("@/components/screens/certificates"),
+  reviews: () => import("@/components/screens/reviews"),
   exams: () => import("@/components/screens/exams"),
   family: () => import("@/components/screens/family"),
   finance: () => import("@/components/screens/finance"),
@@ -76,6 +78,7 @@ const LessonScreen = dynamic(() => LOAD.lesson().then((m) => m.LessonScreen), { 
 const MessagesScreen = dynamic(() => LOAD.messages().then((m) => m.MessagesScreen), { loading: () => <LoadingState /> })
 const BookingsScreen = dynamic(() => LOAD.bookings().then((m) => m.BookingsScreen), { loading: () => <LoadingState /> })
 const EarningsScreen = dynamic(() => LOAD.earnings().then((m) => m.EarningsScreen), { loading: () => <LoadingState /> })
+const WordReviewScreen = dynamic(() => LOAD.reviews().then((m) => m.WordReviewScreen), { loading: () => <LoadingState /> })
 const CertificatesScreen = dynamic(() => LOAD.certificates().then((m) => m.CertificatesScreen), { loading: () => <LoadingState /> })
 const VerifyScreen = dynamic(() => LOAD.certificates().then((m) => m.VerifyScreen), { loading: () => <LoadingState /> })
 const StudyPlanScreen = dynamic(() => LOAD.study_plan().then((m) => m.StudyPlanScreen), { loading: () => <LoadingState /> })
@@ -102,6 +105,7 @@ const SCREENS: Record<string, ScreenDef> = {
   earnings: { nav: "tutors", auth: true, load: LOAD.earnings, render: () => <EarningsScreen /> },
   progress: { nav: "none", auth: true, load: LOAD.progress, render: () => <ProgressScreen /> },
   "study-plan": { nav: "school", auth: true, load: LOAD.study_plan, render: () => <StudyPlanScreen /> },
+  "word-review": { nav: "learn", auth: true, load: LOAD.reviews, render: () => <WordReviewScreen /> },
   certificates: { nav: "school", auth: true, load: LOAD.certificates, render: () => <CertificatesScreen /> },
   verify: { nav: "none", load: LOAD.certificates, render: () => <VerifyScreen /> },
   notices: { nav: "none", auth: true, load: LOAD.notices, render: () => <NoticesScreen /> },
@@ -136,6 +140,7 @@ export function LanguageTutorComponent({ screen }: { screen: string }) {
   const def = SCREENS[screen] ?? SCREENS[""]
   // Start this screen's code now; otherwise a signed-in page waits for the sign-in check first (slow networks).
   useEffect(() => { void def.load?.().catch(() => {}) }, [def])
+  useEffect(() => { startUsageCounter() }, [])
   const content = def.render()
   return (
     <Shell active={def.nav} bare={def.bare}>

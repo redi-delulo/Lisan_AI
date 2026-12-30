@@ -11,6 +11,7 @@ import { Card, EmptyState, ErrorState } from "@/components/shell"
 import { api, ApiError, LanguageCode, Level, ListeningExercise, ListeningResultOut, VocabWord } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
+import { SaveToReview } from "@/components/screens/reviews"
 
 const LANGS: Array<[LanguageCode, string]> = [["en", "English"], ["ar", "Arabic"], ["am", "Amharic"]]
 const LEVELS: Array<[Level, string]> = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]
@@ -81,6 +82,7 @@ type Settings = { language: LanguageCode; explanation_language: LanguageCode; le
 function Vocabulary({ settings }: { settings: Settings }) {
   const t = useT()
   const [words, setWords] = useState<VocabWord[] | null>(null)
+  const [setId, setSetId] = useState("")
   const [flipped, setFlipped] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -89,7 +91,9 @@ function Vocabulary({ settings }: { settings: Settings }) {
     setBusy(true)
     setError(null)
     try {
-      setWords((await api.practiceVocabulary(settings)).words)
+      const r = await api.practiceVocabulary(settings)
+      setWords(r.words)
+      setSetId(r.id)
       setFlipped(new Set())
     } catch (e) {
       setError(errorText(e))
@@ -122,7 +126,10 @@ function Vocabulary({ settings }: { settings: Settings }) {
                       </span>
                     ) : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
                   </button>
-                  <ListenButton text={open ? `${w.word}. ${w.example}` : w.word} lang={settings.language} className="mt-2" />
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <ListenButton text={open ? `${w.word}. ${w.example}` : w.word} lang={settings.language} />
+                    {setId && <SaveToReview card={{ source: "vocabulary", item_id: setId, word: w.word }} />}
+                  </div>
                 </div>
               )
             })}

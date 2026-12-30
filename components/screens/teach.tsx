@@ -10,6 +10,7 @@ import { useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { MyReviews } from "@/components/screens/tutor-reviews"
 import { PackagePanel, PromotionPanel, TimeOffPanel, VideoPanel } from "@/components/screens/tutor-tools"
+import { MonthlyReportsPanel } from "@/components/screens/monthly-reports"
 import { GroupsPanel } from "@/components/screens/tutor-groups"
 import { ExtraTimesPanel } from "@/components/screens/lesson-extras"
 import { CalendarLink } from "@/components/screens/calendar-link"
@@ -74,6 +75,7 @@ export function TeachScreen() {
       {me?.status === "approved" && <TimeOffPanel />}
       {me?.status === "approved" && <PackagePanel me={me} onSaved={setMe} />}
       {me?.status === "approved" && <PromotionPanel me={me} onSaved={setMe} />}
+      {me?.status === "approved" && <MonthlyReportsPanel />}
       {me && <VideoPanel me={me} onChanged={setMe} />}
       {me?.status === "approved" && <CalendarLink />}
       {error && <ErrorState message={error} />}

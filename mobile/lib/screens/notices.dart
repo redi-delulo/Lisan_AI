@@ -158,6 +158,12 @@ const i18nServerTexts = [
   'Homework due soon',
   '“{title}” from {tutor} is due {when}. Hand it in in Lessons.',
   "{name}'s homework “{title}” from {tutor} is due {when} and isn't handed in yet.",
+  'Monthly report from your tutor',
+  '{tutor} wrote your progress report for {month}. Open Lessons to read it.',
+  'Monthly report from the tutor',
+  "{tutor} wrote {name}'s progress report for {month}. Open Family to read it.",
+  'Time for monthly reports',
+  'Write the progress report for {n} student(s) you taught in {month}. They read it in Lisan.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

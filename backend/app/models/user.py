@@ -56,6 +56,9 @@ class Profile(IdMixin, TimestampMixin, Base):
     study_reminder: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     study_reminder_hour: Mapped[int] = mapped_column(Integer, default=18, server_default="18", nullable=False)
     study_reminder_email: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    # Data saver: fewer and smaller downloads for slow or costly internet (camera off by default in lessons, low video
+    # quality, no video preloading). None = not chosen yet (the website then follows the browser's Save-Data hint).
+    data_saver: Mapped[bool | None] = mapped_column(Boolean)
 
     user: Mapped[User] = relationship(back_populates="profile")
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { MonthlyReportsList } from "@/components/screens/monthly-reports"
 /**
  * Parent / guardian portal: add children, approve teen accounts, set parental
  * controls and review learning activity. All rules are enforced by the API;
@@ -358,6 +359,7 @@ function ChildLessons({ child }: { child: Child }) {
       {error && <ErrorState message={error} />}
       {msg && <SuccessState message={msg} />}
       <ChildHomework childId={child.id} />
+      <MonthlyReportsList childId={child.id} />
       {list.length === 0 && <Card><EmptyState title={t("No tutor lessons")} text={`When ${child.full_name} requests a lesson with a tutor, you approve it here first (you can change this in Controls).`} /></Card>}
       {list.map((b) => (
         <BookingSummary key={b.id} b={b}>

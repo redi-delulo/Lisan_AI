@@ -26,6 +26,10 @@ Approval grants the `teacher` role (`tutor:teach`). Editing a live profile hides
 - **Messages:** `POST /tutors/{id}/messages` (start or continue), `GET /messages`, `GET|POST /messages/{id}`, `/block`, `/unblock`, `/report`; staff: `GET /admin/messages/reported`, `GET /admin/messages/{id}` (reported only, audit-logged), `POST /admin/messages/{id}` (close / reopen). Children can't use messages; tutors can't start a conversation; contact details are refused; 30 messages an hour and 10 new conversations a day per person.
 - **Calendar:** `GET|POST|DELETE /calendar/feed`, the feed `GET /calendar/{token}.ics` (no sign-in; the token is the key), and `GET /bookings/{id}/calendar.ics`.
 
+## Monthly tutor reports
+
+`app/api/monthly_reports.py`: `GET /tutors/me/monthly-reports?month=YYYY-MM` lists the tutor's students with completed lessons that month (UTC) and any report; `PUT /tutors/me/monthly-reports` writes or changes one (this month or last month only; at least one completed lesson with that student that month; 20–2000 characters; no links, phone numbers or emails). The first save notifies the adult student (`tutor_report.new`) or each linked parent of a child (`tutor_report.child_new`). Students read them at `GET /bookings/monthly-reports`, parents at `GET /family/children/{id}/monthly-reports`. `remind_tutors` (run by `app.ops.lesson_reminders`) sends one `tutor_report.reminder` per tutor on the 1st–3rd of a month for unwritten reports (`tutor_profiles.report_reminded_month`).
+
 ## Badges, promotions, lesson notes and certificates
 
 - **Badges** (`app/marketplace/badges.py`): tutor cards and pages show `badges` built only from documents our team accepted (`id_checked`, `background_checked`, each accepted `qualification` with its `title`) and from Lisan's records (`lessons_taught` at 50+ completed lessons). A qualification upload needs a title (`POST /tutors/me/documents` with `title`). Staff see live tutors with documents to check at `GET /admin/tutors?status=documents`. `years_experience` is the tutor's own statement, shown as "Says: …".

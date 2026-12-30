@@ -15,6 +15,7 @@ import 'family_week.dart';
 import 'progress.dart';
 import 'teaching.dart';
 import 'tutors.dart';
+import 'reviews_reports.dart';
 
 /// Public website, used for things the app leaves to the web (plans checkout, teaching, admin).
 const String webBaseUrl = String.fromEnvironment('WEB_BASE_URL', defaultValue: 'http://localhost:3000');
@@ -66,6 +67,7 @@ class ProfileScreen extends StatelessWidget {
         link(Icons.notifications_active_outlined, tr('Phone notifications'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneNoticesScreen()))),
         if (((u['roles'] as List?) ?? const []).contains('student')) link(Icons.alarm, tr('Daily study reminder'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyReminderScreen()))),
         if (u['is_minor'] != true) link(Icons.card_giftcard, tr('Invite friends'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteFriendsScreen()))),
+        link(Icons.data_saver_on_outlined, tr('Data saver'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DataSaverScreen()))),
         link(Icons.workspace_premium, tr('Certificates'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen()))),
         if (u['is_minor'] != true) link(Icons.redeem, tr('Gifts'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftsScreen()))),
         link(Icons.notifications_none, tr('Notices'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()))),
@@ -135,10 +137,10 @@ class ChildScreen extends StatelessWidget {
     final api = context.read<Session>().api;
     final id = child['id'] as String;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(title: Text(child['full_name'] as String),
-            bottom: TabBar(labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Weekly report')), Tab(text: tr('Tutor lessons'))])),
+            bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Weekly report')), Tab(text: tr('Tutor lessons')), Tab(text: tr('Monthly reports'))])),
         body: TabBarView(children: [
           ReportView(header: AchievementsCard(forChild: true, load: () => api.get('/family/children/$id/achievements')), load: (d) => api.get('/family/children/$id/report?days=$d')),
           Loader<List<dynamic>>(
@@ -199,6 +201,7 @@ class ChildScreen extends StatelessWidget {
                     },
                   ),
           ),
+          MonthlyReportsList(childId: id),
         ]),
       ),
     );

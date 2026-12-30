@@ -4,7 +4,7 @@
 
 Lisan AI Tutor is a learning platform for Ethiopian students in Grades 1–12. Students practise English, Arabic, Amharic and Siltigna with an AI tutor. They can also study school subjects, prepare for exams and book verified human tutors for video lessons. The website and the mobile app are both available in English, Amharic (አማርኛ) and Arabic (العربية).
 
-> **Status: release candidate 1.0.0-rc52. Everything is built and tested, but it has not been launched yet.**
+> **Status: release candidate 1.0.0-rc53. Everything is built and tested, but it has not been launched yet.**
 > Before going live it still needs a hosting choice, AI and payment keys, a review of the translations by native speakers and a lawyer's review of the legal pages. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
 > Features that need a missing key say **"unavailable"** instead of showing invented data. Every release is listed in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -56,7 +56,7 @@ backend/                  FastAPI + SQLAlchemy 2 + Alembic API
   app/rbac/               Roles, permissions and checks
   app/ai/                 AI provider adapters and tutor logic
   app/i18n/               Server message translations
-  alembic/                Database migrations (0001–0039)
+  alembic/                Database migrations (0001–0040)
   tests/                  pytest suite
 mobile/                   Flutter app for iOS and Android
 docs/                     Architecture, security, API and process documents

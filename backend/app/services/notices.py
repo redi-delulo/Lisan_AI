@@ -124,6 +124,9 @@ TEMPLATES: dict[str, tuple[str, str | None, str, str]] = {
     "siltigna.not_used": ("account", "siltigna", "About your Siltigna suggestion",
                           "A reviewer did not use your Siltigna “{siltigna}” this time."),
     # Homework from tutors
+    "tutor_report.new": ("homework", "bookings", "Monthly report from your tutor", "{tutor} wrote your progress report for {month}. Open Lessons to read it."),
+    "tutor_report.child_new": ("homework", "family", "Monthly report from the tutor", "{tutor} wrote {name}'s progress report for {month}. Open Family to read it."),
+    "tutor_report.reminder": ("homework", "teach", "Time for monthly reports", "Write the progress report for {n} student(s) you taught in {month}. They read it in Lisan."),
     "tutor_homework.new": ("homework", "bookings", "New homework", "{tutor} set homework for your {subject} lesson: “{title}”. Hand it in by {when}."),
     "tutor_homework.child_new": ("homework", "family", "New homework", "{tutor} set homework for {name}'s {subject} lesson: “{title}”. It's due {when}."),
     "tutor_homework.submitted": ("homework", "bookings", "Homework handed in", "{student} handed in “{title}”. Open Lessons to mark it."),

@@ -93,5 +93,7 @@ class Session extends ChangeNotifier {
 
   bool can(String permission) => ((user?['permissions'] as List?) ?? const []).contains(permission);
   String get name => (user?['profile']?['full_name'] as String?) ?? '';
+  /// Data saver (Profile): camera off at the start of lessons, others' cameras in low quality, no video preloading.
+  bool get dataSaver => user?['profile']?['data_saver'] == true;
   String get firstName => name.split(' ').first;
 }

@@ -92,8 +92,10 @@ def homework_due(db: Session) -> int:
 
 def main() -> int:
     with track("lesson_reminders") as run, SessionLocal() as db:
-        run.count = send_due(db) + homework_due(db)
-    print(f"Sent {run.count} lesson and homework reminder(s).")
+        from app.api.monthly_reports import remind_tutors
+
+        run.count = send_due(db) + homework_due(db) + remind_tutors(db)
+    print(f"Sent {run.count} lesson, homework and monthly report reminder(s).")
     return 0
 
 
