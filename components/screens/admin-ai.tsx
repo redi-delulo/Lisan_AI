@@ -116,9 +116,10 @@ function ProviderCard({ p, canManage, onSaved }: { p: AIProvider; canManage: boo
         </fieldset>
         <div className="rounded-lg border border-[var(--border)] p-3">
           <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]">
-            <input type="checkbox" checked={minors} disabled={!canManage} onChange={(e) => setMinors(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" />
+            <input type="checkbox" checked={minors} disabled={!canManage || p.minors_forbidden_by_terms} onChange={(e) => setMinors(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" />
             {t("Allow this provider to serve students under 18")}
           </label>
+          {p.minors_forbidden_by_terms && <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">{t("This provider's terms do not allow apps used by people under 18. It is used for adults only.")}</p>}
           {minors && !p.allow_minor_users && (
             <label className="mt-2 flex items-start gap-2 text-sm font-semibold text-[var(--orange-text)]">
               <input type="checkbox" checked={confirmTerms} onChange={(e) => setConfirmTerms(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--orange)]" />

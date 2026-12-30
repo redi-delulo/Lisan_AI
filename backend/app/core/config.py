@@ -144,7 +144,8 @@ class Settings(BaseSettings):
         problems: list[str] = []
         if self.database_url.startswith("sqlite"):
             problems.append("DATABASE_URL must point to PostgreSQL in production")
-        if self.email_backend == "console":
+        # Staging may run before there is a Resend key: emails (with their links) are then written to the log.
+        if self.email_backend == "console" and self.deployment_stage != "staging":
             problems.append("EMAIL_BACKEND=console is not allowed in production")
         if self.secret_key.get_secret_value().startswith("dev-only") or len(self.secret_key.get_secret_value()) < 32:
             problems.append("SECRET_KEY must be set to a long random value in production")

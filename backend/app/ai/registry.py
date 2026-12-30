@@ -3,7 +3,8 @@
 A provider is used only if ALL of these hold:
 - its API key is set in the server environment (keys never live in the DB or UI);
 - an admin has it enabled in `ai_providers`;
-- for users under 18: an admin has confirmed `allow_minor_users`;
+- for users under 18: an admin has confirmed `allow_minor_users`, and the provider is not one whose terms
+  forbid apps likely to be used by under-18s (NO_MINORS_BY_TERMS: never used for them, whatever the setting);
 - its daily request limit and monthly token budget are not used up.
 
 Providers are tried in ascending `priority`.
@@ -24,6 +25,9 @@ from app.models.ai import AIProviderConfig, AIUsageRecord
 from app.models.base import utcnow
 
 PROVIDER_KEYS = ("gemini", "groq", "openrouter", "openai")
+# The Gemini API terms do not allow apps likely to be used by people under 18. While Lisan uses Gemini, the AI tutor
+# is for adults only: these providers are never chosen for a minor, and admins cannot switch them on for minors.
+NO_MINORS_BY_TERMS = frozenset({"gemini"})
 WORKLOADS = ("tutor_chat", "practice", "admin_test", "evaluation")
 
 _BASE_URLS = {
@@ -95,7 +99,7 @@ class DbProviderSelector:
             model = model_for(cfg, settings, workload)
             if not (cfg.enabled and api_key and model):
                 continue
-            if minor and not cfg.allow_minor_users:
+            if minor and (not cfg.allow_minor_users or cfg.key in NO_MINORS_BY_TERMS):
                 continue
             if over_budget(cfg, usage_snapshot(db, cfg.key)):
                 continue

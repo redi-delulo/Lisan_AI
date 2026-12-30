@@ -65,7 +65,7 @@ def _config(s: Settings, stage: str) -> list[Check]:
     if not bad:
         out.append(_c(PASS, "Addresses", "Website {web}, API {api}", web=s.web_base_url, api=s.api_base_url))
     if s.email_backend == "console":
-        out.append(_c(FAIL, "Email", "Emails are only written to the log (EMAIL_BACKEND=console)"))
+        out.append(_c(WARN if stage == "staging" else FAIL, "Email", "Emails are only written to the log (EMAIL_BACKEND=console)"))
     elif "example.com" in s.email_from:
         out.append(_c(FAIL, "Email", "EMAIL_FROM is still the example address; use your verified sending address"))
     else:

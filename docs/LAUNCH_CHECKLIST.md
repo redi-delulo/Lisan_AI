@@ -1,7 +1,7 @@
 # Launch checklist (go-live)
 
-Updated for 1.0.0-rc30. Work top to bottom. ✅ = done and tested in the repository. ☐ = needs you (an account, a key,
-a decision) or a real deployment. Nothing has been deployed yet.
+Updated for 1.0.0-rc52. Work top to bottom. ✅ = done and tested in the repository. ☐ = needs you (an account, a key,
+a decision) or a real deployment. A staging copy runs on Railway without keys (section 3).
 
 Related guides: [DEPLOYMENT.md](DEPLOYMENT.md) (services and variables), [OPERATIONS.md](OPERATIONS.md) (staging,
 monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), [PAYMENTS.md](PAYMENTS.md),
@@ -9,10 +9,10 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 
 ## 1. Ready in the code ✅
 
-- Backend: 216 tests pass on SQLite and 218 on PostgreSQL with Redis (a few live-AI tests are skipped without keys).
-  Database changes 0001–0026 go up, down and up again cleanly on both.
+- Backend: about 300 tests pass on SQLite and on PostgreSQL with Redis (a few live-AI tests are skipped without keys).
+  Database changes 0001–0039 go up, down and up again cleanly on both.
 - Website: type-check, production build, translation check (English, Amharic, Arabic) and browser tests pass.
-- App: `flutter analyze` clean, 29 app tests pass, browser tests of the app against the real API pass.
+- App: `flutter analyze` clean, 61 app tests pass, browser tests of the app against the real API pass.
 - Security review done (docs/SECURITY_REVIEW.md); strict website security policy; shared rate limits with Redis.
 - Operations tools: pre-launch check (`python -m app.ops.preflight`), request log with request IDs, background job
   records, backup and restore-drill scripts (tested on PostgreSQL).
@@ -20,18 +20,22 @@ monitoring, backups, recovery), [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md), 
 
 ## 2. Accounts and decisions ☐ (you)
 
-- [ ] Hosting: Railway (as prepared) or Azure. Everything below assumes Railway.
+- [x] Hosting: Railway (decided 2026-12-29). Everything below assumes Railway.
 - [ ] Domain name, and who receives support email.
 - [ ] Company legal name and contact email for the Privacy Policy, Terms and store listings.
 - [ ] Resend account with your sending domain verified (SPF/DKIM).
 - [ ] Chapa account: test keys for staging, live keys for production.
-- [ ] An AI provider whose terms allow learners under 18 (not Gemini; see AI_PROVIDERS.md). Set a monthly budget.
+- [x] AI provider: Gemini, adults only (decided 2026-12-29; the code never uses it for under-18s). Set a monthly budget. Later, for children: a provider whose terms allow them (AI_PROVIDERS.md).
 - [ ] Firebase project, only if phone notifications should work at launch (PUSH_NOTIFICATIONS.md).
 - [ ] Video lessons: a Lisan key pair on the MeliQ call server, and optionally a LiveKit Cloud project as backup (VIDEO_LESSONS.md).
 - [ ] Password manager entry for every secret, especially `SECRET_KEY`.
-- [ ] Merge `phase-1-foundation` into `main` (pull request #27) once you are happy.
+- [x] Merge `phase-1-foundation` into `main` (pull request #27).
+- [ ] Store forms: paste the answers in STORE_SUBMISSION.md (Play foreground-service declaration, Data safety, App Store review notes).
 
 ## 3. Staging ☐
+
+Until there is a Resend key, staging may run with `EMAIL_BACKEND=console` and `DEPLOYMENT_STAGE=staging`: emails
+(and their sign-up links) are written to the backend log, and the pre-launch check only warns. Production refuses it.
 
 1. Create the Railway project with a `staging` environment: Postgres, Redis (optional), backend (with a volume at
    `/data`), web, and cron services: reminders hourly, weekly report Mondays, lesson reminders every 10 minutes, and (with video lessons) closing lesson rooms every 5 minutes. Details: DEPLOYMENT.md.

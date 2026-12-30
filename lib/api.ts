@@ -127,6 +127,7 @@ export interface AIProvider {
   effective_model_practice: string | null
   env_default_model: string | null
   allow_minor_users: boolean
+  minors_forbidden_by_terms: boolean
   daily_request_limit: number | null
   monthly_token_budget: number | null
   input_cost_per_mtok: string

@@ -11,7 +11,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.ai.providers import ChatTurn
-from app.ai.registry import PROVIDER_KEYS, env_key, env_model, make_adapter, model_for, over_budget, usage_snapshot
+from app.ai.registry import NO_MINORS_BY_TERMS, PROVIDER_KEYS, env_key, env_model, make_adapter, model_for, over_budget, usage_snapshot
 from app.ai.tutor import TutorReply, TutorUnavailable, call_structured, system_prompt
 from app.api.schemas import StrictModel
 from app.core.config import get_settings
@@ -36,6 +36,7 @@ class ProviderOut(BaseModel):
     effective_model_practice: str | None
     env_default_model: str | None
     allow_minor_users: bool
+    minors_forbidden_by_terms: bool = False  # the provider's terms forbid apps for under-18s (Gemini)
     daily_request_limit: int | None
     monthly_token_budget: int | None
     input_cost_per_mtok: Decimal
@@ -94,7 +95,8 @@ def _out(db: Session, cfg: AIProviderConfig) -> ProviderOut:
         model_chat=cfg.model_chat, model_practice=cfg.model_practice,
         effective_model_chat=chat_model, effective_model_practice=model_for(cfg, settings, "practice"),
         env_default_model=env_model(settings, cfg.key),
-        allow_minor_users=cfg.allow_minor_users,
+        allow_minor_users=cfg.allow_minor_users and cfg.key not in NO_MINORS_BY_TERMS,
+        minors_forbidden_by_terms=cfg.key in NO_MINORS_BY_TERMS,
         daily_request_limit=cfg.daily_request_limit, monthly_token_budget=cfg.monthly_token_budget,
         input_cost_per_mtok=cfg.input_cost_per_mtok, output_cost_per_mtok=cfg.output_cost_per_mtok,
         notes=cfg.notes, requests_today=usage.requests_today, tokens_this_month=usage.tokens_this_month,
@@ -118,6 +120,8 @@ def update_provider(
 ) -> ProviderOut:
     cfg = _cfg(db, key)
     changes = body.model_dump(exclude_unset=True, exclude={"confirm_terms_allow_minors"})
+    if changes.get("allow_minor_users") and cfg.key in NO_MINORS_BY_TERMS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This provider's terms do not allow apps used by people under 18, so it cannot be used for them.")
     if changes.get("allow_minor_users") and not cfg.allow_minor_users and not body.confirm_terms_allow_minors:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -108,7 +108,7 @@ def levels(checks) -> dict[str, list[str]]:
 def test_preflight_names_what_must_be_fixed_before_launch():
     with SessionLocal() as db:
         dev = levels(preflight.run_checks(db, Settings(environment="development"), "staging"))
-        assert dev["Environment"] == ["FAIL"] and "FAIL" in dev["Addresses"] and dev["Email"] == ["FAIL"]
+        assert dev["Environment"] == ["FAIL"] and "FAIL" in dev["Addresses"] and dev["Email"] == ["WARN"]  # staging may log emails until Resend is set up
         assert dev["Admin"] == ["FAIL"]  # no super admin yet
         assert dev["Database changes"] == ["PASS"]
         # Staging must never hold the live payment key; production with a test key only warns.
@@ -220,3 +220,14 @@ def test_website_translates_every_system_check_text():
     block = web[web.index("SYSTEM_TEXTS"):web.index("]", web.index("SYSTEM_TEXTS"))]
     listed = {json_str for json_str in re.findall(r'"((?:[^"\\]|\\.)*)"', block)}
     assert templates - listed == set(), f"add to SYSTEM_TEXTS: {sorted(templates - listed)}"
+
+
+def test_staging_may_run_with_emails_in_the_log_but_production_may_not():
+    from app.core.config import Settings
+
+    base = dict(environment="production", database_url="postgresql://x/y", email_backend="console", secret_key="s" * 40)
+    Settings(**base, deployment_stage="staging").validate_for_production()  # no Resend key yet: emails go to the log
+    import pytest
+
+    with pytest.raises(RuntimeError, match="EMAIL_BACKEND=console"):
+        Settings(**base, deployment_stage="production").validate_for_production()

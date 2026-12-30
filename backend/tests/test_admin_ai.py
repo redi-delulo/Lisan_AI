@@ -133,3 +133,20 @@ def test_usage_report_aggregates():
     assert groq["requests"] == 2 and groq["errors"] == 1 and groq["input_tokens"] == 100 and groq["avg_latency_ms"] == 150
     assert r["error_codes"] == {"rate_limited": 1}
     assert r["total_requests"] == 3 and Decimal(str(r["total_cost_estimate_usd"])) == Decimal("0.001")
+
+
+def test_gemini_is_never_used_for_minors(keys):
+    """The Gemini API terms do not allow apps likely to be used by under-18s, so the AI tutor is adults-only on it."""
+    c = admin()
+    r = c.patch("/api/v1/admin/ai/providers/gemini", json={"allow_minor_users": True, "confirm_terms_allow_minors": True}, headers=csrf(c))
+    assert r.status_code == 422
+    rows = {p["key"]: p for p in c.get("/api/v1/admin/ai/providers").json()}
+    assert rows["gemini"]["minors_forbidden_by_terms"] is True and rows["groq"]["minors_forbidden_by_terms"] is False
+    with SessionLocal() as db:
+        # Even if the flag were set in the database directly, a minor never gets Gemini.
+        db.scalar(select(AIProviderConfig).where(AIProviderConfig.key == "gemini")).allow_minor_users = True
+        db.scalar(select(AIProviderConfig).where(AIProviderConfig.key == "groq")).enabled = False
+        db.commit()
+        sel = DbProviderSelector()
+        assert sel.select(db, minor=True, workload="tutor_chat") == []
+        assert [p.name for p in sel.select(db, minor=False, workload="tutor_chat")] == ["gemini"]

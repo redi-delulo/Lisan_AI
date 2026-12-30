@@ -78,7 +78,7 @@ export function PrivacyScreen() {
       </ul>
 
       <h2>Children</h2>
-      <p>Children under 13 can only use Lisan through an account created by a parent or guardian. Students aged 13–17 need a parent or guardian to agree before using the AI tutor. Parents can see their child’s learning, set limits, approve tutor lessons, download data and delete the child’s account.</p>
+      <p>Children under 13 can only use Lisan through an account created by a parent or guardian. Students aged 13–17 need a parent or guardian to agree before using the AI tutor. For now the AI tutor, AI practice and “Ask AI” on textbook chapters are for adults only, because the AI service we use does not allow them for people under 18. Everything else, such as textbooks, exam practice and lessons with tutors, works for every age. Parents can see their child’s learning, set limits, approve tutor lessons, download data and delete the child’s account.</p>
 
       <h2>How long we keep it</h2>
       <p>We keep your data while your account is open. When you delete your account we remove your sign-in, name, chats, practice, results, tutor documents and settings straight away. We keep payment and payout records (without your name) for as long as accounting law requires, and security logs for a limited time.</p>

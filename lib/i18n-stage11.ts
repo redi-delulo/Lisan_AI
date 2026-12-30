@@ -676,6 +676,7 @@ export const am11: Record<string, string> = {
   "Says: 1 year of teaching": "እንደሚለው፦ 1 ዓመት የማስተማር ልምድ",
   "Says: {n} years of teaching": "እንደሚለው፦ {n} ዓመት የማስተማር ልምድ",
   "New documents": "አዲስ ሰነዶች",
+  "This provider's terms do not allow apps used by people under 18. It is used for adults only.": "የዚህ አገልግሎት ሰጪ ውል ከ18 ዓመት በታች ያሉ ሰዎች ለሚጠቀሙባቸው መተግበሪያዎች አይፈቅድም። ለአዋቂዎች ብቻ ይውላል።",
 }
 
 export const ar11: Record<string, string> = {
@@ -1354,4 +1355,5 @@ export const ar11: Record<string, string> = {
   "Says: 1 year of teaching": "يقول: سنة واحدة من التدريس",
   "Says: {n} years of teaching": "يقول: {n} سنوات من التدريس",
   "New documents": "مستندات جديدة",
+  "This provider's terms do not allow apps used by people under 18. It is used for adults only.": "لا تسمح شروط هذا المزوّد بالتطبيقات التي يستخدمها من هم دون 18 عامًا. يُستخدم للبالغين فقط.",
 }

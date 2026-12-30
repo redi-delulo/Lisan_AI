@@ -1,5 +1,7 @@
 # AI providers and children: what the terms say
 
+> **Decision (2026-12-29): Gemini, adults only.** Lisan uses Gemini for now. The code never chooses Gemini for an under-18 account (`NO_MINORS_BY_TERMS` in `app/ai/registry.py`), and Admin → AI providers cannot switch it on for them. Children see the "not available yet for students under 18" message on AI features; all other features work. To open AI to children later, add a provider whose terms allow it and switch on "serve students under 18" for it.
+
 Lisan is for Grades 1–12, so most of its users are under 18. Before you turn on a provider, check what its terms allow.
 This is a summary to help you decide. It is not legal advice, and terms change, so read the current version yourself.
 

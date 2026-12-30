@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc52 — Launch preparation (2026-12-29)
+
+- **AI is adults-only on Gemini:** Gemini's terms do not allow apps for under-18s, so the code never chooses it for a child's account, and Admin → AI providers cannot switch it on for them. Children see the "not available yet for students under 18" message on AI features; everything else works. Privacy policy updated.
+- **Staging without keys:** with `DEPLOYMENT_STAGE=staging`, the backend may run with `EMAIL_BACKEND=console` (emails go to the log); the pre-launch check warns. Production still refuses it.
+- **Store texts:** docs/STORE_SUBMISSION.md has the Google Play foreground-service declaration, Data safety table and App Store review notes.
+- Launch checklist brought up to date.
+
 ## 1.0.0-rc51 — Tutor badges, certificates, private lesson notes, tutor promotions (2026-12-29)
 
 - **Tutor badges:** tutor cards and pages show only what our team checked (ID, background check, each qualification with what it is) and 50+ lessons taught on Lisan. Tutors add the qualification's title when they upload it; staff have a "New documents" tab for live tutors. Years of teaching are shown as what the tutor says. Website and app.
