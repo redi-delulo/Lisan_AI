@@ -11,6 +11,7 @@ import { ReportButton } from "@/components/report-button"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState } from "@/components/shell"
 import { api, ApiError, Child, LessonPackage, TutorBadge, TutorCard, TutorDetail, TutorPromo, TutorSort } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useDataSaver } from "@/lib/data-saver"
 import { useT } from "@/components/i18n-provider"
 import { DiscountField } from "@/components/screens/discount"
 import { AskTutor, GroupList, TutorGroups } from "@/components/screens/groups"
@@ -245,6 +246,7 @@ function timeLabel(iso: string) {
 
 function TutorProfileView({ id }: { id: string }) {
   const tr = useT()
+  const saver = useDataSaver()
   const router = useRouter()
   const { user } = useAuth()
   const [t, setT] = useState<TutorDetail | null>(null)
@@ -324,7 +326,7 @@ function TutorProfileView({ id }: { id: string }) {
           </div>
           <p className="w-full text-2xl font-black text-[var(--navy)] sm:w-auto sm:text-right">{money(t.hourly_rate, t.currency)}<span className="ml-1 text-xs font-bold text-[var(--text-secondary)] sm:ml-0 sm:block">{tr("per hour")}</span></p>
         </div>
-        {t.has_video && <video controls preload="metadata" className="w-full max-w-xl rounded-xl bg-black" src={api.tutorVideoUrl(t.id)} aria-label={tr("Intro video from {name}", { name: t.name })}><track kind="captions" /></video>}
+        {t.has_video && <video controls preload={saver ? "none" : "metadata"} className="w-full max-w-xl rounded-xl bg-black" src={api.tutorVideoUrl(t.id)} aria-label={tr("Intro video from {name}", { name: t.name })}><track kind="captions" /></video>}
         <p className="whitespace-pre-wrap font-medium leading-7 text-[var(--navy)]" dir="auto">{t.bio}</p>
         <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           {t.subjects.map((s) => <span key={s} className="rounded-full bg-[var(--soft-blue)] px-2.5 py-1 text-[var(--navy)]">{s}</span>)}

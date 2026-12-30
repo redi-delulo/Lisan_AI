@@ -16,6 +16,7 @@ import { LessonWhiteboard } from "@/components/lesson-whiteboard"
 import { useT } from "@/components/i18n-provider"
 import { api, ApiError, Booking, CallInfo } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useDataSaver } from "@/lib/data-saver"
 import { BOARD_TOPIC, BoardItem, BoardMessage, apply, readMessage, stateParts } from "@/lib/whiteboard"
 
 type Phase = "ready" | "joining" | "in" | "reconnecting" | "left" | "ended"
@@ -67,7 +68,11 @@ export function LessonScreen() {
   const [phase, setPhase] = useState<Phase>("ready")
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const saver = useDataSaver()
   const [camWanted, setCamWanted] = useState(true)
+  const saverRef = useRef(saver)
+  // Data saver: start with the camera off (the choice can still be changed before joining).
+  useEffect(() => { saverRef.current = saver; if (saver) setCamWanted(false) }, [saver])
   const [micWanted, setMicWanted] = useState(true)
   const [tiles, setTiles] = useState<Tile[]>([])
   const [info, setInfo] = useState<CallInfo | null>(null)
@@ -156,8 +161,10 @@ export function LessonScreen() {
       publishDefaults: { simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h180] },
     })
     room
-      .on(lk.RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
+      .on(lk.RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: import("livekit-client").RemoteTrackPublication) => {
         if (track.kind === lk.Track.Kind.Audio && audioRef.current) audioRef.current.appendChild(track.attach())
+        // Data saver: cameras in low quality; a shared screen stays sharp so it can be read.
+        if (saverRef.current && track.kind === lk.Track.Kind.Video && pub.source === lk.Track.Source.Camera) pub.setVideoQuality(lk.VideoQuality.LOW)
         refresh()
       })
       .on(lk.RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => { track.detach().forEach((el) => el.remove()); refresh() })
@@ -384,6 +391,7 @@ export function LessonScreen() {
                 <label className="inline-flex items-center gap-2 font-bold text-[var(--navy)]"><input type="checkbox" checked={camWanted} onChange={(e) => setCamWanted(e.target.checked)} className="h-5 w-5" /> {t("Camera on")}</label>
               </fieldset>
               <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Slow internet? Join with the camera off: the lesson works well with sound only.")}</p>
+              {saver && <p className="text-sm font-bold text-[var(--green-dark)]" data-testid="saver-note">{t("Data saver is on: the camera starts off and others' cameras are shown in low quality.")}</p>}
               <button type="button" disabled={phase === "joining" || now < opens.getTime()} onClick={() => void join()} className="btn-primary inline-flex items-center gap-2 px-6">
                 {phase === "joining" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Video className="h-5 w-5" />} {t(phase === "left" ? "Join again" : "Join video lesson")}
               </button>

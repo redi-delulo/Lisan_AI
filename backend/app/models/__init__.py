@@ -8,7 +8,7 @@ from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.school import Chapter, Curriculum, DocumentChunk, Grade, GradeSubject, Lesson, StoredFile, Subject, Textbook, TextbookVersion
 from app.models.exams import Assessment, AssessmentQuestion, Attempt, AttemptAnswer, Question
 from app.models.marketplace import (
-    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, LessonHomework, LessonHomeworkSubmission, LessonDispute, GroupWaitlist, LessonNote, Certificate, RescheduleRequest, StudyPlan, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
+    AvailabilityExtra, AvailabilitySlot, Booking, CalendarFeed, LessonFile, Referral, ReferralCode, LessonHomework, LessonHomeworkSubmission, LessonDispute, GroupWaitlist, LessonNote, Certificate, TutorMonthlyReport, RescheduleRequest, StudyPlan, FavouriteTutor, GroupLesson, LessonJoin, LessonPackage, LessonReport, TutorDocument, TutorMessage, TutorProfile, TutorReview, TutorTimeOff, MessageThread,
 )
 from app.models.payments import DiscountCode, GiftCard, Payment, Payout, PayoutAccount
 from app.models.membership import Plan, Subscription
@@ -30,6 +30,8 @@ __all__ = [
     "LessonHomework",
     "LessonDispute",
     "LessonNote",
+    "TutorMonthlyReport",
+    "ReviewCard",
     "Certificate",
     "GroupWaitlist",
     "LessonHomeworkSubmission",
@@ -102,3 +104,4 @@ __all__ = [
     "Subscription",
     "Report",
 ]
+from app.models.reviews import ReviewCard  # noqa: E402

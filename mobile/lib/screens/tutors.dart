@@ -14,6 +14,7 @@ import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'lesson_report.dart';
 import 'report.dart';
+import 'reviews_reports.dart';
 
 class TutorsScreen extends StatefulWidget {
   const TutorsScreen({super.key});
@@ -461,6 +462,7 @@ class LessonsScreen extends StatelessWidget {
             child: list.isEmpty && packs.isEmpty
                 ? ListView(padding: const EdgeInsets.all(16), children: const [Empty('No lessons yet', 'Find a verified tutor and request a lesson.', icon: Icons.event_outlined), CalendarLinkCard()])
                 : ListView(padding: const EdgeInsets.all(16), children: [
+                    const Padding(padding: EdgeInsets.only(bottom: 10), child: MonthlyReportsList()),
                     if (packs.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: PackagesList(list: packs, onChanged: reload)),
                     for (final b in list) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b: b as Map<String, dynamic>, onChanged: reload)),
                     const CalendarLinkCard(),

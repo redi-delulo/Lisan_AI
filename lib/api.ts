@@ -24,7 +24,14 @@ export interface Profile {
   study_reminder?: boolean
   study_reminder_hour?: number
   study_reminder_email?: boolean
+  data_saver?: boolean | null
 }
+
+export type ReviewCard = { id: string; language: string; source: "vocabulary" | "siltigna" | "own"; front: string; back: string; example: string; due_at: string; interval_days: number; reps: number; lapses: number; learned: boolean; has_audio: boolean }
+export type ReviewGrade = "again" | "hard" | "good" | "easy"
+export type ReviewCardIn = { source: "vocabulary"; item_id: string; word: string } | { source: "siltigna"; entry_id: string } | { source: "own"; language: string; front: string; back: string; example?: string }
+export type MonthlyReport = { id: string; month: string; lessons: number; progress: string; next_steps: string; tutor_name: string; student_name: string; updated_at: string }
+export type StudentMonth = { student_id: string; student_name: string; lessons: number; report: MonthlyReport | null }
 
 export interface Notice {
   id: string
@@ -511,6 +518,16 @@ export const api = {
   // Practice
   practiceVocabulary: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
     request<{ id: string; words: VocabWord[]; ai_generated: boolean }>("POST", "/ai/practice/vocabulary", body),
+  reviewSummary: () => request<{ due: number; total: number; learned: number }>("GET", "/reviews/summary"),
+  reviewDue: (limit = 20) => request<ReviewCard[]>("GET", `/reviews/due?limit=${limit}`),
+  reviewCards: (q = "", offset = 0) => request<ReviewCard[]>("GET", `/reviews/cards?q=${encodeURIComponent(q)}&offset=${offset}`),
+  saveReviewCard: (body: ReviewCardIn) => request<ReviewCard>("POST", "/reviews/cards", body),
+  removeReviewCard: (id: string) => request<void>("DELETE", `/reviews/cards/${encodeURIComponent(id)}`),
+  gradeReviewCard: (id: string, grade: ReviewGrade) => request<ReviewCard>("POST", `/reviews/cards/${encodeURIComponent(id)}/grade`, { grade }),
+  tutorMonthlyStudents: (month?: string) => request<StudentMonth[]>("GET", `/tutors/me/monthly-reports${month ? `?month=${month}` : ""}`),
+  writeMonthlyReport: (body: { student_id: string; month: string; progress: string; next_steps: string }) => request<MonthlyReport>("PUT", "/tutors/me/monthly-reports", body),
+  myMonthlyReports: () => request<MonthlyReport[]>("GET", "/bookings/monthly-reports"),
+  childMonthlyReports: (childId: string) => request<MonthlyReport[]>("GET", `/family/children/${encodeURIComponent(childId)}/monthly-reports`),
   practiceGrammar: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>
     request<{ id: string; question: string; options: string[]; topic: string | null; ai_generated: boolean }>("POST", "/ai/practice/grammar", body),
   practiceListening: (body: { language: LanguageCode; explanation_language: LanguageCode; level: Level; topic?: string }) =>

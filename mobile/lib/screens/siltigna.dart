@@ -7,6 +7,7 @@ import '../offline.dart';
 import '../pronunciation.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'reviews_reports.dart';
 
 /// Siltigna (ስልጥኘ): sounds & spelling guide, reviewed dictionary, proverbs, word cards, and "suggest a word".
 /// Only reviewer-approved entries from licensed sources are ever shown.
@@ -323,6 +324,7 @@ class EntryCard extends StatelessWidget {
           Expanded(child: Muted(tr('Source: {name}', {'name': e['source_title']}), size: 11)),
           TextButton(onPressed: () => suggestWord(context, entryId: e['id'] as String), child: Text(tr('Suggest a correction'))),
         ]),
+        if (e['entry_type'] == 'word' || e['entry_type'] == 'phrase') SaveToReviewButton(body: {'source': 'siltigna', 'entry_id': e['id']}),
       ]));
 }
 

@@ -11,6 +11,7 @@ import 'groups_messages.dart';
 import 'homework_plan.dart';
 import 'lesson_extras.dart';
 import 'tutors.dart';
+import 'reviews_reports.dart';
 
 /// For verified tutors (tutor:teach): lesson requests and lessons, and earnings with payout requests.
 /// The payout account (bank details) is set on the website, where the password is asked again.
@@ -18,14 +19,14 @@ class TeachingScreen extends StatelessWidget {
   const TeachingScreen({super.key});
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 5,
+        length: 6,
         child: Scaffold(
           appBar: AppBar(title: Text(tr('Teaching')), actions: [
             MessagesIcon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesScreen()))),
           ],
               bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange,
-                  tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Group lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings')), Tab(text: tr('Time off'))])),
-          body: const TabBarView(children: [TeachingLessons(), MyGroupsView(), EarningsView(), TutorRatingsView(), TimeOffView()]),
+                  tabs: [Tab(text: tr('Lessons')), Tab(text: tr('Group lessons')), Tab(text: tr('Earnings')), Tab(text: tr('Ratings')), Tab(text: tr('Time off')), Tab(text: tr('Monthly reports'))])),
+          body: const TabBarView(children: [TeachingLessons(), MyGroupsView(), EarningsView(), TutorRatingsView(), TimeOffView(), TutorMonthlyReportsView()]),
         ),
       );
 }

@@ -56,6 +56,9 @@ class Api {
     return host == 'localhost' || host == '127.0.0.1';
   }
 
+  /// What the app downloaded from Lisan since it opened (Data saver shows it). Live lessons are not counted.
+  static int downloadedBytes = 0;
+
   Future<dynamic> request(String method, String path, [Object? body]) async {
     if (!serverSetUp) throw ApiError(0, tr('This version of the app is not set up correctly. Please update it from the app store.'));
     // The server answers messages in this language (app/i18n on the server).
@@ -72,6 +75,7 @@ class Api {
       throw ApiError(0, tr('Could not reach Lisan. Check your internet connection and try again.'));
     }
     OfflineStore.instance.offline.value = false;
+    downloadedBytes += res.bodyBytes.length;
     final text = utf8.decode(res.bodyBytes);
     final data = text.isEmpty ? null : jsonDecode(text);
     if (res.statusCode >= 400) {

@@ -14,6 +14,7 @@ import { LessonFiles } from "@/components/screens/lesson-extras"
 import { HomeworkToDo, LessonHomework, LessonTimeTools } from "@/components/screens/homework"
 import { DisputeTools } from "@/components/screens/disputes"
 import { LessonNote } from "@/components/screens/certificates"
+import { MonthlyReportsList } from "@/components/screens/monthly-reports"
 import { api, HowItWent, LessonPackage, LessonReport, ApiError, Booking, SeriesResult } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n-provider"
@@ -285,6 +286,7 @@ export function BookingsScreen() {
       {msg && <SuccessState message={msg} />}
       {payMsg && (payMsg.ok ? <SuccessState message={payMsg.text} /> : <ErrorState message={payMsg.text} />)}
       {tab === "student" && <HomeworkToDo />}
+      {tab === "student" && <MonthlyReportsList />}
       {tab === "student" && <Packages reload={pkgReload} />}
       {shown.length === 0 && <Card><EmptyState title={tab === "tutor" ? "No requests yet" : "No lessons yet"} text={tab === "tutor" ? "Requests from students appear here." : "Find a verified tutor and request a lesson."} action={tab === "student" ? <Link href="/tutors" className="btn-primary inline-flex items-center px-6">{t("Find Tutors")}</Link> : undefined} /></Card>}
       {shown.map((b) => (

@@ -27,7 +27,8 @@ from app.models.ai import AIConversation, AIMessage, AIPracticeItem, AIUsageReco
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
-from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, GroupWaitlist, LessonNote, Certificate, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
+from app.models.reviews import ReviewCard
+from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, GroupWaitlist, LessonNote, Certificate, TutorMonthlyReport, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
 from app.models.payments import GiftCard, Payment, Payout, PayoutAccount
@@ -112,6 +113,10 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "gifts_received": [{"amount_cents": g.amount_cents, "claimed_at": _iso(g.claimed_at) if g.claimed_at else None, "expires_at": _iso(g.expires_at) if g.expires_at else None}
                            for g in db.scalars(select(GiftCard).where(GiftCard.owner_user_id == user.id))],
         "group_waiting_lists": len(db.scalars(select(GroupWaitlist.id).where(GroupWaitlist.user_id == user.id, GroupWaitlist.status == "waiting")).all()),
+        "word_cards": [{"language": c.language, "front": c.front, "back": c.back, "example": c.example, "due_at": c.due_at.isoformat()}
+                       for c in db.scalars(select(ReviewCard).where(ReviewCard.user_id == user.id))],
+        "monthly_reports_about_me": [{"month": r.month, "progress": r.progress, "next_steps": r.next_steps}
+                                     for r in db.scalars(select(TutorMonthlyReport).where(TutorMonthlyReport.student_user_id == user.id))],
         "lesson_notes": [{"booking_id": n.booking_id, "text": n.text} for n in db.scalars(select(LessonNote).where(LessonNote.user_id == user.id))],
         "certificates": [{"code": c.code, "title": c.title, "detail": c.detail, "issued_at": c.issued_at.isoformat(), "revoked": c.revoked_at is not None}
                          for c in db.scalars(select(Certificate).where(Certificate.user_id == user.id))],
@@ -168,6 +173,8 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(StudyPlan).where(StudyPlan.user_id == user.id))
     db.execute(delete(GroupWaitlist).where(GroupWaitlist.user_id == user.id))
     db.execute(delete(LessonNote).where(LessonNote.user_id == user.id))
+    db.execute(delete(ReviewCard).where(ReviewCard.user_id == user.id))
+    db.execute(delete(TutorMonthlyReport).where(TutorMonthlyReport.student_user_id == user.id))
     db.execute(delete(Certificate).where(Certificate.user_id == user.id))  # a deleted account's certificates no longer check as valid
     # Gifts they bought keep their amounts for the books, without the receiver's email or the message.
     for g in db.scalars(select(GiftCard).where(GiftCard.buyer_user_id == user.id)):

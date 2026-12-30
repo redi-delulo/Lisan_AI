@@ -21,6 +21,7 @@ import 'package:lisan_ai/screens/lesson_report.dart';
 import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/groups_messages.dart';
 import 'package:lisan_ai/screens/badges_certs.dart';
+import 'package:lisan_ai/screens/reviews_reports.dart';
 import 'package:lisan_ai/screens/homework_plan.dart';
 import 'package:lisan_ai/ui.dart' show birr;
 import 'package:lisan_ai/screens/lesson_extras.dart';
@@ -91,6 +92,11 @@ Map<String, dynamic> thread() => {'id': 'M1', 'role': 'user', 'tutor_id': 'T1', 
       'reported': false, 'can_send': true,
       'messages': [{'id': 'x1', 'mine': true, 'sender': 'user', 'body': 'Do you teach algebra?', 'created_at': '2026-12-21T09:00:00Z'},
                    {'id': 'x0', 'mine': false, 'sender': 'tutor', 'body': 'Yes, every evening.', 'created_at': '2026-12-21T09:30:00Z'}]};
+
+var reviewQueue = <Map<String, dynamic>>[];
+Map<String, dynamic> reviewCard(String id, String front) => {'id': id, 'language': front == 'harvest' ? 'en' : 'am', 'source': 'own', 'front': front,
+      'back': front == 'harvest' ? 'gathering crops' : 'house', 'example': '', 'due_at': '2026-12-30T10:00:00Z', 'interval_days': 0.0, 'reps': 0, 'lapses': 0,
+      'learned': false, 'has_audio': false};
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -272,6 +278,19 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'badges': [{'key': 'id_checked', 'label': 'ID checked', 'detail': ''}, {'key': 'qualification', 'label': 'Qualification checked', 'detail': 'BEd Mathematics'}],
              'years_experience': 6, 'promo': {'kind': 'first_discount', 'percent': 20}},
           ]);
+        case '/api/v1/reviews/summary':
+          return json({'due': reviewQueue.length, 'total': 2, 'learned': 0});
+        case '/api/v1/reviews/due':
+          return json(reviewQueue);
+        case '/api/v1/reviews/cards':
+          if (req.method == 'POST') return json({...reviewCard('R9', jsonDecode(req.body)['front'] as String? ?? 'x')}, 201);
+          return json([reviewCard('R1', 'ቤት'), reviewCard('R2', 'harvest')]);
+        case '/api/v1/reviews/cards/R1/grade':
+          reviewQueue.removeWhere((c) => c['id'] == 'R1');
+          return json(reviewCard('R1', 'ቤት'));
+        case '/api/v1/bookings/monthly-reports':
+          return json([{'id': 'MR1', 'month': '2026-11', 'lessons': 3, 'progress': 'Reads short stories with confidence.', 'next_steps': 'Practise long vowels.',
+                        'tutor_name': 'Hana T', 'student_name': 'Sara', 'updated_at': '2026-12-02T10:00:00Z'}]);
         case '/api/v1/certificates/me':
           return json([{'code': 'ABCD-EFGH-JKLM', 'kind': 'streak', 'title': '30-day learning streak', 'detail': '', 'holder_name': 'Sara Ali',
                         'issued_at': '2026-12-20T10:00:00Z', 'revoked': false, 'streak_days': 30}]);
@@ -1778,6 +1797,49 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('30-day learning streak'), findsOneWidget);
     expect(find.textContaining('ABCD-EFGH-JKLM'), findsOneWidget);
+  });
+
+  testWidgets('word review: show, grade, add; data saver; monthly report', (tester) async {
+    final seen = <http.Request>[];
+    reviewQueue = [reviewCard('R1', 'ቤት')];
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const WordReviewScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('ቤት'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('show-answer')));
+    await tester.pump();
+    expect(find.text('house'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('grade-good')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/reviews/cards/R1/grade').body), {'grade': 'good'});
+    expect(find.text('Well done! You reviewed 1 words.'), findsOneWidget);
+    // My words: the list and adding one.
+    await tester.tap(find.text('My words'));
+    await tester.pumpAndSettle();
+    expect(find.text('harvest'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('add-word')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('word-front')), 'kitab');
+    await tester.enterText(find.byKey(const Key('word-back')), 'book');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save word'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final added = jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/reviews/cards' && r.method == 'POST').body);
+    expect(added, {'source': 'own', 'language': 'en', 'front': 'kitab', 'back': 'book', 'example': ''});
+    await tester.pump(const Duration(seconds: 5));
+    // Data saver.
+    expect(session.dataSaver, false);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const DataSaverScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('data-saver')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/me/profile').body), {'data_saver': true});
+    expect(session.dataSaver, true);
+    // A monthly report from the tutor.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const Scaffold(body: SingleChildScrollView(child: MonthlyReportsList())))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Reads short stories with confidence.'), findsOneWidget);
+    expect(find.textContaining('Hana T'), findsOneWidget);
   });
 
 }

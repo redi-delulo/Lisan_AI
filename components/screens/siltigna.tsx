@@ -6,6 +6,7 @@ import { BookOpen, CheckCircle2, Clock3, HandHeart, Languages, Lightbulb, Loader
 
 import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
+import { SaveToReview } from "@/components/screens/reviews"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { PhraseRequest, SiltignaGuide, api, ApiError, SiltignaEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -90,6 +91,7 @@ function EntryCard({ e }: { e: SiltignaEntry }) {
       {e.example_siltigna && <p className="font-ethiopic text-sm italic text-[var(--navy)]">“{e.example_siltigna}” — {e.example_amharic}</p>}
       {e.note && <p className="font-ethiopic text-sm text-[var(--text-secondary)]">{e.note}</p>}
       <p className="text-xs font-semibold text-[var(--text-muted)]">{t("Source: {name}", { name: e.source_title + (e.source_ref ? `, ${e.source_ref}` : "") })}</p>
+      {(e.entry_type === "word" || e.entry_type === "phrase") && <SaveToReview card={{ source: "siltigna", entry_id: e.id }} />}
     </Card>
   )
 }
@@ -158,6 +160,7 @@ function WordCards() {
               {open.has(c.id) ? <span className="font-ethiopic mt-2 block font-semibold text-[var(--green-dark)]">አማርኛ: {c.amharic_text}</span> : <span className="mt-2 block text-sm font-bold text-[var(--orange-text)]">{t("Show meaning")}</span>}
             </button>
             {c.has_audio && <PlayPronunciation entryId={c.id} label={c.siltigna_text} className="absolute end-3 top-3" />}
+            <SaveToReview card={{ source: "siltigna", entry_id: c.id }} className="mx-4 mb-3" />
           </div>
         ))}
       </div>

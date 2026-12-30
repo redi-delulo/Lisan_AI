@@ -109,6 +109,8 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
   @override
   void initState() {
     super.initState();
+    // Data saver: start with the camera off (it can still be switched on before joining).
+    _cam = !context.read<Session>().dataSaver;
     _tick = Timer.periodic(const Duration(seconds: 20), (_) { if (mounted && _phase == _Phase.ready) setState(() {}); });
   }
 
@@ -147,6 +149,12 @@ class _LessonCallScreenState extends State<LessonCallScreen> {
             if (_chat.length > 100) _chat.removeAt(0);
           });
         } catch (_) {/* not a chat message */}
+      })
+      ..on<TrackSubscribedEvent>((e) {
+        // Data saver: other people's cameras in low quality; a shared screen stays sharp so it can be read.
+        if (mounted && context.read<Session>().dataSaver && e.publication.source == TrackSource.camera) {
+          unawaited(e.publication.setVideoQuality(VideoQuality.LOW));
+        }
       })
       ..on<ParticipantConnectedEvent>((e) {
         // The tutor's board is the one everyone sees: send it to whoever has just joined.

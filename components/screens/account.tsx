@@ -4,7 +4,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { Camera, CircleHelp, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
+import { Camera, CircleHelp, Gauge, KeyRound, LogOut, Search, ShieldCheck, Users } from "lucide-react"
 
 import { ModerationPanel, OverviewPanel } from "@/components/screens/admin-console"
 import { SystemPanel } from "@/components/screens/admin-system"
@@ -18,6 +18,7 @@ import { SecurityCard } from "@/components/screens/security"
 import { InviteFriendsCard } from "@/components/screens/lesson-extras"
 import { GiftsCard } from "@/components/screens/gifts"
 import { CertificatesCard } from "@/components/screens/certificates"
+import { formatBytes, usageThisMonth, useDataSaver } from "@/lib/data-saver"
 import { Avatar, Card, EmptyState, ErrorState, LoadingState, roleLabel, SuccessState } from "@/components/shell"
 import { AdminUser, api, ApiError, AuditEntry } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -118,6 +119,7 @@ export function ProfileScreen() {
       </Card>
 
       <ReadingPrefsCard />
+      <DataSaverCard />
       {user.roles.includes("student") && <StudyReminderCard />}
       {user.permissions.includes("family:manage") && <WeeklyEmailCard />}
       {!user.is_minor && <InviteFriendsCard />}
@@ -323,6 +325,36 @@ function Pager({ total, offset, size, onPage }: { total: number; offset: number;
       <span>{t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(offset + size, total), total })}</span>
       <button type="button" disabled={offset + size >= total} onClick={() => onPage(offset + size)} className="btn-secondary min-h-0 px-4 py-2">{t("Next")}</button>
     </div>
+  )
+}
+
+function DataSaverCard() {
+  const t = useT()
+  const { locale } = useI18n()
+  const { user, setUser } = useAuth()
+  const on = useDataSaver()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [used, setUsed] = useState<number | null>(null)
+  useEffect(() => { setUsed(usageThisMonth()) }, [])
+  if (!user) return null
+  async function save(v: boolean) {
+    setBusy(true)
+    setError(null)
+    try { setUser(await api.updateProfile({ data_saver: v })) } catch { setError(t("Could not save. Please try again.")) } finally { setBusy(false) }
+  }
+  return (
+    <Card className="space-y-2" data-testid="data-saver">
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Gauge className="h-5 w-5 text-[var(--orange)]" /> {t("Data saver")}</h2>
+      <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("For slow or costly internet. Video lessons start with the camera off and show others' cameras in low quality; videos download only when you press play.")}</p>
+      <label className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]">
+        <input type="checkbox" name="data_saver" checked={on} disabled={busy} onChange={(e) => void save(e.target.checked)} className="h-5 w-5 accent-[var(--orange)]" />
+        {t("Use data saver")}
+      </label>
+      {user.profile.data_saver == null && on && <p className="text-xs font-semibold text-[var(--text-secondary)]">{t("On because your browser asks to save data.")}</p>}
+      {used !== null && <p className="text-sm font-semibold text-[var(--navy)]">{t("This month this browser downloaded about {amount} from Lisan (live lessons not counted).", { amount: formatBytes(used, locale) })}</p>}
+      {error && <ErrorState message={error} />}
+    </Card>
   )
 }
 

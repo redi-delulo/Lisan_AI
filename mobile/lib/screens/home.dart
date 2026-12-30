@@ -11,6 +11,7 @@ import 'listening.dart';
 import 'notices.dart';
 import 'classes.dart';
 import 'siltigna.dart';
+import 'reviews_reports.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenTab});
@@ -64,6 +65,7 @@ class HomeScreen extends StatelessWidget {
               _Tile(Icons.trending_up, tr('My progress'), tr('This week in numbers'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen()))),
               _Tile(Icons.school_outlined, tr('Classes'), context.read<Session>().can('classes:teach') ? tr('Your classes and this week') : tr('Homework from your teacher'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ClassesScreen()))),
               _Tile(Icons.emoji_events_outlined, tr('Competitions'), tr('Maths, science, English, coding'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompetitionsScreen()))),
+              _Tile(Icons.style_outlined, tr('Word review'), tr('Words you saved come back just before you would forget them.'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WordReviewScreen()))),
               _Tile(Icons.headphones, tr('Listening'), tr('Hear a story, answer questions'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ListeningScreen()))),
               _Tile(Icons.translate, Lang.instance.code == 'am' ? 'ስልጥኛ' : 'ስልጥኘ ${tr('Siltigna')}', tr('Sounds, words and proverbs'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SiltignaScreen()))),
               _Tile(Icons.workspace_premium, tr('Plans'), tr('More AI time each day'), () => onOpenTab(4)),

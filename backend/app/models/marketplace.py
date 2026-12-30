@@ -49,6 +49,8 @@ class TutorProfile(IdMixin, TimestampMixin, Base):
     video_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     # When people who saved this tutor were last told about new free times (at most once a day).
     times_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The month (YYYY-MM) the tutor was last reminded to write monthly reports for, so it happens once.
+    report_reminded_month: Mapped[str | None] = mapped_column(String(7))
     # Years of teaching the tutor says they have (shown as "says", not as a checked badge).
     years_experience: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     # A promotion for new students: none | first_discount (promo_percent off the first lesson) | trial (a 30-minute first lesson for trial_price).
@@ -298,6 +300,22 @@ class GroupWaitlist(IdMixin, Base):
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)  # why a turn was skipped
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TutorMonthlyReport(IdMixin, Base):
+    """A tutor's short monthly progress report on one student, for the student or (for a child) the parent."""
+
+    __tablename__ = "tutor_monthly_reports"
+    __table_args__ = (UniqueConstraint("tutor_profile_id", "student_user_id", "month", name="uq_tutor_monthly_reports_once"),)
+
+    tutor_profile_id: Mapped[str] = mapped_column(ForeignKey("tutor_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    student_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    month: Mapped[str] = mapped_column(String(7), nullable=False)  # YYYY-MM, in UTC
+    lessons: Mapped[int] = mapped_column(Integer, nullable=False)  # completed lessons that month, when it was written
+    progress: Mapped[str] = mapped_column(Text, nullable=False)
+    next_steps: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
 class LessonNote(IdMixin, Base):
