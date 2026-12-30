@@ -74,6 +74,9 @@ class ProfileOut(BaseModel):
     study_reminder_hour: int = 18
     study_reminder_email: bool = False
     data_saver: bool | None = None  # None = not chosen yet
+    high_contrast: bool = False
+    easy_reading: bool = False
+    reduce_motion: bool = False
     preferred_language: str
     learning_language: str | None
     proficiency_level: str | None
@@ -119,6 +122,9 @@ class ProfileUpdateIn(StrictModel):
     study_reminder_hour: int | None = Field(default=None, ge=0, le=23)
     study_reminder_email: bool | None = None
     data_saver: bool | None = None
+    high_contrast: bool | None = None
+    easy_reading: bool | None = None
+    reduce_motion: bool | None = None
 
     @field_validator("country")
     @classmethod

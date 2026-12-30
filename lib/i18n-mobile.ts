@@ -204,6 +204,7 @@ export const amM: Record<string, string> = {
   "Tap “Save for review” on a Siltigna word, or add your own in My words.": "በስልጢኛ ቃል ላይ «ለክለሳ አስቀምጥ»ን ይንኩ፣ ወይም በየእኔ ቃላት ውስጥ የራስዎን ይጨምሩ።",
   "No monthly reports yet": "እስካሁን ወርሃዊ ሪፖርት የለም",
   "Tutors write one each month for students they taught.": "አስጠኚዎች ላስተማሯቸው ተማሪዎች በየወሩ አንድ ይጽፋሉ።",
+  "Your choice applies on all your devices.": "ምርጫዎ በሁሉም መሣሪያዎችዎ ላይ ይሠራል።",
 }
 
 export const arM: Record<string, string> = {
@@ -406,4 +407,5 @@ export const arM: Record<string, string> = {
   "Tap “Save for review” on a Siltigna word, or add your own in My words.": "اضغط «احفظ للمراجعة» على كلمة سلطية، أو أضف كلماتك في كلماتي.",
   "No monthly reports yet": "لا تقارير شهرية بعد",
   "Tutors write one each month for students they taught.": "يكتب المدرسون تقريرًا كل شهر للطلاب الذين درّسوهم.",
+  "Your choice applies on all your devices.": "يُطبَّق اختيارك على جميع أجهزتك.",
 }

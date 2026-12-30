@@ -9,6 +9,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { ClassReportView } from "@/components/screens/class-report"
+import { ClassBoardPanel } from "@/components/screens/goals"
 import { api, ApiError, ClassCard, ClassDetail, GuardianClassRequest, HomeworkItem, MyClasses } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -105,6 +106,13 @@ function StudentClasses({ quiet = false }: { quiet?: boolean }) {
           )}
           <ShareWeek membershipId={c.membership_id} on={c.shares_week} canChange={c.shares_week ? c.can_stop : c.can_share} teacher={c.teacher}
             help={c.can_share ? undefined : t("Your parent or guardian can turn this on.")} onChanged={() => void load()} />
+          {c.leaderboard_on && (
+            <>
+              <ClassBoardPanel key={`${c.id}-${c.on_board}`} classId={c.id} />
+              <BoardSwitch membershipId={c.membership_id} on={!!c.on_board} canChange={c.on_board ? true : !!c.can_show_on_board}
+                help={c.can_show_on_board ? undefined : t("Your parent or guardian can put you back on the board.")} onChanged={() => void load()} />
+            </>
+          )}
         </Card>
       ))}
     </section>
@@ -140,6 +148,35 @@ function ShareWeek({ membershipId, on, canChange, teacher, help, child, onChange
   )
 }
 
+/** Show me (or my child) on the class's weekly board, by first name only. */
+function BoardSwitch({ membershipId, on, canChange, help, child, onChanged }: { membershipId: string; on: boolean; canChange: boolean; help?: string; child?: string; onChanged: () => void }) {
+  const t = useT()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const id = `board-${membershipId}`
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try { await api.setOnBoard(membershipId, !on); onChanged() } catch (e) { setError(errorText(e, t)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="rounded-xl bg-[var(--soft-blue)] p-3">
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="min-w-0 flex-1 text-sm font-bold text-[var(--navy)]">
+          {child ? t("Show {child} on the class board", { child }) : t("Show me on the class board")}
+          <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t("Only the first name and this week's points. Classmates and the teacher can see it.")}</span>
+        </label>
+        <button id={id} type="button" role="switch" aria-checked={on} disabled={busy || !canChange} onClick={() => void toggle()}
+          className={cn("relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-[var(--green-dark)]" : "bg-[#9aa5b4]")}>
+          <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", on ? "start-6" : "start-1")} aria-hidden />
+        </button>
+      </div>
+      {help && !on && <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">{help}</p>}
+      {error && <p role="alert" className="mt-1 text-sm font-bold text-[var(--error)]">{error}</p>}
+    </div>
+  )
+}
+
 /** Guardians: their children's classes, with sharing on or off (My Family). */
 export function GuardianClasses() {
   const t = useT()
@@ -155,6 +192,7 @@ export function GuardianClasses() {
           <p className="font-black text-[var(--navy)]">{m.child} · {m.class_name}</p>
           <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Teacher: {name}", { name: m.teacher })}{m.grade_subject ? ` · ${gsLabel(m.grade_subject, t)}` : ""}</p>
           <ShareWeek membershipId={m.membership_id} on={m.shares_week} canChange teacher={m.teacher} child={m.child} onChanged={load} />
+          {m.board_on && <BoardSwitch membershipId={m.membership_id} on={!!m.on_board} canChange child={m.child} onChanged={load} />}
         </Card>
       ))}
     </section>
@@ -268,6 +306,16 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
         <button type="button" onClick={() => { void navigator.clipboard?.writeText(c.join_code); setCopied(true) }} className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-2 text-sm"><Copy className="h-4 w-4" /> {copied ? t("Copied") : t("Copy code {code}", { code: c.join_code })}</button>
         <button type="button" onClick={() => window.confirm(t("Make a new code? The old code will stop working.")) && void run(() => api.newClassCode(c.id))} className="btn-secondary inline-flex min-h-0 items-center gap-1 px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" /> {t("New code")}</button>
         <button type="button" onClick={() => void run(() => api.updateClass(c.id, { status: c.status === "active" ? "archived" : "active" }))} className="btn-secondary min-h-0 px-3 py-2 text-sm">{c.status === "active" ? t("Archive") : t("Reopen")}</button>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-[var(--border)] p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="me-auto text-sm font-bold text-[var(--navy)]">{t("Weekly class board")}
+            <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t("Off by default. Shows first names and points for this week. Students and guardians can take a name off.")}</span>
+          </p>
+          <button type="button" data-testid="board-toggle" onClick={() => void run(() => api.updateClass(c.id, { leaderboard_on: !c.leaderboard_on }))} className="btn-secondary min-h-0 px-3 py-2 text-sm">{c.leaderboard_on ? t("Turn off the board") : t("Turn on the board")}</button>
+        </div>
+        {c.leaderboard_on && <ClassBoardPanel key={tick} classId={c.id} />}
       </div>
 
       {c.status === "active" && <HomeworkForm classId={c.id} onSaved={() => void run(async () => {})} />}

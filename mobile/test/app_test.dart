@@ -22,8 +22,9 @@ import 'package:lisan_ai/screens/teaching.dart';
 import 'package:lisan_ai/screens/groups_messages.dart';
 import 'package:lisan_ai/screens/badges_certs.dart';
 import 'package:lisan_ai/screens/reviews_reports.dart';
+import 'package:lisan_ai/screens/goals_access.dart';
 import 'package:lisan_ai/screens/homework_plan.dart';
-import 'package:lisan_ai/ui.dart' show birr;
+import 'package:lisan_ai/ui.dart' show birr, lisanTheme;
 import 'package:lisan_ai/screens/lesson_extras.dart';
 import 'package:lisan_ai/screens/tutor_more.dart';
 import 'package:lisan_ai/screens/tutor_ratings.dart';
@@ -97,6 +98,10 @@ var reviewQueue = <Map<String, dynamic>>[];
 Map<String, dynamic> reviewCard(String id, String front) => {'id': id, 'language': front == 'harvest' ? 'en' : 'am', 'source': 'own', 'front': front,
       'back': front == 'harvest' ? 'gathering crops' : 'house', 'example': '', 'due_at': '2026-12-30T10:00:00Z', 'interval_days': 0.0, 'reps': 0, 'lapses': 0,
       'learned': false, 'has_audio': false};
+
+Map<String, dynamic> goalNow = {};
+Map<String, dynamic> emptyGoal() => {'kind': null, 'target': 0, 'progress': 0, 'reached': false, 'week_start': '2026-12-28', 'days_left': 5,
+    'set_by_parent': false, 'freeze_available': true, 'freeze_used_this_month': false, 'current_streak': 0};
 
 MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
       seen.add(req);
@@ -278,6 +283,20 @@ MockClient fakeBackend(List<http.Request> seen) => MockClient((req) async {
              'badges': [{'key': 'id_checked', 'label': 'ID checked', 'detail': ''}, {'key': 'qualification', 'label': 'Qualification checked', 'detail': 'BEd Mathematics'}],
              'years_experience': 6, 'promo': {'kind': 'first_discount', 'percent': 20}},
           ]);
+        case '/api/v1/goals/me':
+          if (req.method == 'PUT') {
+            final b = jsonDecode(req.body) as Map;
+            goalNow = {...goalNow, 'kind': b['kind'], 'target': b['target'], 'progress': 1};
+          }
+          return json(goalNow);
+        case '/api/v1/goals/freeze':
+          goalNow = {...goalNow, 'freeze_available': false, 'freeze_used_this_month': true, 'current_streak': 5};
+          return json(goalNow);
+        case '/api/v1/classes/K1/board':
+          return json({'on': true, 'week_start': '2026-12-28', 'my_place': 1, 'rows': [
+            {'place': 1, 'name': 'Sara', 'me': true, 'points': 25, 'days': 2, 'exercises': 1, 'words': 0},
+            {'place': 2, 'name': 'Abel', 'me': false, 'points': 10, 'days': 1, 'exercises': 0, 'words': 0},
+          ]});
         case '/api/v1/reviews/summary':
           return json({'due': reviewQueue.length, 'total': 2, 'learned': 0});
         case '/api/v1/reviews/due':
@@ -1840,6 +1859,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Reads short stories with confidence.'), findsOneWidget);
     expect(find.textContaining('Hana T'), findsOneWidget);
+  });
+
+  testWidgets('weekly goal and streak freeze; easier reading; class board', (tester) async {
+    final seen = <http.Request>[];
+    goalNow = emptyGoal();
+    final session = Session(Api(client: fakeBackend(seen)));
+    await session.login('sara@example.com', 'right-password');
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const Scaffold(body: SingleChildScrollView(child: WeeklyGoalCard())))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Set a small goal for each week. It helps you keep going.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('goal-edit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('goal-kind-exercises')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('goal-target')), '12');
+    await tester.tap(find.byKey(const Key('goal-save')));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/goals/me' && r.method == 'PUT').body), {'kind': 'exercises', 'target': 12});
+    expect(find.text('1 of 12 exercises this week'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('use-freeze')));
+    await tester.pumpAndSettle();
+    expect(seen.any((r) => r.url.path == '/api/v1/goals/freeze' && r.method == 'POST'), true);
+    expect(find.text('You used this month’s streak freeze. You get a new one next month.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    // Easier to see and read.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const EasyReadingScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('pref-high_contrast')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(jsonDecode(seen.lastWhere((r) => r.url.path == '/api/v1/me/profile').body), {'high_contrast': true});
+    expect(session.highContrast, true);
+    expect(lisanTheme(highContrast: true).scaffoldBackgroundColor, Colors.white);
+    // The class board: first names and points, my row marked.
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: session, child: MaterialApp(key: UniqueKey(), home: const Scaffold(body: SingleChildScrollView(child: ClassBoardView(classId: 'K1'))))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1. Sara (you)'), findsOneWidget);
+    expect(find.text('10 points'), findsOneWidget);
   });
 
 }

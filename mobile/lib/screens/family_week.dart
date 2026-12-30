@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'goals_access.dart';
 import 'classes.dart';
 import 'lesson_report.dart';
 
@@ -79,6 +80,10 @@ class _FamilyWeekState extends State<FamilyWeek> {
                   Text(tr('Teacher: {name}', {'name': m['teacher']}), style: const TextStyle(color: Brand.textSecondary)),
                   const SizedBox(height: 8),
                   ShareWeekTile(membershipId: m['membership_id'] as String, on: m['shares_week'] == true, canStart: true, teacher: m['teacher'] as String, child: m['child'] as String, onChanged: reload),
+                  if (m['board_on'] == true) ...[
+                    const SizedBox(height: 8),
+                    BoardSwitchTile(membershipId: m['membership_id'] as String, on: m['on_board'] == true, canShow: true, child: m['child'] as String, onChanged: reload),
+                  ],
                 ])),
               ),
           ],

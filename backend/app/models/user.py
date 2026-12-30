@@ -59,6 +59,10 @@ class Profile(IdMixin, TimestampMixin, Base):
     # Data saver: fewer and smaller downloads for slow or costly internet (camera off by default in lessons, low video
     # quality, no video preloading). None = not chosen yet (the website then follows the browser's Save-Data hint).
     data_saver: Mapped[bool | None] = mapped_column(Boolean)
+    # Easier reading (website and app): high-contrast colours, an easy-reading English font with more spacing, less motion.
+    high_contrast: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    easy_reading: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
 
     user: Mapped[User] = relationship(back_populates="profile")
 

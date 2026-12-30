@@ -23,10 +23,33 @@ class Brand {
 /// fallback, so they name it too.
 const _fallback = ['NotoSansEthiopic', 'NotoSansArabic'];
 
-ThemeData lisanTheme() {
+/// [highContrast]: black text, darker borders and no soft page tint. [easyReading]: more space between lines,
+/// letters and words. Both come from Profile → Easier to see and read.
+ThemeData lisanTheme({bool highContrast = false, bool easyReading = false}) {
   // Bundled Noto fonts are the fallback for Ethiopic (Amharic, Siltigna) and Arabic letters.
   final base = ThemeData(useMaterial3: true, fontFamilyFallback: _fallback,
       colorScheme: ColorScheme.fromSeed(seedColor: Brand.orange, primary: Brand.orange, secondary: Brand.navy));
+  final theme = _baseTheme(base);
+  if (!highContrast && !easyReading) return theme;
+  var text = theme.textTheme;
+  if (highContrast) text = text.apply(bodyColor: Colors.black, displayColor: Colors.black);
+  if (easyReading) text = text.apply(heightFactor: 1.25, letterSpacingDelta: 0.3, wordSpacingDelta: 2);
+  const strong = Color(0xFF4A5B78);
+  return theme.copyWith(
+    textTheme: text,
+    scaffoldBackgroundColor: highContrast ? Colors.white : theme.scaffoldBackgroundColor,
+    cardTheme: highContrast
+        ? CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: strong, width: 1.5)))
+        : theme.cardTheme,
+    outlinedButtonTheme: highContrast
+        ? OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: Colors.black, minimumSize: const Size(48, 44),
+            side: const BorderSide(color: strong, width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontFamilyFallback: _fallback), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))
+        : theme.outlinedButtonTheme,
+  );
+}
+
+ThemeData _baseTheme(ThemeData base) {
   return base.copyWith(
     scaffoldBackgroundColor: Brand.softBlue,
     appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Brand.navy, elevation: 0, centerTitle: false,

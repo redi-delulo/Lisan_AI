@@ -1,6 +1,6 @@
 "use client"
 
-/** Profile card: choose the Amharic/Siltigna font, the Arabic font and the text size, with a live preview. */
+/** Profile card: choose the Amharic/Siltigna font, the Arabic font, the text size, high contrast, easy reading and less motion, with a live preview. */
 import { useEffect, useState } from "react"
 import { Type } from "lucide-react"
 
@@ -22,6 +22,9 @@ export function ReadingPrefsCard() {
     ethiopic_font: user?.profile.ethiopic_font ?? "sans",
     arabic_font: user?.profile.arabic_font ?? "sans",
     text_size: user?.profile.text_size ?? "normal",
+    high_contrast: !!user?.profile.high_contrast,
+    easy_reading: !!user?.profile.easy_reading,
+    reduce_motion: !!user?.profile.reduce_motion,
   })
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +48,7 @@ export function ReadingPrefsCard() {
 
   return (
     <Card className="space-y-4">
-      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Type className="h-5 w-5 text-[var(--orange)]" /> {t("Reading: fonts and text size")}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-black text-[var(--navy)]"><Type className="h-5 w-5 text-[var(--orange)]" /> {t("Reading: fonts, text size and contrast")}</h2>
       {msg && <SuccessState message={msg} />}
       {error && <ErrorState message={error} />}
 
@@ -82,6 +85,23 @@ export function ReadingPrefsCard() {
             <button key={z.value} type="button" aria-pressed={prefs.text_size === z.value} onClick={() => void choose({ text_size: z.value })} className={cn("rounded-xl border px-4 py-2 font-bold", prefs.text_size === z.value ? "border-[var(--orange-text)] bg-[var(--orange-text)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]")}>{t(z.label)}</button>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-black text-[var(--navy)]">{t("Easier to see and read")}</legend>
+        {([
+          ["high_contrast", "High contrast", "Darker text and borders, and clear outlines around the item you are on."],
+          ["easy_reading", "Easy reading", "More space between lines, words and letters."],
+          ["reduce_motion", "Less motion", "Stops moving effects and animations."],
+        ] as const).map(([key, label, note]) => (
+          <label key={key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-white p-3">
+            <input type="checkbox" data-testid={`pref-${key}`} className="mt-1 h-5 w-5 accent-[var(--orange-text)]" checked={prefs[key]} onChange={(e) => void choose({ [key]: e.target.checked })} />
+            <span>
+              <span className="block text-sm font-bold text-[var(--navy)]">{t(label)}</span>
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t(note)}</span>
+            </span>
+          </label>
+        ))}
       </fieldset>
 
       <div className="space-y-2 rounded-xl bg-[var(--soft-blue)] p-4">

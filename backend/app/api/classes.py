@@ -124,7 +124,7 @@ def _class_card(db: Session, c: Classroom) -> dict:
     members = db.scalars(select(ClassMember.status).where(ClassMember.class_id == c.id)).all()
     return {"id": c.id, "name": c.name, "status": c.status, "join_code": c.join_code, "grade_subject": _gs_label(db, c.grade_subject_id),
             "students": sum(1 for m in members if m == "active"), "waiting": sum(1 for m in members if m == "pending_guardian"),
-            "homework": len(_homework(db, c.id)), "created_at": as_utc(c.created_at).isoformat()}
+            "homework": len(_homework(db, c.id)), "created_at": as_utc(c.created_at).isoformat(), "leaderboard_on": c.leaderboard_on}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -168,7 +168,8 @@ def my_classes(ctx: AuthContext = Depends(require_permission("exams:take")), db:
             continue
         card["homework"] = [{**_hw_out(h), **_result(db, h, ctx.user.id)} for h in _homework(db, c.id)]
         # Children can stop sharing themselves; turning it on is their guardian's choice.
-        card |= {"membership_id": m.id, "shares_week": m.shares_week, "can_share": not minor, "can_stop": m.shares_week}
+        card |= {"membership_id": m.id, "shares_week": m.shares_week, "can_share": not minor, "can_stop": m.shares_week,
+                 "leaderboard_on": c.leaderboard_on, "on_board": m.on_board, "can_show_on_board": not minor}
         out.append(card)
     return {"classes": out, "waiting_for_guardian": waiting}
 
@@ -197,7 +198,7 @@ def guardian_classes(ctx: AuthContext = Depends(require_permission("family:manag
         c = db.get(Classroom, m.class_id)
         if c and c.status == "active":
             out.append({"membership_id": m.id, "child": _name(db, m.student_id), "class_name": c.name, "teacher": _name(db, c.teacher_id),
-                        "grade_subject": _gs_label(db, c.grade_subject_id), "shares_week": m.shares_week})
+                        "grade_subject": _gs_label(db, c.grade_subject_id), "shares_week": m.shares_week, "on_board": m.on_board, "board_on": c.leaderboard_on})
     return sorted(out, key=lambda x: (x["child"], x["class_name"]))
 
 
@@ -222,6 +223,44 @@ def set_sharing(membership_id: str, body: SharingIn, ctx: AuthContext = Depends(
     m.shares_week = body.share
     db.commit()
     return {"shares_week": m.shares_week}
+
+
+class BoardIn(StrictModel):
+    on_board: bool
+
+
+@router.put("/memberships/{membership_id}/board")
+def set_on_board(membership_id: str, body: BoardIn, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    """Be on the class's weekly board, or not. A child can leave it; putting a child back on is their guardian's choice."""
+    m = db.scalar(select(ClassMember).where(ClassMember.id == membership_id, ClassMember.status == "active").with_for_update())
+    if m is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Class not found.")
+    if m.student_id == ctx.user.id:
+        if body.on_board and family.is_minor(db, ctx.user.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Ask your parent or guardian to turn this on.")
+    else:
+        try:
+            family.active_link(db, ctx.user.id, m.student_id)
+        except HTTPException:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Class not found.") from None
+    m.on_board = body.on_board
+    db.commit()
+    return {"on_board": m.on_board}
+
+
+@router.get("/{class_id}/board")
+def class_board(class_id: str, ctx: AuthContext = Depends(current_auth), db: Session = Depends(get_db)) -> dict:
+    """This week's practice board (Monday to Sunday, UTC): first names and points only. Teacher and class members."""
+    from app.reports.leaderboard import board
+
+    c = db.get(Classroom, class_id)
+    member = c and db.scalar(select(ClassMember).where(ClassMember.class_id == c.id, ClassMember.student_id == ctx.user.id,
+                                                       ClassMember.status == "active"))
+    if c is None or (c.teacher_id != ctx.user.id and member is None):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Class not found.")
+    if not c.leaderboard_on:
+        return {"on": False, "rows": []}
+    return {"on": True, **board(db, c, ctx.user.id)}
 
 
 @router.get("/{class_id}/report")
@@ -263,6 +302,7 @@ def class_detail(class_id: str, ctx: AuthContext = Depends(require_permission("c
 class ClassPatch(StrictModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     status: Literal["active", "archived"] | None = None
+    leaderboard_on: bool | None = None
 
 
 @router.patch("/{class_id}")
@@ -272,6 +312,8 @@ def update_class(class_id: str, body: ClassPatch, ctx: AuthContext = Depends(req
         c.name = body.name.strip()
     if body.status is not None:
         c.status = body.status
+    if body.leaderboard_on is not None:
+        c.leaderboard_on = body.leaderboard_on
     db.commit()
     return _class_card(db, c)
 

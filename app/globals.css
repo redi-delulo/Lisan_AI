@@ -165,6 +165,37 @@ html[data-arabic-font="naskh"] { --font-arabic: "Noto Naskh Arabic Variable", "N
 html[data-text-size="large"] { font-size: 112.5%; }
 html[data-text-size="xlarge"] { font-size: 125%; }
 
+/* High contrast (Profile → Reading): darker text and borders, pure white cards, clear focus rings. */
+html[data-contrast="high"] {
+  --text-secondary: #1F2F4A;
+  --text-muted: #1F2F4A;
+  --border: #4A5B78;
+  --soft-blue: #FFFFFF;
+  --page-bg: #FFFFFF;
+  --orange-text: #9A3412;
+  --green-dark: #0B5A1C;
+  --shadow-card: none;
+}
+html[data-contrast="high"] body { color: #000; }
+html[data-contrast="high"] a:not([class*="bg-"]) { text-decoration: underline; text-underline-offset: 2px; }
+html[data-contrast="high"] :focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; }
+html[data-contrast="high"] .text-\[var\(--navy\)\], html[data-contrast="high"] .text-\[var\(--text-main\)\] { color: #000; }
+html[data-contrast="high"] input, html[data-contrast="high"] select, html[data-contrast="high"] textarea { border-color: #1F2F4A; }
+
+/* Easy reading: more space between lines, words and letters (helps with dyslexia and young readers). */
+html[data-easy-reading="on"] body { line-height: 1.8; word-spacing: 0.16em; letter-spacing: 0.02em; }
+html[data-easy-reading="on"] p, html[data-easy-reading="on"] li { max-width: 70ch; text-align: start; }
+
+/* Less motion: stop animations and smooth scrolling (also follows the device setting). */
+html[data-reduce-motion="on"] { scroll-behavior: auto; }
+html[data-reduce-motion="on"] *, html[data-reduce-motion="on"] *::before, html[data-reduce-motion="on"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
 /* Ethiopic and Arabic glyphs are taller; a little more line height keeps them readable. */
 :lang(am), :lang(ar), .font-ethiopic, .font-arabic { line-height: 1.7; }
 
