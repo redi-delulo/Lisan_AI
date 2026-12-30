@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc54 — Weekly goals, easier reading, class board (2026-12-29)
+
+- **Weekly learning goals:** learners pick a goal for the week (days of learning 1–7, words reviewed 5–500, or exercises done 1–100) on My progress; the week is Monday–Sunday in their time zone and progress is counted from what they actually did. A parent can set a child's goal in Family. One notice when the goal is reached, and one reminder on Thursday evening if less than half is done (part of the hourly study-reminder job). Website and app.
+- **Streak freeze:** once a month, if yesterday was missed and the day before was a learning day, a learner can cover yesterday so the streak keeps going. The covered day is not counted as a learning day.
+- **Easier to see and read:** three Profile settings saved on the account: High contrast (darker text and borders, clear focus outlines), Easy reading (more space between lines, words and letters) and Less motion (no animations; the website also follows the device setting). Website and app.
+- **Class board:** a teacher can turn on a weekly board for a class (off by default). It shows first names and points (10 per learning day, 5 per exercise, 1 per word reviewed) to the teacher and the class's students. Students can take their name off; for a child, only a guardian can put it back. Website and app.
+- Migration 0041. Help Center: 3 new questions in 3 languages. Privacy policy updated.
+- Tests: backend 8 new; app 63/63; browser test `goals_board.py`.
+
 ## 1.0.0-rc53 — Word review, data saver, monthly tutor reports (2026-12-29)
 
 - **Word review (spaced repetition):** learners save words ("Save for review" on AI vocabulary sets and reviewed Siltigna words) or add their own; each comes back when due (SM-2: Again / Hard / Good / Easy; 1 day, 3 days, then × ease). Learn shows how many are due. Website and app.

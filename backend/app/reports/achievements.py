@@ -4,6 +4,7 @@ An active day is a day (in the learner's own time zone) with at least one of: a 
 a practice set, a finished exam, a completed lesson with a tutor, or studying saved lessons or word cards in
 the app without internet (sent by the app when it is back online). The streak stays alive until the end of
 the day after the last active day, so a learner who has not practised yet today still sees yesterday's streak.
+A day covered by a streak freeze (one a month, app/api/goals.py) keeps the streak going but is not an active day.
 """
 from __future__ import annotations
 
@@ -11,12 +12,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.achievement import OfflineStudyDay, UserBadge
+from app.models.goals import StreakFreeze
 from app.models.ai import AIConversation, AIMessage, AIPracticeItem
 from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt
@@ -70,6 +72,7 @@ class Achievements(BaseModel):
     week: list[bool]  # the last 7 days, oldest first, ending today
     badges: list[BadgeOut]
     earned_count: int
+    active_days: list[date] = Field(default=[], exclude=True)  # every active day (for weekly goals), not sent to clients
 
 
 def _zone(db: Session, user_id: str) -> ZoneInfo:
@@ -115,10 +118,15 @@ def achievements(db: Session, user_id: str) -> Achievements:
             first_on_day[d] = start
     days = sorted(first_on_day)
     today = now.astimezone(tz).date()
+    # A day covered by the learner's monthly streak freeze keeps the streak going (it is not an active day).
+    frozen = set(db.scalars(select(StreakFreeze.day).where(StreakFreeze.user_id == user_id)))
+    streak_days = sorted(set(days) | frozen)
+    for d in frozen:
+        first_on_day.setdefault(d, datetime.combine(d, datetime.min.time(), tzinfo=tz).astimezone(timezone.utc))
 
     longest, run, prev = 0, 0, None
     streak_reached: dict[int, datetime] = {}
-    for d in days:
+    for d in streak_days:
         run = run + 1 if prev is not None and d - prev == timedelta(days=1) else 1
         prev = d
         longest = max(longest, run)
@@ -126,9 +134,10 @@ def achievements(db: Session, user_id: str) -> Achievements:
             if run == n and n not in streak_reached:
                 streak_reached[n] = first_on_day[d]
     day_set = set(days)
+    streak_set = set(streak_days)
     current = 0
-    cursor = today if today in day_set else today - timedelta(days=1)
-    while cursor in day_set:
+    cursor = today if today in streak_set else today - timedelta(days=1)
+    while cursor in streak_set:
         current += 1
         cursor -= timedelta(days=1)
 
@@ -164,5 +173,5 @@ def achievements(db: Session, user_id: str) -> Achievements:
         time_zone=tz.key, current_streak=current, longest_streak=longest, active_today=today in day_set,
         last_active_day=days[-1] if days else None,
         week=[(today - timedelta(days=6 - i)) in day_set for i in range(7)],
-        badges=out, earned_count=sum(1 for b in out if b.earned),
+        badges=out, earned_count=sum(1 for b in out if b.earned), active_days=days,
     )

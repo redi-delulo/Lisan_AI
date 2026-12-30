@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, false, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, false, true, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, utcnow
@@ -23,6 +23,8 @@ class Classroom(IdMixin, Base):
     grade_subject_id: Mapped[str | None] = mapped_column(ForeignKey("grade_subjects.id", ondelete="SET NULL"))
     join_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(12), default="active", nullable=False)  # active | archived
+    # Weekly practice board for the class (first names only). Off until the teacher turns it on.
+    leaderboard_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -39,6 +41,8 @@ class ClassMember(IdMixin, Base):
     # The student (adults) or guardian (children) agreed that the teacher also sees how many days they studied and
     # their practice in this class's subject (the teacher report). Memberships from before this was asked: False.
     shares_week: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    # A student (or a child's guardian) can keep the student off the class board.
+    on_board: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
 
 
 class Homework(IdMixin, Base):

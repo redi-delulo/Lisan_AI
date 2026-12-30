@@ -95,5 +95,8 @@ class Session extends ChangeNotifier {
   String get name => (user?['profile']?['full_name'] as String?) ?? '';
   /// Data saver (Profile): camera off at the start of lessons, others' cameras in low quality, no video preloading.
   bool get dataSaver => user?['profile']?['data_saver'] == true;
+  bool get highContrast => user?['profile']?['high_contrast'] == true;
+  bool get easyReading => user?['profile']?['easy_reading'] == true;
+  bool get reduceMotion => user?['profile']?['reduce_motion'] == true;
   String get firstName => name.split(' ').first;
 }

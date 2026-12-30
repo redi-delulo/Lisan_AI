@@ -32,6 +32,8 @@ __all__ = [
     "LessonNote",
     "TutorMonthlyReport",
     "ReviewCard",
+    "LearningGoal",
+    "StreakFreeze",
     "Certificate",
     "GroupWaitlist",
     "LessonHomeworkSubmission",
@@ -105,3 +107,4 @@ __all__ = [
     "Report",
 ]
 from app.models.reviews import ReviewCard  # noqa: E402
+from app.models.goals import LearningGoal, StreakFreeze  # noqa: E402

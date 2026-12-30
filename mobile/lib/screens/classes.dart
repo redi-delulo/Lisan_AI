@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'goals_access.dart';
 import 'exams.dart';
 import 'teach.dart';
 
@@ -111,6 +112,18 @@ class _ClassesScreenState extends State<ClassesScreen> {
                       help: c['can_share'] == true ? null : 'Your parent or guardian can turn this on.',
                       onChanged: reload,
                     ),
+                    if (c['leaderboard_on'] == true) ...[
+                      const SizedBox(height: 10),
+                      ClassBoardView(key: ValueKey('${c['id']}-${c['on_board']}'), classId: c['id'] as String),
+                      const SizedBox(height: 8),
+                      BoardSwitchTile(
+                        membershipId: c['membership_id'] as String,
+                        on: c['on_board'] == true,
+                        canShow: c['can_show_on_board'] == true,
+                        help: c['can_show_on_board'] == true ? null : 'Your parent or guardian can put you back on the board.',
+                        onChanged: reload,
+                      ),
+                    ],
                   ])),
                 ),
             ]);

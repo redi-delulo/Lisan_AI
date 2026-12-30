@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'goals_access.dart';
 
 String gsText(dynamic gs) => gs is Map ? '${tr('Grade {n}', {'n': gs['grade']})} · ${tr(gs['subject'] as String)}' : '';
 
@@ -282,6 +283,18 @@ class _TeachClassScreenState extends State<TeachClassScreen> {
                   },
                 ),
               ),
+            const SizedBox(height: 16),
+            Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SwitchListTile(
+                key: const Key('board-toggle'),
+                contentPadding: EdgeInsets.zero,
+                value: c['leaderboard_on'] == true,
+                title: Text(tr('Weekly class board'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(tr('Off by default. Shows first names and points for this week. Students and guardians can take a name off.'), style: const TextStyle(fontSize: 12)),
+                onChanged: (v) => _act(() => api.patch('/classes/${widget.id}', {'leaderboard_on': v}), 'Saved.'),
+              ),
+              if (c['leaderboard_on'] == true) ClassBoardView(classId: widget.id),
+            ])),
           ]),
         );
       },

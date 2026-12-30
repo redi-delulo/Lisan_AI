@@ -1,5 +1,5 @@
 /**
- * Reading preferences (Ethiopic font style, Arabic font style, text size).
+ * Reading preferences (Ethiopic font style, Arabic font style, text size, high contrast, easy reading, less motion).
  * Saved in the profile for signed-in users and in this browser for everyone,
  * then applied as data attributes on <html> that switch CSS font variables.
  */
@@ -9,9 +9,12 @@ export interface ReadingPrefs {
   ethiopic_font: EthiopicFont
   arabic_font: ArabicFont
   text_size: TextSize
+  high_contrast: boolean
+  easy_reading: boolean
+  reduce_motion: boolean
 }
 
-export const DEFAULT_PREFS: ReadingPrefs = { ethiopic_font: "sans", arabic_font: "sans", text_size: "normal" }
+export const DEFAULT_PREFS: ReadingPrefs = { ethiopic_font: "sans", arabic_font: "sans", text_size: "normal", high_contrast: false, easy_reading: false, reduce_motion: false }
 const KEY = "lisan-reading-prefs"
 
 export const ETHIOPIC_FONTS: Array<{ value: EthiopicFont; label: string; note: string }> = [
@@ -57,6 +60,9 @@ export function applyReadingPrefs(p: Partial<ReadingPrefs>): void {
   root.dataset.ethiopicFont = prefs.ethiopic_font
   root.dataset.arabicFont = prefs.arabic_font
   root.dataset.textSize = prefs.text_size
+  root.dataset.contrast = prefs.high_contrast ? "high" : "normal"
+  root.dataset.easyReading = prefs.easy_reading ? "on" : "off"
+  root.dataset.reduceMotion = prefs.reduce_motion ? "on" : "off"
   try {
     window.localStorage.setItem(KEY, JSON.stringify(prefs))
   } catch {

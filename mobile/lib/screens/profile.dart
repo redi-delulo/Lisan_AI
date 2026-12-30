@@ -7,6 +7,7 @@ import '../language.dart';
 import '../photo.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'goals_access.dart';
 import 'badges_certs.dart';
 import 'homework_plan.dart';
 import 'lesson_extras.dart';
@@ -67,6 +68,7 @@ class ProfileScreen extends StatelessWidget {
         link(Icons.notifications_active_outlined, tr('Phone notifications'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneNoticesScreen()))),
         if (((u['roles'] as List?) ?? const []).contains('student')) link(Icons.alarm, tr('Daily study reminder'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyReminderScreen()))),
         if (u['is_minor'] != true) link(Icons.card_giftcard, tr('Invite friends'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteFriendsScreen()))),
+        link(Icons.contrast, tr('Easier to see and read'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EasyReadingScreen()))),
         link(Icons.data_saver_on_outlined, tr('Data saver'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DataSaverScreen()))),
         link(Icons.workspace_premium, tr('Certificates'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen()))),
         if (u['is_minor'] != true) link(Icons.redeem, tr('Gifts'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftsScreen()))),
@@ -142,7 +144,7 @@ class ChildScreen extends StatelessWidget {
         appBar: AppBar(title: Text(child['full_name'] as String),
             bottom: TabBar(isScrollable: true, labelColor: Brand.navy, indicatorColor: Brand.orange, tabs: [Tab(text: tr('Weekly report')), Tab(text: tr('Tutor lessons')), Tab(text: tr('Monthly reports'))])),
         body: TabBarView(children: [
-          ReportView(header: AchievementsCard(forChild: true, load: () => api.get('/family/children/$id/achievements')), load: (d) => api.get('/family/children/$id/report?days=$d')),
+          ReportView(header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [WeeklyGoalCard(childId: id), const SizedBox(height: 12), AchievementsCard(forChild: true, load: () => api.get('/family/children/$id/achievements'))]), load: (d) => api.get('/family/children/$id/report?days=$d')),
           Loader<List<dynamic>>(
             load: () async => await api.get('/family/children/$id/bookings') as List<dynamic>,
             builder: (context, list, reload) => list.isEmpty

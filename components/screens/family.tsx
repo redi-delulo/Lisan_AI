@@ -19,6 +19,7 @@ import { BookingSummary, ReviewForm } from "@/components/screens/bookings"
 import { ChildHomework, LessonTimeTools } from "@/components/screens/homework"
 import { ProgressView } from "@/components/screens/exams"
 import { AchievementsView } from "@/components/achievements"
+import { WeeklyGoalCard } from "@/components/screens/goals"
 import { PhotoPicker } from "@/components/screens/account"
 import { ReportView } from "@/components/screens/progress"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
@@ -246,7 +247,7 @@ function ChildDetail({ child, onBack, onChanged, onRemoved }: { child: Child; on
       </div>
       {tab === "controls" && <ControlsPanel child={child} onSaved={(controls) => onChanged({ ...child, controls })} />}
       {tab === "activity" && <ActivityPanel child={child} />}
-      {tab === "report" && <div className="space-y-5"><AchievementsView who="child" load={() => api.childAchievements(child.id)} /><ReportView load={(d) => api.childReport(child.id, d)} /></div>}
+      {tab === "report" && <div className="space-y-5"><WeeklyGoalCard childId={child.id} /><AchievementsView who="child" load={() => api.childAchievements(child.id)} /><ReportView load={(d) => api.childReport(child.id, d)} /></div>}
       {tab === "exams" && <ChildExams child={child} />}
       {tab === "lessons" && <ChildLessons child={child} />}
       {tab === "account" && <AccountPanel child={child} onRemoved={onRemoved} />}

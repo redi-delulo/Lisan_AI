@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'goals_access.dart';
 
 /// Texts that arrive from the server in English (badges); listed so the app dictionary includes them.
 const i18nServerTexts = [
@@ -19,7 +20,7 @@ class ProgressScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(appBar: AppBar(title: Text(tr('My progress'))),
-        body: ReportView(header: AchievementsCard(load: () => api.get('/achievements/me')), load: (d) => api.get('/reports/me?days=$d')));
+        body: ReportView(header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const WeeklyGoalCard(), const SizedBox(height: 12), AchievementsCard(load: () => api.get('/achievements/me'))]), load: (d) => api.get('/reports/me?days=$d')));
   }
 }
 

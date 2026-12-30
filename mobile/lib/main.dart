@@ -70,12 +70,18 @@ class LisanApp extends StatelessWidget {
         scaffoldMessengerKey: messengerKey,
         title: 'Lisan AI Tutor',
         debugShowCheckedModeBanner: false,
-        theme: lisanTheme(),
+        theme: lisanTheme(highContrast: s.highContrast, easyReading: s.easyReading),
         locale: Locale(Lang.instance.code),
         supportedLocales: const [Locale('en'), Locale('am'), Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) =>
-            OfflineFrame(child: child ?? const SizedBox.shrink()),
+        // Bold text with high contrast; no animations with less motion (or when the phone asks for that).
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(boldText: mq.boldText || s.highContrast, disableAnimations: mq.disableAnimations || s.reduceMotion),
+            child: OfflineFrame(child: child ?? const SizedBox.shrink()),
+          );
+        },
         home: s.loading
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : s.user == null

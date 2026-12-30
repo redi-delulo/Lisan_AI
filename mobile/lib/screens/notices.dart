@@ -164,6 +164,10 @@ const i18nServerTexts = [
   "{tutor} wrote {name}'s progress report for {month}. Open Family to read it.",
   'Time for monthly reports',
   'Write the progress report for {n} student(s) you taught in {month}. They read it in Lisan.',
+  'Weekly goal reached!',
+  'You reached your learning goal for this week. Well done!',
+  'Your weekly goal',
+  'You’re at {progress} of {target} this week. A little each day gets you there.',
 ];
 
 /// Fill a translated notice text; lesson times show in the phone's time zone and language.

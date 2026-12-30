@@ -76,7 +76,9 @@ def main(argv: list[str] | None = None) -> int:
             n = run(db, dry_run=True)
     else:
         with track("reminders") as record, SessionLocal() as db:
-            n = record.count = run(db)
+            from app.api.goals import nudge_goals
+
+            n = record.count = run(db) + nudge_goals(db)
     print(f"{'Would send' if args.dry_run else 'Sent'} {n} study reminder(s).")
     return 0
 

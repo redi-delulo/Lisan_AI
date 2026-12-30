@@ -28,6 +28,7 @@ from app.models.base import as_utc, utcnow
 from app.models.exams import Attempt, AttemptAnswer
 from app.models.family import ParentChildLink, ParentControls, StudentProfile
 from app.models.reviews import ReviewCard
+from app.models.goals import LearningGoal, StreakFreeze
 from app.models.marketplace import AvailabilityExtra, AvailabilitySlot, LessonHomework, LessonHomeworkSubmission, StudyPlan, GroupWaitlist, LessonNote, Certificate, TutorMonthlyReport, Booking, CalendarFeed, GroupLesson, MessageThread, Referral, ReferralCode, TutorDocument, TutorMessage, TutorProfile, TutorReview
 from app.models.membership import Subscription
 from app.models.moderation import Report
@@ -113,6 +114,8 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
         "gifts_received": [{"amount_cents": g.amount_cents, "claimed_at": _iso(g.claimed_at) if g.claimed_at else None, "expires_at": _iso(g.expires_at) if g.expires_at else None}
                            for g in db.scalars(select(GiftCard).where(GiftCard.owner_user_id == user.id))],
         "group_waiting_lists": len(db.scalars(select(GroupWaitlist.id).where(GroupWaitlist.user_id == user.id, GroupWaitlist.status == "waiting")).all()),
+        "weekly_goal": [{"kind": g.kind, "target": g.target} for g in db.scalars(select(LearningGoal).where(LearningGoal.user_id == user.id))],
+        "streak_freezes": [f.day.isoformat() for f in db.scalars(select(StreakFreeze).where(StreakFreeze.user_id == user.id))],
         "word_cards": [{"language": c.language, "front": c.front, "back": c.back, "example": c.example, "due_at": c.due_at.isoformat()}
                        for c in db.scalars(select(ReviewCard).where(ReviewCard.user_id == user.id))],
         "monthly_reports_about_me": [{"month": r.month, "progress": r.progress, "next_steps": r.next_steps}
@@ -174,6 +177,8 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(GroupWaitlist).where(GroupWaitlist.user_id == user.id))
     db.execute(delete(LessonNote).where(LessonNote.user_id == user.id))
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user.id))
+    db.execute(delete(LearningGoal).where(LearningGoal.user_id == user.id))
+    db.execute(delete(StreakFreeze).where(StreakFreeze.user_id == user.id))
     db.execute(delete(TutorMonthlyReport).where(TutorMonthlyReport.student_user_id == user.id))
     db.execute(delete(Certificate).where(Certificate.user_id == user.id))  # a deleted account's certificates no longer check as valid
     # Gifts they bought keep their amounts for the books, without the receiver's email or the message.

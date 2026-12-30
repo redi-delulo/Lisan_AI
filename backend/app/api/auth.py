@@ -86,6 +86,9 @@ def build_me(db: Session, user: User, roles: set[str] | None = None, *, mfa_pend
             study_reminder_hour=p.study_reminder_hour,
             study_reminder_email=p.study_reminder_email,
             data_saver=p.data_saver,
+            high_contrast=p.high_contrast,
+            easy_reading=p.easy_reading,
+            reduce_motion=p.reduce_motion,
         ),
     )
 

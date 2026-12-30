@@ -329,7 +329,7 @@ def test_students_and_guardians_turn_sharing_off_and_on():
     r = put(kid, kc["membership_id"], True)
     assert r.status_code == 403 and r.json()["detail"] == "Ask your parent or guardian to turn this on."
     assert mum.get("/api/v1/classes/guardian-classes").json() == [{"membership_id": kc["membership_id"], "child": "Abel K", "class_name": "Grade 7 A", "teacher": "Selam Ahmed",
-                                                                   "grade_subject": None, "shares_week": False}]
+                                                                   "grade_subject": None, "shares_week": False, "on_board": True, "board_on": False}]
     assert put(mum, kc["membership_id"], True).json() == {"shares_week": True}
     # Another parent can't.
     dad = parent_client("dad2@example.com")
