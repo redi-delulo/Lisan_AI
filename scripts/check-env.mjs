@@ -1,83 +1,32 @@
+// Checks web-app configuration before `npm run dev` / `npm start`.
+// AI provider keys now live only in the backend (backend/.env), never here.
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const envPath = resolve(process.cwd(), '.env.local')
-const requiredVariables = ['GROQ_API_KEY']
-const placeholderValues = new Set(['your_groq_api_key_here'])
-const deprecatedModelReplacements = new Map([
-  ['mixtral-8x7b-32768', 'llama-3.3-70b-versatile'],
-])
+const fileValues = existsSync(envPath)
+  ? Object.fromEntries(
+      readFileSync(envPath, 'utf8')
+        .split(/\r?\n/)
+        .filter((line) => line.trim() && !line.trim().startsWith('#') && line.includes('='))
+        .map((line) => {
+          const i = line.indexOf('=')
+          return [line.slice(0, i).trim(), line.slice(i + 1).trim().replace(/^['"]|['"]$/g, '')]
+        }),
+    )
+  : {}
 
-function parseEnvFile(path) {
-  if (!existsSync(path)) {
-    return {}
-  }
-
-  return readFileSync(path, 'utf8')
-    .split(/\r?\n/)
-    .reduce((values, line) => {
-      const trimmedLine = line.trim()
-
-      if (!trimmedLine || trimmedLine.startsWith('#')) {
-        return values
-      }
-
-      const separatorIndex = trimmedLine.indexOf('=')
-      if (separatorIndex === -1) {
-        return values
-      }
-
-      const key = trimmedLine.slice(0, separatorIndex).trim()
-      const rawValue = trimmedLine.slice(separatorIndex + 1).trim()
-      const value = rawValue.replace(/^['"]|['"]$/g, '')
-
-      values[key] = value
-      return values
-    }, {})
+const backendUrl = fileValues.BACKEND_URL || process.env.BACKEND_URL || 'http://127.0.0.1:8000'
+try {
+  new URL(backendUrl)
+} catch {
+  console.error(`BACKEND_URL is not a valid URL: ${backendUrl}`)
+  process.exit(1)
 }
 
-const localEnv = parseEnvFile(envPath)
-const missingVariables = []
-const placeholderVariables = []
-const deprecatedModel = deprecatedModelReplacements.get(localEnv.GROQ_MODEL || process.env.GROQ_MODEL || '')
-
-for (const key of requiredVariables) {
-  const value = localEnv[key] || process.env[key] || ''
-  const normalizedValue = value.trim()
-
-  if (!normalizedValue) {
-    missingVariables.push(key)
-    continue
-  }
-
-  if (placeholderValues.has(normalizedValue)) {
-    placeholderVariables.push(key)
+for (const legacy of ['GROQ_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY']) {
+  if (fileValues[legacy] || process.env[legacy]) {
+    console.warn(`Note: ${legacy} is set for the web app but is no longer used here. Move it to the backend environment.`)
   }
 }
-
-if (!existsSync(envPath) && missingVariables.length > 0) {
-  console.error('Missing .env.local file in the project root.')
-  console.error('Create .env.local from .env.example and add the required values:')
-  console.error(`  ${missingVariables.join('\n  ')}`)
-  process.exit(1)
-}
-
-if (missingVariables.length > 0) {
-  console.error(`Missing required environment variable(s): ${missingVariables.join(', ')}`)
-  console.error('Update .env.local with the missing value(s), or export them in your shell.')
-  process.exit(1)
-}
-
-if (placeholderVariables.length > 0) {
-  console.error(`Placeholder environment value(s) found for: ${placeholderVariables.join(', ')}`)
-  console.error('Replace placeholder values in .env.local with real credentials.')
-  process.exit(1)
-}
-
-if (deprecatedModel) {
-  console.error(`Deprecated GROQ_MODEL value found. Use ${deprecatedModel} instead.`)
-  console.error('Update .env.local and your Vercel environment variables.')
-  process.exit(1)
-}
-
-console.log('Environment check passed')
+console.log(`Environment check passed (API proxied to ${backendUrl})`)

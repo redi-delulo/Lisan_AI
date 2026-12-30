@@ -9,22 +9,30 @@
     --orange: #FF6B00;
     --orange-light: #FF8A00;
     --orange-dark: #FF4D00;
+    /* Text colours chosen for at least 4.5:1 contrast on white and the page background (WCAG AA). */
+    --orange-text: #C2410C;
     --green: #27B83F;
-    --green-dark: #159B2F;
+    --green-dark: #137A28;
     --soft-blue: #F4F8FF;
     --white: #FFFFFF;
     --border: #E5ECF5;
     --text-main: #082B5F;
     --text-secondary: #5F6F89;
-    --text-muted: #7A8AA0;
+    --text-muted: #5F6F86;
     --success-bg: #EAF8EE;
     --warning-bg: #FFF4E5;
-    --error: #E53935;
+    --error: #C62828;
+    --page-bg: #F7FAFF;
 
-    --radius-sm: 8px;
-    --radius-md: 14px;
-    --radius-lg: 20px;
-    --radius-xl: 28px;
+    /* Script fonts, switched by <html data-ethiopic-font / data-arabic-font> (Profile → Reading). */
+    --font-latin: "Inter Variable", Inter, system-ui, Arial, sans-serif;
+    --font-ethiopic: "Noto Sans Ethiopic Variable", "Noto Sans Ethiopic", "Abyssinica SIL", "Nyala", sans-serif;
+    --font-arabic: "Noto Sans Arabic Variable", "Noto Sans Arabic", "Segoe UI", sans-serif;
+
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
     --radius-pill: 999px;
 
     --shadow-card: 0 8px 24px rgba(8, 43, 95, 0.08);
@@ -45,7 +53,9 @@
     overflow-x: hidden;
     background: var(--white);
     color: var(--text-main);
-    font-family: var(--font-geist-sans), Inter, Poppins, "Noto Sans Ethiopic", "Noto Sans Arabic", Arial, Helvetica, sans-serif;
+    /* Inter has no Ethiopic or Arabic letters, so the browser falls back per character
+       to the chosen Ethiopic or Arabic font — mixed-script text just works. */
+    font-family: "Inter Variable", var(--font-ethiopic), var(--font-arabic), system-ui, Arial, sans-serif;
   }
 
   img,
@@ -72,20 +82,27 @@
   }
 
   :focus-visible {
-    outline: 3px solid rgba(255, 107, 0, 0.45);
+    outline: 3px solid var(--orange-text);
     outline-offset: 3px;
   }
 }
 
 @layer components {
   .btn-primary {
-    min-height: 54px;
+    min-height: 48px;
     border: 0;
-    border-radius: 18px;
+    border-radius: 12px;
     background: linear-gradient(135deg, var(--orange-light), var(--orange-dark));
     color: var(--white);
     font-weight: 800;
     box-shadow: var(--shadow-button);
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    box-shadow: none;
   }
 
   .btn-primary:hover {
@@ -93,9 +110,9 @@
   }
 
   .btn-secondary {
-    min-height: 54px;
+    min-height: 48px;
     border: 1px solid #d7e0ec;
-    border-radius: 18px;
+    border-radius: 12px;
     background: var(--white);
     color: var(--navy);
     font-weight: 800;
@@ -116,6 +133,19 @@
 }
 
 @layer utilities {
+  /* Arabic text: right-to-left, with the Arabic font first. Use dir="rtl" on the element too. */
+  .font-arabic {
+    font-family: var(--font-arabic), var(--font-latin);
+  }
+
+  .font-ethiopic {
+    font-family: var(--font-ethiopic), var(--font-latin);
+  }
+
+  .pb-safe {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+
   .text-balance {
     text-wrap: balance;
   }
@@ -125,8 +155,29 @@
   }
 }
 
+/* --- Reading preferences ----------------------------------------------------- */
+html[data-ethiopic-font="serif"] { --font-ethiopic: "Noto Serif Ethiopic Variable", "Noto Serif Ethiopic", serif; }
+html[data-ethiopic-font="abyssinica"] { --font-ethiopic: "Abyssinica SIL", "Noto Serif Ethiopic Variable", serif; }
+html[data-ethiopic-font="menbere"] { --font-ethiopic: "Menbere", "Noto Sans Ethiopic Variable", sans-serif; }
+html[data-arabic-font="naskh"] { --font-arabic: "Noto Naskh Arabic Variable", "Noto Naskh Arabic", serif; }
+
+/* Tailwind sizes are in rem, so scaling the root scales the whole interface. */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="xlarge"] { font-size: 125%; }
+
+/* Ethiopic and Arabic glyphs are taller; a little more line height keeps them readable. */
+:lang(am), :lang(ar), .font-ethiopic, .font-arabic { line-height: 1.7; }
+
 @media (max-width: 640px) {
   body {
     font-size: 15px;
   }
+}
+
+/* Printing a certificate: only the certificate is printed. */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; }
+  .no-print { display: none !important; }
 }

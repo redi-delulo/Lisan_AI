@@ -1,0 +1,59 @@
+name: lisan_ai
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
+  flutter:
+    sdk: flutter
+  flutter_foreground_task: ^11.0.3
+  flutter_secure_storage: ^11.2.0
+  flutter_tts: ^4.2.5
+  flutter_webrtc: ^1.8.0
+  http: ^1.6.0
+  image_picker: ^1.2.4
+  intl: ^0.20.3
+  just_audio: ^0.10.6
+  livekit_client: ^2.16.0
+  material_ui: ^1.1.0
+  path_provider: ^2.1.7
+  provider: ^6.1.5+1
+  speech_to_text: ^7.5.0
+  url_launcher: ^6.3.3
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+  fonts:
+    - family: NotoSansEthiopic
+      fonts:
+        - asset: assets/fonts/NotoSansEthiopic-Regular.ttf
+        - asset: assets/fonts/NotoSansEthiopic-Bold.ttf
+          weight: 700
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo.png"
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/logo.png"

@@ -34,3 +34,22 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# assets copied from pub/ at build time (pub/ is the source of truth)
+/public/logo
+/public/icons
+/public/illustrations
+/public/images
+
+# backend
+__pycache__/
+*.pyc
+/backend/.env
+/backend/*.db
+/backend/.pytest_cache
+.venv/
+
+# Local uploaded files and browser-test data (never commit)
+/backend/uploads/
+/backend/e2e-uploads/
+dump.rdb
