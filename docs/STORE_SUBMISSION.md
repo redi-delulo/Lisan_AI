@@ -1,7 +1,63 @@
 # Store submission notes (Google Play and App Store)
 
 Texts to paste into the store forms. Check each one against the app you upload: if a feature changes, change the
-answer. Company name and support email are still to be filled in (`<…>`).
+answer. Developer: **MeliQ Tech**, support email **support@meliqtech.com** (check this inbox exists before you submit).
+Demo account passwords are still to be filled in (`<…>`). The privacy and terms links below use the staging address;
+change them to the production domain when it exists.
+
+## Store listing (both stores)
+
+- **App name:** Lisan AI Tutor
+- **Developer / seller:** MeliQ Tech
+- **Support email:** support@meliqtech.com
+- **Privacy policy URL:** https://web-staging-3c9572f5.up.railway.app/privacy
+- **Terms URL:** https://web-staging-3c9572f5.up.railway.app/terms
+- **Category:** Education
+- **Ads:** No ads
+- **Languages of the listing:** English (add Amharic and Arabic texts below if you want local listings)
+
+**Short description (Play, max 80 characters):**
+
+> Learn in English, Amharic, Arabic and Siltigna, with practice, exams and tutors.
+
+**Subtitle (App Store, max 30 characters):**
+
+> Learn in 4 languages
+
+**Promotional text (App Store, max 170 characters):**
+
+> Practice for Grades 1–12, prepare for exams, review words, set weekly goals and book live lessons with checked
+> tutors. Parents see progress and approve lessons.
+
+**Keywords (App Store, max 100 characters, comma-separated):**
+
+> Ethiopia,Amharic,Arabic,Siltigna,tutor,exam,school,grade 12,homework,vocabulary,learning
+
+**Full description (Play max 4000 characters; App Store description):**
+
+> Lisan AI Tutor helps Ethiopian students in Grades 1–12 learn in English, Amharic, Arabic and Siltigna.
+>
+> • School practice by grade and subject, with chapter practice and mock exams checked by teachers
+> • Word review that brings words back just before you forget them
+> • Weekly goals, learning streaks, badges and certificates
+> • Live video lessons with tutors whose ID and qualifications our team checked
+> • Classes: teachers set homework and see who needs help
+> • Siltigna letters and dictionary (words appear after a Siltigna speaker checks them)
+> • Easier reading: font choices, larger text, high contrast and less motion
+> • Data saver for slow or costly internet, and saved chapters you can read offline
+>
+> For parents: create your child's account, approve each tutor lesson, join any lesson, and see a weekly report.
+> Children cannot message tutors, and links, phone numbers and emails are blocked in children's lessons.
+>
+> The AI tutor is for adults for now. Payments for lessons go through Chapa.
+
+**Screenshots to take** (phone, 1080×1920 or larger; App Store needs 6.7" and 6.5" iPhone sizes): Home, School
+practice, Word review, My progress with the weekly goal, a tutor's page, a video lesson, Family weekly report.
+
+## Google Play: App access
+
+Choose "All or some functionality is restricted" and add the demo accounts from the review notes below.
+
 
 ## Google Play: foreground service declaration
 

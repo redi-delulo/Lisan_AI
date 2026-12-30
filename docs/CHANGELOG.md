@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc55 — Launch preparation, part 2 (2026-12-29)
+
+- Privacy policy and terms name the company (MeliQ Tech) and support email (support@meliqtech.com); still marked as a draft until a lawyer reviews them.
+- New docs/KEYS_SETUP.md: where to get each key (Gemini, Resend, Chapa test, LiveKit, Firebase) and which Railway variable it goes in.
+- docs/STORE_SUBMISSION.md: store listing texts (name, short and full description, subtitle, keywords, URLs, screenshots).
+
 ## 1.0.0-rc54 — Weekly goals, easier reading, class board (2026-12-29)
 
 - **Weekly learning goals:** learners pick a goal for the week (days of learning 1–7, words reviewed 5–500, or exercises done 1–100) on My progress; the week is Monday–Sunday in their time zone and progress is counted from what they actually did. A parent can set a child's goal in Family. One notice when the goal is reached, and one reminder on Thursday evening if less than half is done (part of the hourly study-reminder job). Website and app.

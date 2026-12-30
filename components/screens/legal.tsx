@@ -11,9 +11,9 @@ import { ReactNode } from "react"
 import { Card } from "@/components/shell"
 
 const LEGAL_REVIEWED = false
-const COMPANY = "[Company legal name]"
-const CONTACT = "[privacy@your-domain]"
-const UPDATED = "[date]"
+const COMPANY = "MeliQ Tech"
+const CONTACT = "support@meliqtech.com"
+const UPDATED = "29 December 2026"
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
