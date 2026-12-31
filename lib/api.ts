@@ -33,6 +33,9 @@ export interface Profile {
 export type GoalKind = "days" | "words" | "exercises"
 export type WeeklyGoal = { kind: GoalKind | null; target: number; progress: number; reached: boolean; week_start: string; days_left: number; set_by_parent: boolean; freeze_available: boolean; freeze_used_this_month: boolean; current_streak: number }
 export type ClassBoard = { on: boolean; week_start?: string; rows: Array<{ place: number; name: string; me: boolean; points: number; days: number; exercises: number; words: number }>; my_place?: number | null }
+export type PlacementTest = { id: string; subject_id: string; subject: string; status: "in_progress" | "done"; answered: number; max_questions: number; start_grade: number; started_at: string; question: AttemptQuestion | null; result_grade?: number; finished_at?: string | null; grades?: Array<{ grade: number; passed: boolean }> }
+export type ClassNote = { id: string; text: string; author: string; created_at: string }
+export type DuelCard = { id: string; class_id: string; class_name: string; status: "open" | "done" | "declined" | "expired"; i_challenged: boolean; other: string; questions: number; expires_at: string; created_at: string; my_state: "not_started" | "playing" | "done"; other_done: boolean; my_score: number | null; other_score?: number | null; my_seconds?: number | null; other_seconds?: number | null; result?: "win" | "loss" | "tie" | null; review?: AttemptQuestion[] }
 export type ReviewCard = { id: string; language: string; source: "vocabulary" | "siltigna" | "own"; front: string; back: string; example: string; due_at: string; interval_days: number; reps: number; lapses: number; learned: boolean; has_audio: boolean }
 export type ReviewGrade = "again" | "hard" | "good" | "easy"
 export type ReviewCardIn = { source: "vocabulary"; item_id: string; word: string } | { source: "siltigna"; entry_id: string } | { source: "own"; language: string; front: string; back: string; example?: string }
@@ -226,7 +229,7 @@ export interface Suggestion {
 
 // --- Classes ---
 export type GsLabel = { id: string; grade: number; subject: string } | null
-export interface ClassCard { id: string; name: string; status: "active" | "archived"; join_code: string; grade_subject: GsLabel; students: number; waiting: number; homework: number; created_at: string; leaderboard_on?: boolean }
+export interface ClassCard { id: string; name: string; status: "active" | "archived"; join_code: string; grade_subject: GsLabel; students: number; waiting: number; homework: number; created_at: string; leaderboard_on?: boolean; duels_on?: boolean }
 export interface HomeworkBase { id: string; title: string; kind: "assessment" | "chapter_practice"; assessment_id: string | null; chapter_id: string | null; instructions: string; due_at: string | null; created_at: string }
 export interface HomeworkResult { status: "not_started" | "done"; best_percent: number | null; submitted_at: string | null; late: boolean; tries?: number }
 export type HomeworkItem = HomeworkBase & HomeworkResult
@@ -235,7 +238,7 @@ export interface ClassDetail extends ClassCard {
   homework_list: HomeworkBase[]
 }
 export interface MyClasses {
-  classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[]; membership_id: string; shares_week: boolean; can_share: boolean; can_stop: boolean; leaderboard_on?: boolean; on_board?: boolean; can_show_on_board?: boolean }>
+  classes: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel; homework: HomeworkItem[]; membership_id: string; shares_week: boolean; can_share: boolean; can_stop: boolean; leaderboard_on?: boolean; on_board?: boolean; can_show_on_board?: boolean; duels_on?: boolean; announcements?: ClassNote[] }>
   waiting_for_guardian: Array<{ id: string; name: string; teacher: string; grade_subject: GsLabel }>
 }
 export interface ClassReport {
@@ -807,6 +810,20 @@ export const api = {
   myClasses: () => request<MyClasses>("GET", "/classes/me"),
   classBoard: (id: string) => request<ClassBoard>("GET", `/classes/${encodeURIComponent(id)}/board`),
   setOnBoard: (membershipId: string, on_board: boolean) => request<{ on_board: boolean }>("PUT", `/classes/memberships/${encodeURIComponent(membershipId)}/board`, { on_board }),
+  placementSubjects: () => request<Array<{ id: string; name: string; grades: number[] }>>("GET", "/placement/subjects"),
+  startPlacement: (subject_id: string, start_grade: number) => request<PlacementTest>("POST", "/placement", { subject_id, start_grade }),
+  placementAnswer: (id: string, body: ExamResponse & { question_id: string }) => request<PlacementTest>("POST", `/placement/${encodeURIComponent(id)}/answer`, body),
+  myPlacements: () => request<Array<{ id: string; subject_id: string; subject: string; result_grade: number; finished_at: string | null }>>("GET", "/placement/me"),
+  classNotes: (classId: string) => request<ClassNote[]>("GET", `/classes/${encodeURIComponent(classId)}/announcements`),
+  postClassNote: (classId: string, text: string) => request<ClassNote>("POST", `/classes/${encodeURIComponent(classId)}/announcements`, { text }),
+  deleteClassNote: (classId: string, id: string) => request<void>("DELETE", `/classes/${encodeURIComponent(classId)}/announcements/${encodeURIComponent(id)}`),
+  duelOpponents: (classId: string) => request<{ enough_questions: boolean; opponents: Array<{ membership_id: string; name: string }> }>("GET", `/classes/${encodeURIComponent(classId)}/duel-opponents`),
+  challenge: (class_id: string, membership_id: string) => request<DuelCard>("POST", "/duels", { class_id, membership_id }),
+  myDuels: () => request<DuelCard[]>("GET", "/duels"),
+  duel: (id: string) => request<DuelCard>("GET", `/duels/${encodeURIComponent(id)}`),
+  startDuel: (id: string) => request<DuelCard & { items: AttemptQuestion[]; started_at: string; max_seconds: number }>("POST", `/duels/${encodeURIComponent(id)}/start`),
+  finishDuel: (id: string, answers: Array<ExamResponse & { question_id: string }>) => request<DuelCard>("POST", `/duels/${encodeURIComponent(id)}/finish`, { answers }),
+  declineDuel: (id: string) => request<DuelCard>("POST", `/duels/${encodeURIComponent(id)}/decline`),
   myGoal: () => request<WeeklyGoal>("GET", "/goals/me"),
   setMyGoal: (body: { kind: GoalKind; target: number }) => request<WeeklyGoal>("PUT", "/goals/me", body),
   removeMyGoal: () => request<void>("DELETE", "/goals/me"),
@@ -814,7 +831,7 @@ export const api = {
   childGoal: (childId: string) => request<WeeklyGoal>("GET", `/family/children/${encodeURIComponent(childId)}/goal`),
   setChildGoal: (childId: string, body: { kind: GoalKind; target: number }) => request<WeeklyGoal>("PUT", `/family/children/${encodeURIComponent(childId)}/goal`, body),
   setClassSharing: (membershipId: string, share: boolean) => request<{ shares_week: boolean }>("PUT", `/classes/memberships/${encodeURIComponent(membershipId)}/sharing`, { share }),
-  guardianClasses: () => request<Array<{ membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; shares_week: boolean; on_board?: boolean; board_on?: boolean }>>("GET", "/classes/guardian-classes"),
+  guardianClasses: () => request<Array<{ membership_id: string; child: string; class_name: string; teacher: string; grade_subject: GsLabel; shares_week: boolean; on_board?: boolean; board_on?: boolean; class_id?: string; announcements?: ClassNote[] }>>("GET", "/classes/guardian-classes"),
   joinClass: (code: string) => request<{ status: "active" | "pending_guardian"; class_name: string }>("POST", "/classes/join", { code }),
   leaveClass: (id: string) => request<{ status: string }>("POST", `/classes/${encodeURIComponent(id)}/leave`),
   teachingClasses: () => request<ClassCard[]>("GET", "/classes/teaching"),
@@ -822,7 +839,7 @@ export const api = {
   createClass: (body: { name: string; grade_subject_id: string | null }) => request<ClassCard>("POST", "/classes", body),
   classReport: (id: string) => request<ClassReport>("GET", `/classes/${encodeURIComponent(id)}/report`),
   classDetail: (id: string) => request<ClassDetail>("GET", `/classes/${encodeURIComponent(id)}`),
-  updateClass: (id: string, body: { name?: string; status?: "active" | "archived"; leaderboard_on?: boolean }) => request<ClassCard>("PATCH", `/classes/${encodeURIComponent(id)}`, body),
+  updateClass: (id: string, body: { name?: string; status?: "active" | "archived"; leaderboard_on?: boolean; duels_on?: boolean }) => request<ClassCard>("PATCH", `/classes/${encodeURIComponent(id)}`, body),
   newClassCode: (id: string) => request<ClassCard>("POST", `/classes/${encodeURIComponent(id)}/new-code`),
   removeClassStudent: (id: string, studentId: string) => request<ClassCard>("DELETE", `/classes/${encodeURIComponent(id)}/students/${encodeURIComponent(studentId)}`),
   homeworkOptions: (id: string) => request<{ assessments: Array<{ id: string; title: string; kind: string }>; chapters: Array<{ id: string; title: string; number: number; textbook: string }> }>("GET", `/classes/${encodeURIComponent(id)}/homework-options`),

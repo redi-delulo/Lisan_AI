@@ -6,6 +6,7 @@ import 'api.dart';
 import 'i18n.dart';
 import 'offline.dart';
 import 'push.dart';
+import 'screens/placement_duels.dart';
 
 /// Signed-in user and API access for the whole app.
 class Session extends ChangeNotifier {
@@ -48,6 +49,9 @@ class Session extends ChangeNotifier {
   /// Send days studied offline, so they count for the streak. Kept for later if the phone is still offline.
   Future<void> syncOffline() async {
     if (_syncing || user == null) return;
+    try {
+      await sendReadyPracticePacks(api); // practice sets answered offline
+    } catch (_) {}
     final days = await OfflineStore.instance.pendingDays();
     if (days.isEmpty) return;
     _syncing = true;

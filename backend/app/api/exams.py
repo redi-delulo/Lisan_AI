@@ -229,6 +229,39 @@ def submit(attempt_id: str, ctx: AuthContext = Depends(_student), db: Session = 
     return _view(db, att)
 
 
+class OfflineAnswer(AnswerIn):
+    question_id: str = Field(min_length=1, max_length=64)
+
+
+class OfflineSubmitIn(StrictModel):
+    answers: list[OfflineAnswer] = Field(max_length=PRACTICE_SIZE)
+
+
+@router.post("/attempts/{attempt_id}/offline-submit", response_model=AttemptView)
+def offline_submit(attempt_id: str, body: OfflineSubmitIn, ctx: AuthContext = Depends(_student), db: Session = Depends(get_db)) -> AttemptView:
+    """Answers given in the app without internet (a downloaded chapter practice), sent all at once, then marked."""
+    att = _own_attempt(db, attempt_id, ctx.user.id)
+    if att.mode != "chapter_practice":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only chapter practice can be done offline.")
+    if att.status != "in_progress":
+        return _view(db, att)  # already sent (for example from another try): show the result again
+    wanted = {i["question_id"] for i in att.items}
+    for a in body.answers:
+        q = db.get(Question, a.question_id)
+        response = a.model_dump(exclude_none=True, exclude={"question_id"})
+        if a.question_id not in wanted or q is None or not valid_response(q, response):
+            continue  # skip a stale or broken answer rather than lose the whole set
+        ans = db.scalar(select(AttemptAnswer).where(AttemptAnswer.attempt_id == att.id, AttemptAnswer.question_id == q.id))
+        if ans is None:
+            db.add(AttemptAnswer(attempt_id=att.id, question_id=q.id, response=response))
+        else:
+            ans.response = response
+    db.flush()
+    finalize(db, att, "submitted")
+    db.commit()
+    return _view(db, att)
+
+
 class AttemptSummary(BaseModel):
     id: str
     mode: str

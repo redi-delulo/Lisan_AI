@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../offline.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'placement_duels.dart';
 import 'exams.dart';
 
 /// Subject names arrive from the server in English; listed so the app dictionary includes them.
@@ -22,6 +23,17 @@ class SchoolScreen extends StatelessWidget {
       body: Loader<List<dynamic>>(
         load: () async => await api.get('/school/grades') as List<dynamic>,
         builder: (context, grades, _) => CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: OutlinedButton.icon(
+                key: const Key('open-placement'),
+                icon: const Icon(Icons.explore_outlined),
+                label: Text(tr('Not sure which grade? Placement test')),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen())),
+              ),
+            ),
+          ),
           const SliverToBoxAdapter(child: SavedForOffline()),
           SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.95),
@@ -56,14 +68,24 @@ class SavedForOffline extends StatelessWidget {
         builder: (context, _) => FutureBuilder(
           future: OfflineStore.instance.pinned(),
           builder: (context, snap) {
-            final items = snap.data ?? const [];
-            if (items.isEmpty) return const SizedBox.shrink();
+            final all = snap.data ?? const [];
+            final packs = all.where((it) => it.key.startsWith(practicePackPrefix)).length;
+            final items = all.where((it) => !it.key.startsWith(practicePackPrefix)).toList();
+            if (items.isEmpty && packs == 0) return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [const Icon(Icons.download_done, color: Brand.green), const SizedBox(width: 8), H('Saved for offline', size: 16)]),
                 const SizedBox(height: 4),
                 const Muted('These open without internet.', size: 12),
+                if (packs > 0)
+                  ListTile(
+                    key: const Key('offline-practice'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.quiz_outlined, color: Brand.orange),
+                    title: Text(tr('Offline practice ({n})', {'n': packs}), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfflinePracticeScreen())),
+                  ),
                 for (final it in items)
                   ListTile(
                     key: Key('saved-${it.key}'),
@@ -321,7 +343,7 @@ class _PracticeButton extends StatelessWidget {
                   }
                 },
               ),
-            ),
+            ).withOffline(chapterId),
     );
   }
 }

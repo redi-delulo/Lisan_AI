@@ -274,7 +274,7 @@ function ResultBanner({ att }: { att: AttemptView }) {
   )
 }
 
-function QuestionCard({ n, q, closed, value, state, onAnswer }: { n: number; q: AttemptQuestion; closed: boolean; value?: ExamResponse; state?: string; onAnswer: (r: ExamResponse) => void }) {
+export function QuestionCard({ n, q, closed, value, state, onAnswer }: { n: number; q: AttemptQuestion; closed: boolean; value?: ExamResponse; state?: string; onAnswer: (r: ExamResponse) => void }) {
   const t = useT()
   const [text, setText] = useState(value?.text ?? "")
   const marked = closed && q.is_correct !== undefined  // competitions hide marks until they end

@@ -10,6 +10,7 @@ import { useI18n, useT } from "@/components/i18n-provider"
 import { Card, EmptyState, ErrorState, LoadingState, SuccessState } from "@/components/shell"
 import { ClassReportView } from "@/components/screens/class-report"
 import { ClassBoardPanel } from "@/components/screens/goals"
+import { ClassNotesList, DuelsPanel, TeacherNotes } from "@/components/screens/class-extras"
 import { api, ApiError, ClassCard, ClassDetail, GuardianClassRequest, HomeworkItem, MyClasses } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -99,6 +100,7 @@ function StudentClasses({ quiet = false }: { quiet?: boolean }) {
             </div>
             <button type="button" onClick={async () => { if (window.confirm(t("Leave this class?"))) { await api.leaveClass(c.id).catch(() => {}); void load() } }} className="text-sm font-bold text-[var(--text-secondary)] hover:underline">{t("Leave class")}</button>
           </div>
+          <ClassNotesList notes={c.announcements ?? []} />
           {c.homework.length === 0 ? <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("No homework yet.")}</p> : (
             <ul className="divide-y divide-[var(--border)]">
               {c.homework.map((h) => <StudentHomework key={h.id} h={h} date={date} />)}
@@ -106,6 +108,7 @@ function StudentClasses({ quiet = false }: { quiet?: boolean }) {
           )}
           <ShareWeek membershipId={c.membership_id} on={c.shares_week} canChange={c.shares_week ? c.can_stop : c.can_share} teacher={c.teacher}
             help={c.can_share ? undefined : t("Your parent or guardian can turn this on.")} onChanged={() => void load()} />
+          {c.duels_on && <DuelsPanel classId={c.id} />}
           {c.leaderboard_on && (
             <>
               <ClassBoardPanel key={`${c.id}-${c.on_board}`} classId={c.id} />
@@ -192,6 +195,7 @@ export function GuardianClasses() {
           <p className="font-black text-[var(--navy)]">{m.child} · {m.class_name}</p>
           <p className="text-sm font-semibold text-[var(--text-secondary)]">{t("Teacher: {name}", { name: m.teacher })}{m.grade_subject ? ` · ${gsLabel(m.grade_subject, t)}` : ""}</p>
           <ShareWeek membershipId={m.membership_id} on={m.shares_week} canChange teacher={m.teacher} child={m.child} onChanged={load} />
+          <ClassNotesList notes={m.announcements ?? []} />
           {m.board_on && <BoardSwitch membershipId={m.membership_id} on={!!m.on_board} canChange child={m.child} onChanged={load} />}
         </Card>
       ))}
@@ -317,6 +321,15 @@ function ClassPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
         </div>
         {c.leaderboard_on && <ClassBoardPanel key={tick} classId={c.id} />}
       </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] p-3">
+        <p className="me-auto text-sm font-bold text-[var(--navy)]">{t("Quiz duels")}
+          <span className="block text-xs font-semibold text-[var(--text-secondary)]">{t("Off by default. Students challenge a classmate to 5 checked questions from this class's subject. First names only, no chat.")}</span>
+        </p>
+        <button type="button" data-testid="duels-toggle" onClick={() => void run(() => api.updateClass(c.id, { duels_on: !c.duels_on }))} className="btn-secondary min-h-0 px-3 py-2 text-sm">{c.duels_on ? t("Turn off duels") : t("Turn on duels")}</button>
+      </div>
+
+      {c.status === "active" && <TeacherNotes classId={c.id} />}
 
       {c.status === "active" && <HomeworkForm classId={c.id} onSaved={() => void run(async () => {})} />}
 

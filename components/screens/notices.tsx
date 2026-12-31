@@ -82,6 +82,7 @@ export const NOTICE_TEXTS = (t: (s: string) => string) => [
   t("{name}'s homework “{title}” from {tutor} is due {when} and isn't handed in yet."),
   t("Monthly report from your tutor"), t("{tutor} wrote your progress report for {month}. Open Lessons to read it."), t("Monthly report from the tutor"), t("{tutor} wrote {name}'s progress report for {month}. Open Family to read it."), t("Time for monthly reports"), t("Write the progress report for {n} student(s) you taught in {month}. They read it in Lisan."),
   t("Weekly goal reached!"), t("You reached your learning goal for this week. Well done!"), t("Your weekly goal"), t("You’re at {progress} of {target} this week. A little each day gets you there."),
+  t("New class note"), t("{teacher} posted a note in “{class_name}”."), t("{teacher} posted a note in {name}’s class “{class_name}”."), t("Quiz duel"), t("{name} challenged you to a quiz duel in “{class_name}”. You have 48 hours to play."), t("Quiz duel finished"), t("Your quiz duel with {name} in “{class_name}” is finished. Open Classes to see who won."),
   t("Time to learn"), t("A few minutes today keeps your {streak}-day streak going."), t("A few minutes of learning today starts a new streak."),
   t("A thank-you gift"),
   t("Thanks for your first lesson! Your code {code} takes {n}% off a lesson or package until {date}."),

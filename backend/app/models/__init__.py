@@ -17,7 +17,7 @@ from app.models.achievement import OfflineStudyDay, UserBadge
 from app.models.notice import Notice
 from app.models.push import PushDevice
 from app.models.ops import JobRun
-from app.models.classroom import ClassMember, Classroom, Homework
+from app.models.classroom import ClassAnnouncement, ClassMember, Classroom, Duel, DuelTurn, Homework
 from app.models.competition import Competition, CompetitionEntry
 from app.models.siltigna import ContentSource, SiltignaEntry, SiltignaReviewRecord, SiltignaSuggestion
 
@@ -33,6 +33,10 @@ __all__ = [
     "TutorMonthlyReport",
     "ReviewCard",
     "LearningGoal",
+    "PlacementTest",
+    "ClassAnnouncement",
+    "Duel",
+    "DuelTurn",
     "StreakFreeze",
     "Certificate",
     "GroupWaitlist",
@@ -108,3 +112,4 @@ __all__ = [
 ]
 from app.models.reviews import ReviewCard  # noqa: E402
 from app.models.goals import LearningGoal, StreakFreeze  # noqa: E402
+from app.models.placement import PlacementTest  # noqa: E402
